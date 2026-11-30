@@ -2455,10 +2455,10 @@ function csCerceve(){ if(CS_P) return CS_P;
     let hm=t.replace(/<script>\/\* SERT-YENILE \*\/[\s\S]*?<\/script>/,"");
     const a=hm.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>'), b=hm.indexOf('<script type="text/plain" id="arbmain">');
     if(a<0||b<a) throw new Error("Ürün Konfigürasyonu sayfası çözülemedi");
-    hm=hm.slice(0,a)+'<script>var ARB_ACTIVE=parent.ARB_ACTIVE, ARB_GATE_SB=ARB_ACTIVE, ARB_EMAIL="int@arbor.com.tr"; addEventListener("DOMContentLoaded",function(){ (0,eval)(document.getElementById("arbmain").textContent.replace("const TAVAN=400","window._SRT=ok.slice(); const TAVAN=400")); });<\/script>'+hm.slice(b);
+    hm=hm.slice(0,a)+'<script>var ARB_ACTIVE=parent.ARB_ACTIVE, ARB_GATE_SB=ARB_ACTIVE, ARB_EMAIL="int@arbor.com.tr"; addEventListener("DOMContentLoaded",function(){ (0,eval)(document.getElementById("arbmain").textContent.replace("const TAVAN=400","window._SRT=ok.slice(); const TAVAN=400")+";window.__cs={get CAMM(){return CAMM},get LISTE(){return LISTE}};"); }); /* SOUM-261130-MKB20B: let CAMM/LISTE dolaylı eval kapsamında kalıyordu; __cs ile dışarı açılır */<\/script>'+hm.slice(b);
     const f=document.createElement("iframe"); f.setAttribute("aria-hidden","true"); f.tabIndex=-1; f.style.cssText="position:absolute;left:-10000px;top:0;width:1200px;height:800px;visibility:hidden;border:0";
     document.body.appendChild(f); f.srcdoc=hm;
-    const w=await new Promise((ok,no)=>{ const t0=Date.now(); const bak=()=>{ let r=false; try{ r=f.contentWindow.eval("typeof CAMM!=='undefined'&&!!CAMM&&typeof LISTE!=='undefined'&&LISTE.length>0&&typeof ciz==='function'"); }catch(e){}
+    const w=await new Promise((ok,no)=>{ const t0=Date.now(); const bak=()=>{ let r=false; try{ r=f.contentWindow.eval("!!window.__cs&&!!__cs.CAMM&&!!__cs.LISTE&&__cs.LISTE.length>0&&typeof ciz==='function'"); }catch(e){}
       if(r) ok(f.contentWindow); else if(Date.now()-t0>90000) no(new Error("Ürün Konfigürasyonu verisi (cam listesi / cam fiyat modeli) yüklenemedi")); else setTimeout(bak,400); }; bak(); });
     try{ const o=[...w.document.getElementById("f_seri").options].map(x=>[x.value,x.textContent]); if(o.length>1){ CS_SERI_OPS=o; } }catch(e){}
     return w; })();
@@ -2467,7 +2467,7 @@ const csSat=ad=>/satin|kumlu|buzlu|frost/i.test(ad), csEm=ad=>/emay|emal|enamel|
 const csYalin=ad=>{ ad=String(ad||""); return (ad.split("/").length)*10+(ad.match(/\d\d\.\d/g)||[]).length*3+(/acoustic|akustik|silence/i.test(ad)?2:0)+ad.length/1000; };
 function csAdaylar(w,h,arWe,solarYok){ const d=w.document, set=(id,v)=>{ const e=d.getElementById(id); if(e) e.value=v==null?"":String(v); };
   CS_AL.forEach(([k,,id])=>set(id,h[k])); CS_SEC.forEach(([k,,id])=>set(id,h[k]||(k==="dog"?"pencere":""))); CS_EB.forEach(([k,,id,v0])=>set(id,h[k]||v0));
-  w._SRT=[]; w.eval("ciz()"); const fyF=w.eval("camFiyat"), M=w.eval("CAMM"), m=new Map();
+  w._SRT=[]; w.eval("ciz()"); const fyF=w.eval("camFiyat"), M=w.__cs.CAMM, m=new Map();
   (w._SRT||[]).filter(r=>r&&r.ok).forEach(r=>{ const C=r.C, ad=String(C.komb||C.c||""), adG=String(C.c||ad).split(", Ug=")[0];
     if(arWe&&!/ar[\s-]*we/i.test(ad)) return;
     if(solarYok&&!h.sat){ let q=null; try{ q=M.CAMF.catRow({kombinasyon:C.komb||C.c+", Ug="+String(C.ug).replace(".",","),ug:C.ug,tl:C.tl==null?null:C.tl/100,sf:C.g}); }catch(e){} if(q&&q.solar) return; }
