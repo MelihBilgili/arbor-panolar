@@ -3050,6 +3050,9 @@ async function loadGmenkul(tgt){
   const meta=(m.data||[])[0]||{}, tb=(t.data||[])[0]||{};
   const heads=tb.basliklar||[], all=r.data||[];
   const aktif=all.filter(x=>!x.cikarildi), cik=all.filter(x=>x.cikarildi);
+  /* GM-GRUP (30.11.2026, Melih): aktif satırlar pano_ozel_tablo gruplarına bölünür; ilk grup (t1) başlıksız ana tablo, diğerleri başlıklı blok (ör. t2 Kızılay'a bağışlanacaklar) */
+  const tbl=(t.data||[]), tAna=(tbl[0]||{}).tablo||"t1";
+  const grp=(tbl.length?tbl:[{tablo:tAna}]).map(g=>({g,list:aktif.filter(x=>(tbl.some(y=>y.tablo===x.tablo)?x.tablo:tAna)===g.tablo)}));
   const nc=heads.length, colW=[], colNum=[];
   for(let i=0;i<nc;i++){
     const hl=String(heads[i]||"").length; let maxLen=hl, ne=0, num=0; const lens=[];
@@ -3087,7 +3090,7 @@ async function loadGmenkul(tgt){
     <div class="gmbar"><button class="btn" id="gm-xls">⬇ Excel'e Aktar</button>
       <span class="hint" style="margin:0">${aktif.length} kayıt${cik.length?` · ${cik.length} çıkarılmış`:""} · hücreye tıklayarak düzenleyebilir, ✕ ile çıkarabilirsiniz</span></div>
     <div class="stamp">${esc(meta.son_guncelleme||"")}</div>
-    ${tabloHtml(aktif,false)}
+    ${grp.map((x,k)=>k===0?tabloHtml(x.list,false):(x.list.length?`<h2 class="secH">${esc(x.g.baslik||x.g.tablo)} (${x.list.length})</h2>${tabloHtml(x.list,false)}`:"")).join("")}
     ${cik.length?`<h2 class="secH">Çıkarılanlar (${cik.length})</h2>${tabloHtml(cik,true)}`:""}`;
   /* hücre düzenleme */
   body.querySelectorAll("td.gmc").forEach(td=>td.onclick=()=>{
@@ -3131,7 +3134,7 @@ async function loadGmenkul(tgt){
       return `<h3>${q(bas)}</h3><table border="1"><tr>${hh.map(h=>`<th>${q(h)}</th>`).join("")}</tr>`
       +list.map(rw=>`<tr>${hh.map((h,i)=>`<td>${q((rw.hucreler||[])[i]||"")}</td>`).join("")}</tr>`).join("")+`</table>`; };
     const html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>`
-      +tt("G.menkul",aktif,false)+(cik.length?"<br>"+tt("Çıkarılanlar",cik,true):"")+`</body></html>`;
+      +grp.map((x,k)=>(k?"<br>":"")+tt(k?(x.g.baslik||x.g.tablo):"G.menkul",x.list,false)).join("")+(cik.length?"<br>"+tt("Çıkarılanlar",cik,true):"")+`</body></html>`;
     const d=new Date(), p=n=>String(n).padStart(2,"0");
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob(["﻿"+html],{type:"application/vnd.ms-excel;charset=utf-8"}));
