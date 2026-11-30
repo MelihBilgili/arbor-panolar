@@ -147,7 +147,7 @@ html,body{max-width:100vw;overflow-x:hidden}
 .ydm-lst{margin-top:6px;font-size:12px;border-collapse:collapse;width:100%;table-layout:auto}
 .ydm-lst td{padding:3px 6px;border-bottom:1px solid #eef1f5;vertical-align:top;white-space:normal}
 .ydm-cip{display:inline-block;border-radius:9px;padding:1px 8px;font-weight:700;font-size:11px;white-space:nowrap}
-.ydm-bekliyor,.ydm-hazir{background:#e4ebf3;color:#34495e}.ydm-islendi{background:#d8f1e2;color:#1d6b40}.ydm-uyari{background:#fde0e0;color:#a31515}
+.ydm-bekliyor,.ydm-hazir{background:#e4ebf3;color:#34495e}.ydm-soru{background:#fff1c2;color:#7a5200}tr.ydm-s td{background:#fffbea}.ydm-sor{margin-top:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ydm-sor input{width:70px;padding:2px 4px}.ydm-sor button{padding:2px 8px;cursor:pointer} /* YD-MAIL-SORU */.ydm-islendi{background:#d8f1e2;color:#1d6b40}.ydm-uyari{background:#fde0e0;color:#a31515}
 tr.ydm-u td{background:#fff5f5}
 .ydm-ac{background:none;border:0;color:#2e6fb0;cursor:pointer;font-size:12px;padding:0;text-decoration:underline}
 </style>
@@ -1394,23 +1394,32 @@ async function delRow(i){
 (function(){
   const alan=document.getElementById("ydm-alan"), inp=document.getElementById("ydm-dosya"), dur=document.getElementById("ydm-durum"), lst=document.getElementById("ydm-lst");
   if(!alan) return;
-  const DURUM_AD={bekliyor:"Denetleniyor",hazir:"Alındı – işlenecek",islendi:"İşlendi",uyari:"Uyarı"};
+  const DURUM_AD={bekliyor:"Denetleniyor",hazir:"Alındı – işlenecek",islendi:"İşlendi",uyari:"Uyarı",soru:"Soru – cevabınız bekleniyor"}; /* YD-MAIL-SORU (30.11.2026, Melih): iskonto sorusu formda sorulur */
   let HEPSI=false, TMR=null;
   const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   async function liste(){
-    const q=sb.from("yd_mail_birak").select("id,dosya_adi,durum,mesaj,gonderen_ad,gonderen,gonderim_at,alicilar,konu,satir_id,yukleyen_kod,created_at").eq("blok",BLOK).order("id",{ascending:false}).limit(HEPSI?200:12);
+    const q=sb.from("yd_mail_birak").select("id,dosya_adi,durum,mesaj,gonderen_ad,gonderen,gonderim_at,alicilar,konu,satir_id,yukleyen_kod,created_at,soru,oneri_iskonto").eq("blok",BLOK).order("id",{ascending:false}).limit(HEPSI?200:12);
     const {data,error}=await q;
     if(error){ lst.innerHTML='<tr><td>Liste alınamadı: '+esc(error.message)+'</td></tr>'; return; }
     const rs=data||[];
     if(!rs.length){ lst.innerHTML=''; return; }
     lst.innerHTML=rs.map(r=>{
       const sat=r.satir_id&&ROWS?ROWS.find(x=>x.id===r.satir_id):null;
-      return '<tr class="'+(r.durum==="uyari"?"ydm-u":"")+'"><td style="white-space:nowrap">'+esc(tarih(r.created_at))+(r.yukleyen_kod?' · '+esc(r.yukleyen_kod):'')+'</td>'
+      return '<tr class="'+(r.durum==="uyari"?"ydm-u":(r.durum==="soru"?"ydm-s":""))+'"><td style="white-space:nowrap">'+esc(tarih(r.created_at))+(r.yukleyen_kod?' · '+esc(r.yukleyen_kod):'')+'</td>'
         +'<td><span class="ydm-cip ydm-'+esc(r.durum)+'">'+esc(DURUM_AD[r.durum]||r.durum)+'</span></td>'
         +'<td>'+esc(r.konu||r.dosya_adi||"")+(r.gonderim_at?' <span style="color:#5a6b7d">· gönderim '+esc(tarih(r.gonderim_at))+'</span>':'')+(sat?' <span style="color:#1d6b40">→ '+esc(sat.proje||"")+'</span>':'')+'</td>'
-        +'<td style="color:'+(r.durum==="uyari"?"#a31515":"#2c3542")+'">'+esc(r.mesaj||"")+'</td></tr>';
+        +'<td style="color:'+(r.durum==="uyari"?"#a31515":"#2c3542")+'">'+(r.durum==="soru"?'<b>'+esc(r.soru||"")+'</b><div class="ydm-sor">İskonto %<input type="text" id="ydm-isk-'+r.id+'" value="'+esc(r.oneri_iskonto||"")+'"><button type="button" data-ydm-kaydet="'+r.id+'">Kaydet</button><button type="button" data-ydm-arsiv="'+r.id+'">Arşive alınacak</button></div>':esc(r.mesaj||""))+'</td></tr>';
     }).join("")+'<tr><td colspan="4"><button type="button" class="ydm-ac" id="ydm-hepsi">'+(HEPSI?"Son 12'yi göster":"Tümünü göster")+'</button></td></tr>';
     const h=document.getElementById("ydm-hepsi"); if(h) h.onclick=()=>{ HEPSI=!HEPSI; liste(); };
+    lst.querySelectorAll("[data-ydm-kaydet],[data-ydm-arsiv]").forEach(b=>b.onclick=async()=>{ /* YD-MAIL-SORU */
+      const id=Number(b.dataset.ydmKaydet||b.dataset.ydmArsiv), ark=!!b.dataset.ydmArsiv;
+      const v=ark?"":((document.getElementById("ydm-isk-"+id)||{}).value||"").trim();
+      if(!ark&&!v){ dur.style.color="#a31515"; dur.textContent="İskonto giriniz (ör. 56 ya da 32,5)."; return; }
+      if(ark&&!confirm("Teklif işlenmeyecek; Teklif Hazırlama'da arşive alıp maili yeniden bırakacaksınız. Devam?")) return;
+      const {error}=await sb.rpc("yd_mail_iskonto_cevapla",{p_id:id,p_iskonto:v,p_kod:ARB_EKLEYEN||null});
+      if(error){ dur.style.color="#a31515"; dur.textContent="Kaydedilemedi: "+error.message; return; }
+      dur.style.color="#1d6b40"; dur.textContent=ark?"Kaydedildi.":"İskonto kaydedildi; teklif satıra işlenecek."; liste();
+    });
     clearTimeout(TMR); if(rs.some(r=>r.durum==="bekliyor"||r.durum==="hazir")) TMR=setTimeout(liste,60000);
   }
   async function yukle(files){
