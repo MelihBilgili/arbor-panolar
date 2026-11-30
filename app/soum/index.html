@@ -2461,7 +2461,7 @@ function csCiz(){ const el=$("camSecim"); if(!el) return; const D=csD(), h=D.h;
   const n=D.camlar.length+1, R=D.sonuc&&D.sonuc.satir||[], top=R.reduce((a,r)=>{ const x=r&&r.aday&&r.aday[r.sec]; return a+(x&&isFinite(x.fy)?x.fy:0); },0);
   const satir=(c,i)=>{ const r=R[i], x=r&&r.aday&&r.aday[r.sec];
     return '<tr><td style="padding:4px 6px;white-space:nowrap"><b>Cam '+(i+1)+'</b></td><td style="padding:4px 6px">'+esc(csHedefOzet(c.h))+'</td>'
-      +(x?'<td style="padding:4px 6px"><span data-csalt="'+i+'" title="'+(r.aday.length>1?'Alternatifler için tıklayınız ('+(r.aday.length-1)+')':'Alternatif yok')+' · sağ tık: Cam fiyatı ve fiyat kullanım talimatı" style="'+(r.aday.length>1?'cursor:pointer;text-decoration:underline dotted;':'')+'color:#0b1622">'+esc(x.c)+'</span>'+(r.muaf?' <span class="mini">(satine/emaye — eşitleme dışı)</span>':'')+'<div data-csalts="'+i+'" style="display:none"></div></td><td style="padding:4px 6px;text-align:right">'+fN(x.ug,2)+'</td><td style="padding:4px 6px;text-align:right">'+(x.g==null?"–":fN(x.g,1))+'</td><td style="padding:4px 6px;text-align:right">'+(x.tl==null?"–":fN(x.tl,1))+'</td><td style="padding:4px 6px;text-align:right">'+(isFinite(x.fy)?fN(x.fy,2):"–")+'</td>'
+      +(x?'<td style="padding:4px 6px"><span data-csalt="'+i+'" title="'+(r.aday.length>1?'Alternatifler için tıklayınız ('+(r.aday.length-1)+')':'Alternatif yok')+' · sağ tık: Cam fiyatı ve fiyat kullanım talimatı" style="'+(r.aday.length>1?'cursor:pointer;text-decoration:underline dotted;':'')+'color:#0b1622">'+esc(x.c)+'</span>'+'<span data-csonay="'+i+'"></span>' /* SOUM-261130-MKB23-CAMONAY */+(r.muaf?' <span class="mini">(satine/emaye — eşitleme dışı)</span>':'')+'<div data-csalts="'+i+'" style="display:none"></div></td><td style="padding:4px 6px;text-align:right">'+fN(x.ug,2)+'</td><td style="padding:4px 6px;text-align:right">'+(x.g==null?"–":fN(x.g,1))+'</td><td style="padding:4px 6px;text-align:right">'+(x.tl==null?"–":fN(x.tl,1))+'</td><td style="padding:4px 6px;text-align:right">'+(isFinite(x.fy)?fN(x.fy,2):"–")+'</td>'
         :'<td style="padding:4px 6px;color:#8a97a4" colspan="5">'+(r&&r.yok?'Hedefleri karşılayan cam yok':'—')+'</td>')
       +'<td style="padding:4px 6px"><button type="button" data-cssil="'+i+'" title="Sil" style="border:0;background:none;cursor:pointer;color:#b00020">✕</button></td></tr>'; };
   el.innerHTML='<div style="margin:8px 0;border:1px solid #cdd6df;border-radius:8px;padding:12px 14px"><b>Cam Seçimi</b> <span class="mini">— hedef değerler ve süzgeçler (boş = serbest; Proje bilgilerinde doluysa otomatik); her cam kaydedilir, «Cam Seçimini Bitir» tüm camlarda Ug, Sfg, Tlg aynı ve toplam cam fiyatı en düşük camları önerir</span>'
@@ -2479,11 +2479,25 @@ function csCiz(){ const el=$("camSecim"); if(!el) return; const D=csD(), h=D.h;
   el.querySelectorAll("[data-cssil]").forEach(b=>b.onclick=()=>{ D.camlar.splice(+b.dataset.cssil,1); D.sonuc=null; csCiz(); });
   { const c=el.querySelector("[data-csarwe]"); if(c) c.onchange=()=>{ D.arWe=c.checked; if(D.sonuc){ D.sonuc=null; csCiz(); } }; }
   { const b=el.querySelector("[data-csbit]"); if(b) b.onclick=()=>csBitir(el); }
+  csOnayCiz(el); /* SOUM-261130-MKB23-CAMONAY */
   el.querySelectorAll("[data-csalt]").forEach(sp=>sp.oncontextmenu=e=>{ e.preventDefault(); csFiyat(+sp.dataset.csalt); }); /* SOUM-261130-MKB22-CAMFIYAT */
   el.querySelectorAll("[data-csalt]").forEach(sp=>sp.onclick=()=>{ const i=+sp.dataset.csalt, r=R[i], k=el.querySelector('[data-csalts="'+i+'"]'); if(!r||r.aday.length<2||!k) return;
     if(k.style.display!=="none"){ k.style.display="none"; return; }
     k.innerHTML='<select size="'+Math.min(8,r.aday.length)+'" style="margin-top:4px;max-width:100%;font-size:12px">'+r.aday.map((a,j)=>'<option value="'+j+'"'+(j===r.sec?' selected':'')+'>'+esc(a.c)+' — Ug '+fN(a.ug,2)+' · '+(isFinite(a.fy)?fN(a.fy,2)+' €/m²':'fiyat yok')+'</option>').join("")+'</select>';
     k.style.display=""; const s=k.querySelector("select"); s.focus(); s.onchange=()=>{ r.sec=+s.value; csCiz(); }; }); }
+/* SOUM-261130-MKB23-CAMONAY (30.11.2026, Melike Başaran; Melih: teklif.form@ okuma politikası teklif_form_read): Cam Seçimi'nde önerilen camın yanında Ürün Konfigürasyonu
+   «Cam fiyatı ve talimat» onay durumu — cam_fiyat_onay'da aynı kombinasyonun (aynı seri varsa o) en yeni kaydı: pencad/hesaplanan → «Cam onaylandı», bekliyor → «Cam onay bekleniyor»;
+   kayıt yoksa ya da yenilendi ise ibare yok. Önbellek 60 sn; sağ tık penceresi kapanınca yenilenir. */
+let CS_ONAY=null;
+const csOnayAd=v=>String(v||"").replace(/Ar90\b/g,"Ar").replace(/\bacoustic\b/gi,"Akustik").split(", Ug=")[0].toLocaleLowerCase("tr").replace(/\s+/g," ").trim();
+async function csOnayYukle(){ if(CS_ONAY&&Date.now()-CS_ONAY.t<60000) return CS_ONAY.L;
+  let L=[]; try{ const q=await SB.from("cam_fiyat_onay").select("komb,seri,durum,created_at").order("created_at",{ascending:false}).limit(1000); if(!q.error) L=q.data||[]; }catch(e){}
+  CS_ONAY={t:Date.now(),L}; return L; }
+async function csOnayCiz(el){ const D=csD(), R=D.sonuc&&D.sonuc.satir||[]; if(!R.length||!el.querySelector("[data-csonay]")) return; const L=await csOnayYukle();
+  el.querySelectorAll("[data-csonay]").forEach(sp=>{ const i=+sp.dataset.csonay, r=R[i], x=r&&r.aday&&r.aday[r.sec], c=D.camlar[i]; sp.innerHTML=""; if(!x) return;
+    const k=csOnayAd(x.c), sr=String((c&&c.h&&c.h.seri)||"").toLowerCase(), A=L.filter(o=>csOnayAd(o.komb)===k), o=(sr&&A.find(o=>String(o.seri||"").toLowerCase()===sr))||A[0]; if(!o) return;
+    const ok=o.durum==="pencad"||o.durum==="hesaplanan", bk=o.durum==="bekliyor"; if(!ok&&!bk) return;
+    sp.innerHTML=' <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;'+(ok?'background:#e3f4e8;color:#1f6b45':'background:#fff1dc;color:#9a5a00')+'">'+(ok?'Cam onaylandı':'Cam onay bekleniyor')+'</span>'; }); }
 /* SOUM-261130-MKB22-CAMFIYAT (30.11.2026, Melike Başaran; ONAY-MKB-OTO): Cam Seçimi'nde önerilen camın üstüne sağ tık → Ürün Konfigürasyonu'ndaki
    «Cam fiyatı ve talimat» penceresi (3 alternatif + «Fiyat kullanım talimatı al», Pencad/referans fiyat, onay talebi kuralları). Tek kaynak: gizli çerçevedeki Ürün Konfigürasyonu'nun
    kendi cfAc()'si; pencere açıkken çerçeve tam ekran (yalnız #cfPop görünür) gösterilir, pencere kapanınca yeniden gizlenir. */
@@ -2494,7 +2508,7 @@ async function csFiyat(i){ const D=csD(), r0=D.sonuc&&D.sonuc.satir&&D.sonuc.sat
   if(!r||typeof w.cfAc!=="function"){ durum("Bu cam Ürün Konfigürasyonu listesinde bulunamadı; Cam Seçimini Bitir'e yeniden basınız.","uyari"); return; }
   const f=w.frameElement, d=w.document; if(!d.getElementById("csFiyatSt")){ const st=d.createElement("style"); st.id="csFiyatSt"; st.textContent="html,body{background:transparent!important}body>*:not(#cfPop){visibility:hidden!important}"; d.head.appendChild(st); }
   const eski=f.style.cssText; f.style.cssText="position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:10050;visibility:visible;background:transparent";
-  const gizle=()=>{ f.style.cssText=eski; mo.disconnect(); }, mo=new MutationObserver(()=>{ if(!d.getElementById("cfPop")) gizle(); });
+  const gizle=()=>{ f.style.cssText=eski; mo.disconnect(); CS_ONAY=null; try{ csCiz(); }catch(e){} } /* SOUM-261130-MKB23-CAMONAY: pencere kapanınca onay ibaresi yenilenir */, mo=new MutationObserver(()=>{ if(!d.getElementById("cfPop")) gizle(); });
   try{ const p=w.cfAc(r); mo.observe(d.body,{childList:true}); try{ f.focus(); }catch(e){} durum(""); if(p&&p.catch) p.catch(e=>{ console.warn(e); }); setTimeout(()=>{ if(!d.getElementById("cfPop")) gizle(); },50); }
   catch(e){ gizle(); durum("Cam fiyatı penceresi açılamadı: "+esc(e.message||e),"hata"); } }
 /* Ürün Konfigürasyonu kodu gizli çerçevede (tek kaynak); oturum Teklif Hazırlama'nınki (ARB_ACTIVE) */
