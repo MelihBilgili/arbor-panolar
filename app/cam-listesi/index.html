@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8"><script>/* SERT-YENILE */(function(){try{var K='sy:'+location.pathname;function taze(){try{var t=+sessionStorage.getItem(K)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(K,Date.now());}catch(e){}var u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString());}var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(n&&n.transferSize===0)taze();addEventListener('pageshow',function(e){if(e.persisted)taze();});document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a||a.hasAttribute('download'))return;var h=a.getAttribute('href')||'';if(/^(#|javascript:|mailto:|tel:)/i.test(h))return;var u=new URL(a.href,location.href);if(u.origin!==location.origin||!/(\/|\.html?)$/i.test(u.pathname))return;u.searchParams.set('v',Date.now());a.href=u.toString();},true);}catch(e){}})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cam Listesi</title>
+<title>Ana Cam Listesi</title>
+<!-- CAM-ANA (30.11.2026, Melih): sayfa Ana Cam Listesi'ni (cam_ana) gösterir; eski cam_listesi tablosu arşivde (cam_listesi_eski). Fiyatlar Pencad'den, salt okunur. -->
 <!-- CAM-LISTESI-FORM (2026-09-22): cam listesi (cam_listesi tablosu) — EU (Enes Uzun) yeni cam ekler / düzenler; Cam Fiyatlandırma panosu buradan canlı okur (CAM-V8) -->
 <style>
   :root{color-scheme:light}
@@ -34,15 +35,16 @@
   td.saved{animation:ok 1.2s}
   @keyframes ok{from{background:#c8f0d4}to{background:transparent}}
   td.bad input{border-color:#b40000;background:#ffecec}
+  /* CAM-ANA */ td.ro,td.dg{color:#5a6573;white-space:nowrap;max-width:22ch;overflow:hidden;text-overflow:ellipsis} td.dg-dogrulandi{color:#1b7a3a;font-weight:600} td.dg-fark_var{color:#b40000;font-weight:600} td.dg-deger_yok{color:#9aa3ad} #tur,#dog{margin-left:6px;padding:4px;font-size:12px}
 </style>
 </head>
 <body>
 <header>
-  <h1>Cam Listesi</h1>
-  <div class="sub">Cam kombinasyonları ve performans değerleri. Yeni cam için en üstteki boş satırı doldurunuz (Cam Kombinasyonu girilince kaydedilir); mevcut satırlardaki hücreler değiştirilince kaydedilir. Cam Fiyatlandırma panosu bu listeyi kullanır.</div>
+  <h1>Ana Cam Listesi</h1>
+  <div class="sub">Kullanılabilecek bütün camlar ve teknik değerleri tek listede: eski Cam Listesi, Pencad, hesaplayıcılar, akustik tablo, sertifikalar, ERP siparişleri, fiyat onayları ve dokümanlar. Bu listede olmayan cam hiçbir formda gündeme gelmez. Ürün Konfigürasyonu, Cam Fiyatlandırma, Cam Konfigürasyon, Teklif Hazırlama ve BE Cam Sipariş bu listeyi okur. Fiyatlar Pencad'den gelir (salt okunur). Teknik değeri değişen cam yeniden doğrulama sırasına girer. Yeni cam için en üstteki boş satırı doldurunuz.</div>
 </header>
 <div class="wrap">
-  <div class="btns"><input id="ara" placeholder="Ara (kombinasyon, stok kodu, üretici…)"><span id="rolLbl"></span><span class="msg" id="msg"></span></div>
+  <div class="btns"><input id="ara" placeholder="Ara (kombinasyon, stok kodu, üretici, kaynak…)"><select id="tur" title="Gösterilen camlar"><option value="liste">Arbor camları</option><option value="hesaplayici">Hesaplayıcı camları</option><option value="">Tümü</option></select><select id="dog" title="Doğrulama durumu"><option value="">Doğrulama: tümü</option><option value="bekliyor">Bekliyor</option><option value="dogrulandi">Doğrulandı</option><option value="fark_var">Fark var</option><option value="hesaplayici_gerekli">Hesaplayıcı gerekli</option><option value="deger_yok">Değer yok</option></select><span id="rolLbl"></span><span class="msg" id="msg"></span></div>
   <div class="hint" id="say"></div>
   <div id="tbl"><div class="hint">Yükleniyor…</div></div>
 </div>
@@ -137,8 +139,10 @@ const msg=(t,c)=>{ const m=document.getElementById("msg"); m.textContent=t||""; 
 /* CAM-LISTE-V2: sütunlar: anahtar, başlık ("|" = satır sonu), tür (t metin · n sayı · d tarih), genişlik (ch), [ondalık hane] */
 const COLS=[["stok_kodu","Stok Kodu","t",8],["kombinasyon","Cam Kombinasyonu","t",46],
   ["ug","Ug","n",4,1],["tl","Tlg","n",4],["rw_ctr","Rw+Ctr","n",4],["sf","Sfg","n",5] /* URUN-KONFIG-SG-TLG */,["kalinlik","Kalınlık (mm)","n",6,1], /* NOTASYON-SFG-TLG (26.10.2026): Sfw/Sfg pencere/cam solar faktörü, Tlw/Tlg pencere/cam ışık geçirimi; Sff kasa */
-  ["uretici","Üretici","t",10],["tedarik_puani","Tedarik|Puanı","n",2],["aciklama","Açıklama","t",10],["alis_eur","Alış Fiyatı (€)","n",7,0],
-  ["fiyat_tarihi","Fiyat Belirlenme|Tarihi","d",8],["satis_eur","Satış Fiyatı (€)","n",7,0],["risk_puani","Risk|Puanı","n",2]];
+  ["uretici","Üretici","t",10],["tedarik_puani","Tedarik|Puanı","n",2],["aciklama","Açıklama","t",10],["alis_eur","Pencad Alış|(€)","r",7,0],
+  ["fiyat_tarihi","Fiyat|Tarihi","r",8],["satis_eur","Pencad Satış|(€)","r",7,0],["risk_puani","Risk|Puanı","n",2],
+  ["kaynaklar","Kaynaklar","r",18],["deger_kaynagi","Değer|Kaynağı","r",12],["dogrulama","Doğrulama","r",10],["dogrulama_hesaplayici","Doğrulayan|Hesaplayıcı","r",12],["dogrulama_tarihi","Doğrulama|Tarihi","r",8],["dogrulama_notu","Doğrulama Notu","r",16]]; /* CAM-ANA */
+const DOG_AD={bekliyor:"Bekliyor",dogrulandi:"Doğrulandı",fark_var:"Fark var",hesaplayici_gerekli:"Hesaplayıcı gerekli",deger_yok:"Değer yok"};
 const fmtN=(v,d)=>(v==null||v==="")?"":Number(v).toLocaleString("tr-TR",d==null?{maximumFractionDigits:3}:{minimumFractionDigits:d,maximumFractionDigits:d});
 /* tarih: gösterim gg/aa/yy, giriş gg/aa/yy · gg.aa.yyyy · gg-aa-yy → ISO; boş → null; geçersiz → NaN */
 const fmtD=v=>{ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(v||""); return m?m[3]+"/"+m[2]+"/"+m[1].slice(2):(v||""); };
@@ -155,23 +159,29 @@ const parseTr=s=>{ s=String(s==null?"":s).trim().replace(/\s|€/g,""); if(s==="
 const val=(c,v)=>c[2]==="n"?parseTr(v):c[2]==="d"?parseD(v):(String(v||"").trim()||null);
 let ST={rows:[],q:""};
 async function load(){
-  const {data,error}=await sb.from("cam_listesi").select("*").order("sira",{ascending:false});
-  if(error){ document.getElementById("tbl").innerHTML='<div class="msg err">Hata: '+esc(error.message)+'</div>'; return; }
-  ST.rows=data||[]; render();
+  /* CAM-ANA: Ana Cam Listesi (cam_ana_v = cam_ana + Pencad fiyatı), 1000'erlik sayfalarla */
+  let all=[];
+  for(let f0=0;;f0+=1000){ const {data,error}=await sb.from("cam_ana_v").select("*").order("sira",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).range(f0,f0+999);
+    if(error){ document.getElementById("tbl").innerHTML='<div class="msg err">Hata: '+esc(error.message)+'</div>'; return; }
+    all=all.concat(data||[]); if(!data||data.length<1000) break; }
+  ST.rows=all; render();
 }
 const cell=(c,v,id)=>{ const w=`style="width:${c[3]+1}ch"`;
-  if(c[2]==="r") return `<td class="n">${esc(v)}</td>`;
+  if(c[2]==="r"){ /* CAM-ANA: salt okunur hücreler */ const t=Array.isArray(v)?v.join(", "):c[0]==="dogrulama"?(DOG_AD[v]||v||""):(c[0]==="fiyat_tarihi"||c[0]==="dogrulama_tarihi")?fmtD(v):(typeof v==="number"||(v!=null&&v!==""&&!isNaN(+v)&&c[4]!=null))?fmtN(v,c[4]):(v==null?"":v);
+    return `<td class="${c[0]==="dogrulama"?"dg dg-"+esc(v||""):"ro"}" title="${esc(t)}">${esc(t)}</td>`; }
   const shown=c[2]==="n"?fmtN(v,c[4]):c[2]==="d"?fmtD(v):(v==null?"":v);
   return `<td class="${c[2]==="n"?"n":""}${c[0]==="kombinasyon"?" komb":""}"><input ${w} type="text"${c[2]==="n"?' inputmode="decimal"':''}${c[2]==="d"?' placeholder="gg/aa/yy"':''} data-k="${c[0]}"${id!=null?` data-id="${id}"`:""} value="${esc(shown)}" title="${esc(shown)}"></td>`; };
 function render(){
   const q=ST.q.toLocaleLowerCase("tr");
-  const R=q?ST.rows.filter(r=>[r.kombinasyon,r.stok_kodu,r.uretici,r.aciklama,r.sira].some(x=>String(x==null?"":x).toLocaleLowerCase("tr").includes(q))):ST.rows;
+  const tf=(document.getElementById("tur")||{}).value, df=(document.getElementById("dog")||{}).value; /* CAM-ANA süzgeçleri */
+  const R0=ST.rows.filter(r=>(!tf||r.tur===tf)&&(!df||r.dogrulama===df));
+  const R=q?R0.filter(r=>[r.kombinasyon,r.stok_kodu,r.uretici,r.aciklama,r.sira,(r.kaynaklar||[]).join(" "),r.dogrulama_notu].some(x=>String(x==null?"":x).toLocaleLowerCase("tr").includes(q))):R0;
   const head='<thead><tr>'+COLS.map(c=>`<th class="${c[2]==="n"||c[2]==="d"?"n":""}${c[1].indexOf("|")>=0?" h2":""}">${esc(c[1]).replace("|","<br>")}</th>`).join("")+'</tr></thead>';
   /* En üstte daima boş satır (CAM-LISTESI-BOS-SATIR) */
-  const nw='<tr class="cl-new">'+COLS.map(c=>c[2]==="r"?'<td class="n">yeni</td>':cell(c,null,null).replace('data-k=','data-new="1" data-k=')).join("")+'</tr>';
+  const nw='<tr class="cl-new">'+COLS.map(c=>c[2]==="r"?'<td></td>':cell(c,null,null).replace('data-k=','data-new="1" data-k=')).join("")+'</tr>';
   const body=R.map(r=>'<tr>'+COLS.map(c=>cell(c,r[c[0]],r.id)).join("")+'</tr>').join("");
   document.getElementById("tbl").innerHTML=`<div class="cl-wrap"><table>${head}<tbody>${nw}${body}</tbody></table></div>`;
-  document.getElementById("say").textContent=(q?R.length+" / ":"")+ST.rows.length+" kayıt";
+  document.getElementById("say").textContent=R.length+" / "+ST.rows.length+" cam · doğrulandı "+ST.rows.filter(r=>r.dogrulama==="dogrulandi").length+" · bekliyor "+ST.rows.filter(r=>r.dogrulama==="bekliyor").length+" · değer yok "+ST.rows.filter(r=>r.dogrulama==="deger_yok").length;
   const k=document.querySelector('tr.cl-new input[data-k="kombinasyon"]'); if(k) k.placeholder="Yeni cam kombinasyonu";
 }
 async function kaydet(inp){
@@ -180,11 +190,13 @@ async function kaydet(inp){
   td.classList.remove("bad");
   if(inp.dataset.new){
     const tr=inp.closest("tr"), rec={};
-    for(const i of tr.querySelectorAll("input[data-k]")){ const cc=COLS.find(x=>x[0]===i.dataset.k), vv=val(cc,i.value);
+    for(const i of tr.querySelectorAll("input[data-k]")){ const cc=COLS.find(x=>x[0]===i.dataset.k); if(cc[2]==="r") continue; const vv=val(cc,i.value);
       if(Number.isNaN(vv)){ i.parentElement.classList.add("bad"); msg("Geçersiz sayı: "+i.value,"err"); return; } rec[cc[0]]=vv; }
     if(!rec.kombinasyon) return;              /* Cam Kombinasyonu dolunca kaydedilir */
     rec.sira=Math.max(0,...ST.rows.map(x=>x.sira||0))+1; rec.updated_by=ROL;
-    const {data,error}=await sb.from("cam_listesi").insert(rec).select();
+    rec.tur="liste"; rec.ad_norm=""; /* CAM-ANA: ad_norm tetikleyicide */
+    const {error:e1,data:d1}=await sb.from("cam_ana").insert(rec).select("id"); const error=e1;
+    const data=e1?null:(await sb.from("cam_ana_v").select("*").eq("id",d1[0].id)).data;
     if(error){ msg("Eklenemedi: "+error.message,"err"); return; }
     ST.rows.unshift(data[0]); msg("Eklendi (sıra "+data[0].sira+")","ok"); render();
     const n=document.querySelector('tr.cl-new input[data-k="kombinasyon"]'); if(n) n.focus();
@@ -193,13 +205,14 @@ async function kaydet(inp){
   const id=+inp.dataset.id, r=ST.rows.find(x=>x.id===id);
   if(c[0]==="kombinasyon"&&!v){ inp.value=r.kombinasyon; msg("Cam Kombinasyonu boş bırakılamaz","err"); return; }
   if(r && (r[c[0]]==null?null:(c[2]==="n"?Number(r[c[0]]):r[c[0]]))===v) return;
-  const {error}=await sb.from("cam_listesi").update({[c[0]]:v,updated_at:new Date().toISOString(),updated_by:ROL}).eq("id",id);
+  const {error}=await sb.from("cam_ana").update({[c[0]]:v,updated_by:ROL}).eq("id",id); /* CAM-ANA */
   if(error){ msg("Kaydedilemedi: "+error.message,"err"); return; }
   if(r) r[c[0]]=v; if(c[2]==="n") inp.value=fmtN(v,c[4]); if(c[2]==="d") inp.value=fmtD(v); inp.title=inp.value;
   td.classList.remove("saved"); void td.offsetWidth; td.classList.add("saved"); msg("Kaydedildi","ok");
 }
 document.getElementById("tbl").addEventListener("change",e=>{ if(e.target.matches("input[data-k]")) kaydet(e.target); });
 document.getElementById("tbl").addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target.matches("input[data-k]")){ e.preventDefault(); e.target.blur(); } });
+["tur","dog"].forEach(i=>document.getElementById(i).addEventListener("change",render)); /* CAM-ANA */
 let _t; document.getElementById("ara").addEventListener("input",e=>{ clearTimeout(_t); _t=setTimeout(()=>{ ST.q=e.target.value.trim(); render(); },200); });
 load();
 </script>
