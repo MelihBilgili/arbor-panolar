@@ -916,6 +916,7 @@ async function grCfo(){
   const b=grEl("gr-cfo"); if(!b) return;
   const {data,error}=await sb.from("cam_fiyat_onay").select("id,created_at,kisi_kod,kisi_ad,seri,komb,birim,pencad,fark,mesaj,pencere").eq("durum","bekliyor").order("id");
   const L=error?[]:(data||[]);
+  /* CFO-AD-KIYAS: Pencad adı stok kodundan */try{ const sk=[...new Set(L.map(o=>(String(o.mesaj||"").match(/Pencad cam listesi: stok ([^,\s]+)/)||[])[1]).filter(Boolean))]; if(sk.length){ const {data:pc}=await sb.from("pencad_cam").select("stok_kodu,kombinasyon").in("stok_kodu",sk); const A={}; (pc||[]).forEach(r=>A[r.stok_kodu]=r.kombinasyon); L.forEach(o=>{ const s=(String(o.mesaj||"").match(/Pencad cam listesi: stok ([^,\s]+)/)||[])[1]; if(s&&A[s]) o.pencad_ad=A[s]; }); } }catch(e){}
   b.disabled=!L.length; b.classList.toggle("gr-onc-var",L.length>0);
   b.textContent="Cam Fiyat Onayı Ver"+(L.length>1?" ("+L.length+")":"");
   b.title=L.length?(L.length+" cam fiyatı onay bekliyor"):"Onay bekleyen cam fiyatı yok";
@@ -928,11 +929,16 @@ function cfoAc(L){
   const msj=o=>String(o.mesaj||"").split("\n").filter((l,i)=>!(i===1&&l.trim()===String(o.komb||"").trim()+".")&&!/^\s*•/.test(l)).join("\n"); /* CFO-SADE */
   /* CFO-SADE2 (27.11.2026, Melih): fiyat penceresi gösterilmez, yalnız fiyatlanan kombinasyon sağ üstte; Pencad cam listesi satırı Pencad satırına (liste tarihi + kaynak), model hesabı ve yakın teklifler girintili alt satırlar, "bileşenler"/"birim"/"/ N proje" yok */
   const kombAl=o=>{ try{ const d=new DOMParser().parseFromString(String(o.pencere||""),"text/html"); const l=[...d.querySelectorAll(".lbl")].find(x=>/fiyatlanan kombinasyon/i.test(x.textContent)); const b=l&&l.parentElement&&l.parentElement.querySelector("b"); if(b&&b.textContent.trim()) return b.textContent.replace(/ · \d+(?:[.,]\d+)? mm/g,"").trim(); }catch(e){} return String(o.komb||""); };
+  /* CFO-AD-KIYAS (30.11.2026, Melih): Model hesabının hemen üstünde kombinasyonun Pencad'deki (yoksa talep edilen) ve modeldeki hâli; Pencad adında modelde karşılığı görünmeyen sözcükler kalın */
+  const adK=o=>{ const ug=s=>String(s||"").replace(/,?\s*U[gw]\s*=.*$/i,"").trim(), M=ug(kombAl(o)), P=ug(o.pencad_ad||(o.komb&&ug(o.komb)!==M?o.komb:"")); if(!P||!M) return "";
+    const eq=w=>w.toLowerCase().replace(/akustik/g,"acoustic").replace(/^(temperli|tempered)$/,"temper").replace(/^satin$/,"satine").replace(/^(low-e|lowe)$/,"low-e"), MT=new Set(M.split(/[\s\/,()]+/).map(eq).filter(Boolean));
+    const Pm=P.split(/([\s\/,()]+)/).map(w=>{ if(!w||/^[\s\/,()]+$/.test(w)) return es(w); const e=eq(w); return (MT.has(e)||/^(ar|argon|arg|we|ar-we)$/.test(e))?es(w):"<b>"+es(w)+"</b>"; }).join("").replace(/<\/b>([\s\/]+)<b>/g,"$1");
+    return '<div>Kombinasyon: '+(o.pencad_ad?"Pencad":"Talep")+' «'+Pm+'» · Model «'+es(M)+'»</div>'; };
   const fmt=o=>{ const L0=msj(o).split("\n"), lst=L0.find(l=>/^Pencad cam listesi:/.test(l))||"", out=[], sub=t=>'<div class="cfoA">'+md(t)+'</div>', ln=t=>'<div>'+md(t)+'</div>';
     for(let l of L0){ if(/^Pencad cam listesi:/.test(l)) continue;
       if(/^Pencad: /.test(l)&&lst){ const ek=[],dm=lst.match(/liste ([\d.]+)/),r=lst.split(/\)\.\s*/).slice(1).join(").").trim().replace(/\.$/,""); if(dm) ek.push("liste "+dm[1]); if(r) ek.push(r); out.push(ln(l+(ek.length?" "+ek.join(", ")+".":""))); continue; }
       const m=l.match(/^Model hesabı:\s*(?:bileşenler\s*)?(.*)$/);
-      if(m){ const pr=m[1].split(/;\s*(?=geçmiş teklif düzeltmesi)/); out.push(ln("Model hesabı:")); out.push(sub("– "+pr[0]+(pr.length>1?";":"")));
+      if(m){ const pr=m[1].split(/;\s*(?=geçmiş teklif düzeltmesi)/); out.push(adK(o));out.push(ln("Model hesabı:")); out.push(sub("– "+pr[0]+(pr.length>1?";":"")));
         if(pr[1]) out.push(sub("– "+pr[1].replace(/= ([\d.,]+ €\/m²) → alış \1/,"= alış $1").replace(/= birim /,"= ")));
         continue; }
       if(/^– /.test(l)){ out.push(sub(l.replace(/ \/ \d+ proje/,""))); continue; }
@@ -948,6 +954,7 @@ function cfoAc(L){
     out.push('<div><b>Fark '+es(fark)+'</b>'+md(bas?" · "+bas+".":"")+'</div>');
     if(pen){ const dm=lst.match(/liste ([\d.]+)/),r=lst.split(/\)\.\s*/).slice(1).join(").").trim().replace(/\.$/,""); /* CFO-PENCAD-HIZA (27.11.2026, Melih): fiyatın kaynağı alt satırda, fiyatla aynı hizada */ out.push('<div class="cfoP"><span>Pencad:&nbsp;</span><span>'+md(pen.replace(/^Pencad:\s*/,"")+(dm?" liste "+dm[1]+".":""))+(r?"<br>"+md(r+"."):"")+'</span></div>'); }
     const kat=mm[8],dz=mm[7];
+    out.push(adK(o));
     out.push(d("Model hesabı: "+(form||mm[9])+" €/m²."));
     out.push(a("(Bileşenler "+mm[2]+" €/m² × performans/metraj katsayısı "+mm[3]+(dz?(/^×/.test(dz)?" × Geçmiş Teklif Düzeltmesi "+dz:" + Geçmiş Teklif Düzeltmesi "+dz.replace(/^\+/,"")):"")+") × Satış/Alış "+kat));
     out.push(ul+li("Bileşenler: "+mm[1])+li("performans/metraj katsayısı: etkisi %"+mm[4])+(mm[6]?li("geçmiş teklif düzeltmesi: "+mm[6]):"")+'</ul>');
