@@ -929,11 +929,13 @@ function cfoAc(L){
   const msj=o=>String(o.mesaj||"").split("\n").filter((l,i)=>!(i===1&&l.trim()===String(o.komb||"").trim()+".")&&!/^\s*•/.test(l)).join("\n"); /* CFO-SADE */
   /* CFO-SADE2 (27.11.2026, Melih): fiyat penceresi gösterilmez, yalnız fiyatlanan kombinasyon sağ üstte; Pencad cam listesi satırı Pencad satırına (liste tarihi + kaynak), model hesabı ve yakın teklifler girintili alt satırlar, "bileşenler"/"birim"/"/ N proje" yok */
   const kombAl=o=>{ try{ const d=new DOMParser().parseFromString(String(o.pencere||""),"text/html"); const l=[...d.querySelectorAll(".lbl")].find(x=>/fiyatlanan kombinasyon/i.test(x.textContent)); const b=l&&l.parentElement&&l.parentElement.querySelector("b"); if(b&&b.textContent.trim()) return b.textContent.replace(/ · \d+(?:[.,]\d+)? mm/g,"").trim(); }catch(e){} return String(o.komb||""); };
-  /* CFO-AD-KIYAS (30.11.2026, Melih): Model hesabının hemen üstünde kombinasyonun Pencad'deki (yoksa talep edilen) ve modeldeki hâli; Pencad adında modelde karşılığı görünmeyen sözcükler kalın */
-  const adK=o=>{ const ug=s=>String(s||"").replace(/,?\s*U[gw]\s*=.*$/i,"").trim(), M=ug(kombAl(o)), P=ug(o.pencad_ad||(o.komb&&ug(o.komb)!==M?o.komb:"")); if(!P||!M) return "";
+  /* CFO-AD-KIYAS (30.11.2026, Melih): Model hesabının hemen üstünde kombinasyonun talep edilen, Pencad'deki ve modeldeki hâli; modelde karşılığı görünmeyen sözcükler kalın. CFO-AD-TEK: aynı ad iki kez yazılmaz (Fiyatlanan = Model; Talep, Pencad ya da Model ile aynıysa atlanır). CFO-LOWE-YAZIM: Low-e/low-E → Low-E */
+  const LE=s=>String(s==null?"":s).replace(/\blow-?e\b/gi,"Low-E");
+  const adK=o=>{ const ug=s=>LE(String(s||"").replace(/,?\s*U[gw]\s*=.*$/i,"").trim()), M=ug(kombAl(o)), Pc=ug(o.pencad_ad), T=ug(o.komb), ay=s=>String(s||"").split(/[\s\/,()]+/).map(w=>eq(w)).filter(Boolean).join(" ");
     const eq=w=>w.toLowerCase().replace(/akustik/g,"acoustic").replace(/^(temperli|tempered)$/,"temper").replace(/^satin$/,"satine").replace(/^(low-e|lowe)$/,"low-e"), MT=new Set(M.split(/[\s\/,()]+/).map(eq).filter(Boolean));
-    const Pm=P.split(/([\s\/,()]+)/).map(w=>{ if(!w||/^[\s\/,()]+$/.test(w)) return es(w); const e=eq(w); return (MT.has(e)||/^(ar|argon|arg|we|ar-we)$/.test(e))?es(w):"<b>"+es(w)+"</b>"; }).join("").replace(/<\/b>([\s\/]+)<b>/g,"$1");
-    return '<div>Kombinasyon: '+(o.pencad_ad?"Pencad":"Talep")+' «'+Pm+'» · Model «'+es(M)+'»</div>'; };
+    const kal=P=>P.split(/([\s\/,()]+)/).map(w=>{ if(!w||/^[\s\/,()]+$/.test(w)) return es(w); const e=eq(w); return (MT.has(e)||/^(ar|argon|arg|we|ar-we)$/.test(e))?es(w):"<b>"+es(w)+"</b>"; }).join("").replace(/<\/b>([\s\/]+)<b>/g,"$1");
+    const P=[]; if(T&&ay(T)!==ay(M)&&ay(T)!==ay(Pc)) P.push("Talep «"+kal(T)+"»"); if(Pc) P.push("Pencad «"+kal(Pc)+"»"); P.push("Model «"+es(M)+"»");
+    return '<div>Kombinasyon: '+P.join(" · ")+'</div>'; };
   const kaynakSade=r=>String(r||"").replace(/^Fiyatın kaynağı:\s*/,"Fiyat kaynağı ").replace(/\s*\(yaklaşık[^)]*\)/g,"").replace(/\.$/,""); /* CFO-KAYNAK-SADE */
   const fmt=o=>{ const L0=msj(o).split("\n"), lst=L0.find(l=>/^Pencad cam listesi:/.test(l))||"", out=[], sub=t=>'<div class="cfoA">'+md(t)+'</div>', ln=t=>'<div>'+md(t)+'</div>';
     for(let l of L0){ if(/^Pencad cam listesi:/.test(l)) continue;
@@ -944,7 +946,7 @@ function cfoAc(L){
         continue; }
       if(/^– /.test(l)){ out.push(sub(l.replace(/ \/ \d+ proje/,""))); continue; }
       out.push(ln(l)); }
-    return out.join(""); };
+    return LE(out.join("")); };
   /* CFO-SADE3 (27.11.2026, Melih): onay penceresi formül düzeni — "Fark · tarih · kişi", Pencad, "Model hesabı: birim" + formül ve madde açıklamaları, "Yakın teklifler: ort." + formül, Teklifᵢ/Düzeltmeᵢ maddeleri; ayrıştırılamazsa CFO-SADE2 düzeni */
   const fmt3=o=>{ try{
     const L0=msj(o).split("\n"),bul=re=>L0.find(l=>re.test(l))||"",n=x=>parseFloat(String(x).replace(/\./g,"").replace(",",".")),t2=v=>(+v).toFixed(2).replace(".",","),alt="₀₁₂₃₄₅₆₇₈₉",ai=i=>String(i).split("").map(d=>alt[+d]).join("");
@@ -972,12 +974,12 @@ function cfoAc(L){
           let ds=lb==="Aynı"?(Math.abs(z)<0.005?"yok":(nle(m[2])!==nle(q)?"Low-E farkı":"performans/metraj farkı")):lb;
           b+=li("Teklif"+ai(i+1)+": "+m[2])/* CFO-TEKLIF-SADE (27.11.2026, Melih): teklif adedi de yazılmaz *//* CFO-TEKLIF-ETIKETSIZ (27.11.2026, Melih): fark etiketi yalnız Düzeltme satırında */+li("Düzeltme"+ai(i+1)+": "+ds);});
         out.push(b+'</ul>'); } }
-    return out.join("");
+    return LE(out.join(""));
   }catch(e){ return null; } };
   let p=document.getElementById("cfoPop"); if(p) p.remove();
   p=document.createElement("div"); p.id="cfoPop";
   p.innerHTML='<div class="cfoK"><div class="cfoH"><b>Cam Fiyat Onayı</b><button class="cfoX" title="Kapat">✕</button></div>'
-    +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><div class="cfoT"><div class="cfoKb">'+(o.komb?'Talep edilen cam: <b>'+es(String(o.komb).replace(/,\s*U[gw]\s*=.*$/i,""))+'</b><br>':'')/* CFO-TALEP-CAM (27.11.2026, Melih/OBL): onay verenin talep edilen camı da görmesi için */+'Fiyatlanan kombinasyon: <b>'+es(kombAl(o))+'</b></div><div class="cfoM">'+(fmt3(o)||fmt(o))+'</div></div><div class="cfoB"><button data-k="pencad">Pencad Fiyatını Onayla ('+tr2(o.pencad)+' €/m²)</button>'
+    +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><div class="cfoT">'/* CFO-AD-TEK (30.11.2026, Melih): talep edilen / Pencad / model (= fiyatlanan) adı yalnız Model hesabı üstündeki Kombinasyon satırında; CFO-TALEP-CAM talep adı orada */+'<div class="cfoM">'+(fmt3(o)||fmt(o))+'</div></div><div class="cfoB"><button data-k="pencad">Pencad Fiyatını Onayla ('+tr2(o.pencad)+' €/m²)</button>'
       /* CFO-HESAP-YOK (10.11.2026, Melih): "Hesaplanan Fiyatı Onayla" seçeneği kaldırıldı */+'<button data-k="yenilendi">Pencad Fiyatı Yenilendi</button><span class="cfoS"></span></div></div>').join("")+'</div>';
   document.body.appendChild(p);
   /* CAM-FIYAT-ONAY-PENCERE: talep anındaki fiyat penceresi, betiksiz iframe'de aynen */
