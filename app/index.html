@@ -3128,19 +3128,23 @@ async function loadGmenkul(tgt){
   });
   /* Excel'e Aktar — Excel'in açtığı HTML tablo (.xls), Türkçe için BOM'lu UTF-8 */
   const xb=document.getElementById("gm-xls");
+  /* GM-XLSX (30.11.2026, Melih): gerçek .xlsx (SheetJS) — Excel'in "biçim ve uzantı eşleşmiyor" uyarısı kalktı; her grup ayrı sayfa */
   if(xb) xb.onclick=()=>{
-    const q=s=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    const tt=(bas,list,ek)=>{ const hh=ek?heads.concat(["Çıkarma Sebebi"]):heads;
-      return `<h3>${q(bas)}</h3><table border="1"><tr>${hh.map(h=>`<th>${q(h)}</th>`).join("")}</tr>`
-      +list.map(rw=>`<tr>${hh.map((h,i)=>`<td>${q((rw.hucreler||[])[i]||"")}</td>`).join("")}</tr>`).join("")+`</table>`; };
-    const html=`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body>`
-      +grp.map((x,k)=>(k?"<br>":"")+tt(k?(x.g.baslik||x.g.tablo):"G.menkul",x.list,false)).join("")+(cik.length?"<br>"+tt("Çıkarılanlar",cik,true):"")+`</body></html>`;
-    const d=new Date(), p=n=>String(n).padStart(2,"0");
-    const a=document.createElement("a");
-    a.href=URL.createObjectURL(new Blob(["﻿"+html],{type:"application/vnd.ms-excel;charset=utf-8"}));
-    a.download="G_menkul_"+p(d.getDate())+p(d.getMonth()+1)+String(d.getFullYear()).slice(2)+".xls";
-    document.body.appendChild(a); a.click();
-    setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
+    const yap=()=>{ const X=window.XLSX, wb=X.utils.book_new(), kul=new Set();
+      const sayfa=(ad,list,ek)=>{ const hh=ek?heads.concat(["Çıkarma Sebebi"]):heads;
+        const rows=[hh].concat(list.map(rw=>hh.map((h,i)=>{ const v=String((rw.hucreler||[])[i]??""); return v; })));
+        const ws=X.utils.aoa_to_sheet(rows);
+        ws["!cols"]=hh.map((h,c)=>{ let w=6; rows.forEach(r=>{ w=Math.max(w,String(r[c]||"").length+2); }); return {wch:Math.min(w,60)}; });
+        if(rows.length>1) ws["!autofilter"]={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:hh.length-1}})};
+        let n=(String(ad).replace(/[\[\]:*?\/\\]/g," ").trim()||"Sayfa").slice(0,31), k=2; while(kul.has(n)) n=n.slice(0,28)+" "+(k++); kul.add(n);
+        X.utils.book_append_sheet(wb,ws,n); };
+      grp.forEach((x,k)=>{ if(k===0||x.list.length) sayfa(k?(x.g.baslik||x.g.tablo):"G.menkul",x.list,false); });
+      if(cik.length) sayfa("Çıkarılanlar",cik,true);
+      const d=new Date(), p=n=>String(n).padStart(2,"0");
+      X.writeFile(wb,"G_menkul_"+p(d.getDate())+p(d.getMonth()+1)+String(d.getFullYear()).slice(2)+".xlsx"); };
+    if(window.XLSX&&window.XLSX.writeFile) return yap();
+    const sc=document.createElement("script"); sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    sc.onload=yap; sc.onerror=()=>alert("Excel kütüphanesi yüklenemedi."); document.head.appendChild(sc);
   };
 }
 /* ---------- SEL-ARB — özel render: Firma 15ch / Proje 20ch (nowrap+ellipsis, tam metin title/scroll), tarih sütunları üstünde "Arbor SAS Alacak €" spanning başlık, "Δ ilk→son €", son tarih dolu-alacak satırları görünür + boşlar gizli/toggle, footer daima görünür. Bölüm-RLS aynı (pano_ozel_*). ---------- */
