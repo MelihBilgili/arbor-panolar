@@ -914,7 +914,7 @@ async function baslikDoldur(){
   /* SOUM-UK: kapsam varsayılanları Pencad'den (denizlik, menfez yuvası, pervaz varsa dahil; menfez ve iç denizlik tahtası hariç) */
   const hv=f=>S.poz.some(f); kSet("den",[hv(p=>p.ozl.bAlu)&&"alu",hv(p=>p.ozl.bBois)&&"ahs"]); kSet("pervaz",[]); kSet("sove",[hv(p=>p.ozl.sove)&&"ic"]); /* SOUM-KAPSAM-COK */ /* SOUM-EN-KAPSAM2 (05.11.2026, Melike Başaran): denizlik alu dış/ahşap dış/iç, pervaz iç/dış, söve iç/dış/dahil değil; menfez yuvası ve iç denizlik tahtası seçimi kalktı */
   enGoster();
-  $("f_proto").innerHTML=S.poz.length?S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+')</label>').join(""):'<span class="mini">Yok</span>'; /* SOUM-PROTO-COK */
+  $("f_proto").innerHTML=S.poz.length?S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+' · '+(p.F||0)+' adet)</label>').join(""):'<span class="mini">Yok</span>'; /* SOUM-PROTO-COK */ /* SOUM-261130-MKB24-ADET: Prototip / Örnek daire'de ölçü yanında adet */
   $("f_temoin").innerHTML=$("f_proto").innerHTML; /* SOUM-261125-MKB3B */
   $("f_vitro").innerHTML=S.poz.length?S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+' · '+(p.F||0)+' adet)</label>').join(""):'<span class="mini">Yok</span>'; /* SOUM-ETUT (12.11.2026, Melike Başaran): Vitrophanie pozları seçilebilir */ /* SOUM-261113-VITRO (13.11.2026, Melike Başaran): varsayılan hiçbiri seçili değil; tutar = 2 × L × adet × 35 €/ml */
   notDoldur();
@@ -1866,7 +1866,7 @@ function formYukle(J){ const X=J.S||{};
   Object.assign(S,{poz:X.poz||[],ekstra:X.ekstra||[],ekstraTop:X.ekstraTop||0,pdfTop:X.pdfTop==null?null:X.pdfTop,of:X.of||null,dpgf:X.dpgf||null,cctpAdres:X.cctpAdres||"",adetTop:X.adetTop==null?null:X.adetTop,baslik:X.baslik||[],psi:X.psi==null?null:X.psi,yd:X.yd||null,firma:X.firma||null,bas:X.bas||{},rev:X.rev||null,indElle:X.indElle==null?null:X.indElle,iskId:(X.isk&&X.isk.id)||null,iskAcik:(X.isk&&X.isk.acik)||"",fyOnay:(X.isk&&X.isk.fyOnay)||null,fyBek:(X.isk&&X.isk.fyBek)||null,uwMod:X.uwMod||"avg",dip:X.dip||null,kesif:null,rapor:null,pnotKayit:J.pnot||[],pcKayit:J.pencad||[],notGorsel:J.notGorsel||{notlar:[],etut:[]},kf:J.kf||null,sayim:J.sayim||[],ydSec:J.ydSec||null}); /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ ngCiz(); /* SOUM-NOT-GORSEL */ kfAc(false); /* SOUM-261120-MKB2-KF */ S.camSecim=J.camSecim||null; csCiz(); /* SOUM-261130-MKB20 */
   S.dosya=[]; dosyaCiz(); $("kokDurum").textContent="";
   $("sonuc").style.display="";
-  const pl=sec=>S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+(sec?' · '+(p.F||0)+' adet':'')+')</label>').join("")||'<span class="mini">Yok</span>';
+  const pl=sec=>S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+' · '+(p.F||0)+' adet'/* SOUM-261130-MKB24-ADET */+')</label>').join("")||'<span class="mini">Yok</span>';
   $("f_proto").innerHTML=pl(false); $("f_temoin").innerHTML=pl(false); $("f_vitro").innerHTML=pl(true); /* SOUM-261125-MKB3B */
   notDoldur();
   Object.keys(J.alan||{}).forEach(id=>{ const e=$(id), a=J.alan[id]; if(!e||!a) return; e.value=a.v; if(a.e) e.dataset.elle=a.e; else delete e.dataset.elle; });
@@ -2461,13 +2461,13 @@ function csCiz(){ const el=$("camSecim"); if(!el) return; const D=csD(), h=D.h;
   const n=D.camlar.length+1, R=D.sonuc&&D.sonuc.satir||[], top=R.reduce((a,r)=>{ const x=r&&r.aday&&r.aday[r.sec]; return a+(x&&isFinite(x.fy)?x.fy:0); },0);
   const satir=(c,i)=>{ const r=R[i], x=r&&r.aday&&r.aday[r.sec];
     return '<tr><td style="padding:4px 6px;white-space:nowrap"><b>Cam '+(i+1)+'</b></td><td style="padding:4px 6px">'+esc(csHedefOzet(c.h))+'</td>'
-      +(x?'<td style="padding:4px 6px"><span data-csalt="'+i+'" title="'+(r.aday.length>1?'Alternatifler için tıklayınız ('+(r.aday.length-1)+')':'Alternatif yok')+' · sağ tık: Cam fiyatı ve fiyat kullanım talimatı" style="'+(r.aday.length>1?'cursor:pointer;text-decoration:underline dotted;':'')+'color:#0b1622">'+esc(x.c)+'</span>'+'<span data-csonay="'+i+'"></span>' /* SOUM-261130-MKB23-CAMONAY */+(r.muaf?' <span class="mini">(satine/emaye — eşitleme dışı)</span>':'')+'<div data-csalts="'+i+'" style="display:none"></div></td><td style="padding:4px 6px;text-align:right">'+fN(x.ug,2)+'</td><td style="padding:4px 6px;text-align:right">'+(x.g==null?"–":fN(x.g,1))+'</td><td style="padding:4px 6px;text-align:right">'+(x.tl==null?"–":fN(x.tl,1))+'</td><td style="padding:4px 6px;text-align:right">'+(isFinite(x.fy)?fN(x.fy,2):"–")+'</td>'
-        :'<td style="padding:4px 6px;color:#8a97a4" colspan="5">'+(r&&r.yok?'Hedefleri karşılayan cam yok':'—')+'</td>')
+      +(x?'<td style="padding:4px 6px"><span data-csalt="'+i+'" title="'+(r.aday.length>1?'Alternatifler için tıklayınız ('+(r.aday.length-1)+')':'Alternatif yok')+(x.s?' · Sertifikadaki cam (Ürün Konfigürasyonu)':'')+' · sağ tık: Cam fiyatı ve fiyat kullanım talimatı" style="'+(r.aday.length>1?'cursor:pointer;text-decoration:underline dotted;':'')+(x.s?'color:#1565c0;font-weight:600':'color:#0b1622')+'">'+esc(x.c)+'</span>'+'<span data-csonay="'+i+'"></span>' /* SOUM-261130-MKB23-CAMONAY */+(r.muaf?' <span class="mini">(satine/emaye — eşitleme dışı)</span>':'')+'<div data-csalts="'+i+'" style="display:none"></div></td><td style="padding:4px 6px;text-align:right">'+fN(x.ug,2)+'</td><td style="padding:4px 6px;text-align:right">'+(x.g==null?"–":fN(x.g,1))+'</td><td style="padding:4px 6px;text-align:right">'+(x.tl==null?"–":fN(x.tl,1))+'</td><td style="padding:4px 6px;text-align:right">'+(isFinite(x.fy)?fN(x.fy,2):"–")+'</td>'
+        :'<td style="padding:4px 6px;color:#8a97a4" colspan="5">'+(r&&r.yok?'Hedefleri karşılayan cam yok'+(r.neden?' — '+esc(r.neden):''):'—')+'</td>')
       +'<td style="padding:4px 6px"><button type="button" data-cssil="'+i+'" title="Sil" style="border:0;background:none;cursor:pointer;color:#b00020">✕</button></td></tr>'; };
   el.innerHTML='<div style="margin:8px 0;border:1px solid #cdd6df;border-radius:8px;padding:12px 14px"><b>Cam Seçimi</b> <span class="mini">— hedef değerler ve süzgeçler (boş = serbest; Proje bilgilerinde doluysa otomatik); her cam kaydedilir, «Cam Seçimini Bitir» tüm camlarda Ug, Sfg, Tlg aynı ve toplam cam fiyatı en düşük camları önerir</span>'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 10px;margin:8px 0">'+CS_AL.map(([k,t])=>inp(k,t)).join("")+CS_SEC.map(([k,t,,o])=>sel(k,t,k==="seri"?seriOps:o)).join("")+CS_EB.map(([k,t,,v0])=>{ if(h[k]==null) h[k]=v0; return inp(k,t); }).join("")+'</div>'
     +'<button type="button" class="btn" data-cskay>Cam '+n+' olarak kaydet</button> <span class="mini" data-csuy style="color:#b00020"></span>'
-    +(D.camlar.length?'<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:8px"><div style="flex:1;min-width:520px;overflow:auto"><table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr style="background:#f2f5f8"><th style="padding:4px 6px;text-align:left">Cam</th><th style="padding:4px 6px;text-align:left">Hedefler</th><th style="padding:4px 6px;text-align:left">Önerilen cam (dıştan içe)</th><th style="padding:4px 6px">Ug</th><th style="padding:4px 6px">Sfg %</th><th style="padding:4px 6px">Tlg %</th><th style="padding:4px 6px">Cam fiyat €/m²</th><th></th></tr></thead><tbody>'
+    +(D.camlar.length?'<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:8px"><div style="flex:1;min-width:520px;overflow:auto"><table style="border-collapse:collapse;width:100%;font-size:12px"><thead><tr style="background:#f2f5f8"><th style="padding:4px 6px;text-align:left">Cam</th><th style="padding:4px 6px;text-align:left">Hedefler</th><th style="padding:4px 6px;text-align:left">Önerilen cam (dıştan içe; <span style="color:#1565c0">mavi</span> = sertifikalı cam)</th><th style="padding:4px 6px">Ug</th><th style="padding:4px 6px">Sfg %</th><th style="padding:4px 6px">Tlg %</th><th style="padding:4px 6px">Cam fiyat €/m²</th><th></th></tr></thead><tbody>'
       +D.camlar.map(satir).join("")+'</tbody>'+(R.length?'<tfoot><tr style="background:#f7f9fb"><td colspan="6" style="padding:4px 6px;text-align:right"><b>Toplam (birim cam fiyatları)</b></td><td style="padding:4px 6px;text-align:right"><b>'+fN(top,2)+'</b></td><td></td></tr></tfoot>':'')+'</table></div>'
       +'<label style="font-size:12px;white-space:nowrap;margin-top:4px"><input type="checkbox" data-csarwe'+(D.arWe!==false?' checked':'')+'> ekle Ar-We</label></div>'
       +'<button type="button" class="btn" data-csbit style="background:#16324f">Cam Seçimini Bitir</button> <span class="mini" data-csdur></span>'
@@ -2483,7 +2483,7 @@ function csCiz(){ const el=$("camSecim"); if(!el) return; const D=csD(), h=D.h;
   el.querySelectorAll("[data-csalt]").forEach(sp=>sp.oncontextmenu=e=>{ e.preventDefault(); csFiyat(+sp.dataset.csalt); }); /* SOUM-261130-MKB22-CAMFIYAT */
   el.querySelectorAll("[data-csalt]").forEach(sp=>sp.onclick=()=>{ const i=+sp.dataset.csalt, r=R[i], k=el.querySelector('[data-csalts="'+i+'"]'); if(!r||r.aday.length<2||!k) return;
     if(k.style.display!=="none"){ k.style.display="none"; return; }
-    k.innerHTML='<select size="'+Math.min(8,r.aday.length)+'" style="margin-top:4px;max-width:100%;font-size:12px">'+r.aday.map((a,j)=>'<option value="'+j+'"'+(j===r.sec?' selected':'')+'>'+esc(a.c)+' — Ug '+fN(a.ug,2)+' · '+(isFinite(a.fy)?fN(a.fy,2)+' €/m²':'fiyat yok')+'</option>').join("")+'</select>';
+    k.innerHTML='<select size="'+Math.min(8,r.aday.length)+'" style="margin-top:4px;max-width:100%;font-size:12px">'+r.aday.map((a,j)=>'<option value="'+j+'"'+(j===r.sec?' selected':'')+(a.s?' style="color:#1565c0;font-weight:600"':'')+'>'+esc(a.c)+(a.s?' (sertifikalı)':'')+' — Ug '+fN(a.ug,2)+' · '+(isFinite(a.fy)?fN(a.fy,2)+' €/m²':'fiyat yok')+'</option>').join("")+'</select>';
     k.style.display=""; const s=k.querySelector("select"); s.focus(); s.onchange=()=>{ r.sec=+s.value; csCiz(); }; }); }
 /* SOUM-261130-MKB23-CAMONAY (30.11.2026, Melike Başaran; Melih: teklif.form@ okuma politikası teklif_form_read): Cam Seçimi'nde önerilen camın yanında Ürün Konfigürasyonu
    «Cam fiyatı ve talimat» onay durumu — cam_fiyat_onay'da aynı kombinasyonun (aynı seri varsa o) en yeni kaydı: pencad/hesaplanan → «Cam onaylandı», bekliyor → «Cam onay bekleniyor»;
@@ -2534,11 +2534,19 @@ function csAdaylar(w,h,arWe,solarYok){ const d=w.document, set=(id,v)=>{ const e
   (w._SRT||[]).filter(r=>r&&r.ok).forEach(r=>{ const C=r.C, ad=String(C.komb||C.c||""), adG=String(C.c||ad).split(", Ug=")[0];
     if(arWe&&!/ar[\s-]*we/i.test(ad)) return;
     if(solarYok&&!h.sat){ let q=null; try{ q=M.CAMF.catRow({kombinasyon:C.komb||C.c+", Ug="+String(C.ug).replace(".",","),ug:C.ug,tl:C.tl==null?null:C.tl/100,sf:C.g}); }catch(e){} if(q&&q.solar) return; }
-    const k=adG.toLowerCase().replace(/\s+/g,"")+"|"+C.ug; if(m.has(k)) return;
+    const k=adG.toLowerCase().replace(/\s+/g,"")+"|"+C.ug; if(m.has(k)){ if(r.sert) m.get(k).s=true; return; } /* SOUM-261130-MKB24-SERT */
     let fy=null; try{ fy=fyF(C); }catch(e){}
     const g=C.g==null?null:Math.round((C.g>1?C.g:C.g*100)*10)/10, tl=C.tl==null?null:Math.round((C.tl<=1?C.tl*100:C.tl)*10)/10;
-    m.set(k,{c:adG,komb:C.komb||null,ug:C.ug,g,tl,fy:fy==null?Infinity:fy,y:csYalin(adG)}); });
+    m.set(k,{s:!!r.sert,c:adG,komb:C.komb||null,ug:C.ug,g,tl,fy:fy==null?Infinity:fy,y:csYalin(adG)}); });
   return [...m.values()].sort((a,b)=>(a.fy-b.fy)||(a.y-b.y)); }
+/* SOUM-261130-MKB24-NEDEN (30.11.2026, Melike Başaran; ONAY-MKB-OTO): «Hedefleri karşılayan cam yok» olduğunda hangi hedefin/süzgecin engellediği yazılır
+   (her hedef tek tek kaldırılıp yeniden denenir). Örn. 68p / 78t serilerinde ürün akustik sertifikası (Ürün Rw+Ctr) olmadığından Rw+Ctr hedefi girilince hiçbir cam çıkmaz. */
+function csNeden(w,h,arWe,solarYok){ const E=[], ad={uw:"Uw",ug:"Ug",db:"Ürün Rw+Ctr",g:"Sfg",tl:"Tlg"};
+  CS_AL.forEach(([k])=>{ if(h[k]==null||String(h[k]).trim()==="") return; const h2=Object.assign({},h,{[k]:""}); const n=csAdaylar(w,h2,arWe,solarYok).length; if(n) E.push([k,n]); });
+  if(!E.length&&arWe){ const n=csAdaylar(w,h,false,solarYok).length; if(n) return "«ekle Ar-We» kaldırılınca "+n+" cam var"; }
+  if(!E.length&&h.seri){ const n=csAdaylar(w,Object.assign({},h,{seri:""}),arWe,solarYok).length; if(n) return h.seri+" serisinde uygun cam yok; seri «Hepsi» iken "+n+" cam var"; }
+  if(!E.length) return "tek bir hedef kaldırılınca da cam çıkmıyor; hedefler birlikte karşılanamıyor";
+  return E.map(([k,n])=>k==="db"&&h.seri?ad[k]+" ≥ "+h[k]+" dB engelliyor: "+h.seri+" serisinde bu değeri belgeleyen ürün akustik sertifikası yok (hedef kaldırılınca "+n+" cam var)":ad[k]+" hedefi engelliyor (kaldırılınca "+n+" cam var)").join("; "); }
 async function csBitir(el){ const D=csD(), dur=el.querySelector("[data-csdur]"); if(!D.camlar.length) return;
   dur.textContent="Ürün Konfigürasyonu verisi yükleniyor…"; let w;
   try{ w=await csCerceve(); }catch(e){ dur.textContent=""; durum("Cam Seçimi: "+esc(e.message||e),"hata"); return; }
@@ -2547,7 +2555,7 @@ async function csBitir(el){ const D=csD(), dur=el.querySelector("[data-csdur]");
   const L=D.camlar.map(c=>{ try{ return csAdaylar(w,c.h,D.arWe!==false,solarYok(c)); }catch(e){ console.warn("cam seçimi",e); return []; } });
   const muaf=D.camlar.map((c,i)=>!!c.h.sat||(L[i].length>0&&L[i].every(a=>csSat(a.c)||csEm(a.c))));
   const uy=[], satir=D.camlar.map((c,i)=>({sec:0,aday:L[i].slice(0,40),muaf:muaf[i],yok:!L[i].length}));
-  satir.forEach((r,i)=>{ if(r.yok) uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(D.arWe!==false?" (ekle Ar-We işaretli)":"")+"."); });
+  satir.forEach((r,i)=>{ if(!r.yok) return; let nd=""; try{ nd=csNeden(w,D.camlar[i].h,D.arWe!==false,solarYok(D.camlar[i])); }catch(e){} r.neden=nd; uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(D.arWe!==false?" (ekle Ar-We işaretli)":"")+(nd?" — "+nd:"")+"."); }); /* SOUM-261130-MKB24-NEDEN */
   const N=D.camlar.map((c,i)=>i).filter(i=>!muaf[i]&&L[i].length), gk=a=>(a.g==null?"-":a.g.toFixed(1))+"|"+(a.tl==null?"-":a.tl.toFixed(1));
   let en=null;
   if(N.length){ const K=N.map(i=>new Set(L[i].map(gk))), ort=[...K[0]].filter(k=>K.every(s=>s.has(k)));
