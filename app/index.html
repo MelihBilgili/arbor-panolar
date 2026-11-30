@@ -3128,6 +3128,7 @@ async function loadGmenkul(tgt){
   });
   /* Excel'e Aktar — Excel'in açtığı HTML tablo (.xls), Türkçe için BOM'lu UTF-8 */
   const xb=document.getElementById("gm-xls");
+  /* GM-XLSX2: sayfa adındaki ' → ’ ve otomatik filtre kaldırıldı (Excel "kurtarma" uyarısı veriyordu) */
   /* GM-XLSX (30.11.2026, Melih): gerçek .xlsx (SheetJS) — Excel'in "biçim ve uzantı eşleşmiyor" uyarısı kalktı; her grup ayrı sayfa */
   if(xb) xb.onclick=()=>{
     const yap=()=>{ const X=window.XLSX, wb=X.utils.book_new(), kul=new Set();
@@ -3135,8 +3136,7 @@ async function loadGmenkul(tgt){
         const rows=[hh].concat(list.map(rw=>hh.map((h,i)=>{ const v=String((rw.hucreler||[])[i]??""); return v; })));
         const ws=X.utils.aoa_to_sheet(rows);
         ws["!cols"]=hh.map((h,c)=>{ let w=6; rows.forEach(r=>{ w=Math.max(w,String(r[c]||"").length+2); }); return {wch:Math.min(w,60)}; });
-        if(rows.length>1) ws["!autofilter"]={ref:X.utils.encode_range({s:{r:0,c:0},e:{r:rows.length-1,c:hh.length-1}})};
-        let n=(String(ad).replace(/[\[\]:*?\/\\]/g," ").trim()||"Sayfa").slice(0,31), k=2; while(kul.has(n)) n=n.slice(0,28)+" "+(k++); kul.add(n);
+        let n=(String(ad).replace(/'/g,"’").replace(/[\[\]:*?\/\\]/g," ").trim()||"Sayfa").slice(0,31), k=2; while(kul.has(n)) n=n.slice(0,28)+" "+(k++); kul.add(n);
         X.utils.book_append_sheet(wb,ws,n); };
       grp.forEach((x,k)=>{ if(k===0||x.list.length) sayfa(k?(x.g.baslik||x.g.tablo):"G.menkul",x.list,false); });
       if(cik.length) sayfa("Çıkarılanlar",cik,true);
