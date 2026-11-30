@@ -375,7 +375,7 @@ function raporCoz(R){
     hdr.sort((a,b)=>a.i.y-b.i.y);
     const hs=hdr.map(({i:h,s,y2})=>{ const m=HDR.exec(s);
       const noI=it.filter(i=>i.x<100&&/^\d{1,3}$/.test(i.s)&&i.y<=h.y+2&&i.y>=h.y-22) /* SOUM-261126-MKB10-NO (26.11.2026, Melike Başaran): poz No'su uzun poz adlarında x≈76'ya kayıyor (Villa Blanche 8, 9) */.sort((a,b)=>b.y-a.y)[0];
-      const kodL=it.filter(i=>i.x<75&&i.y>h.y+8&&i.y<h.y+40&&!/^\d+$/.test(i.s)&&i.h>=7).sort((a,b)=>a.y-b.y);
+      const kodL=it.filter(i=>i.x<75&&i.y>h.y+8&&i.y<h.y+62&&!/^\d+$/.test(i.s)&&i.h>=7).sort((a,b)=>a.y-b.y); /* SOUM-261130-F266 (30.11.2026, Melike Başaran): 3–4 satırlık uzun poz adları (THE CONVENT F-266: "WE-0.03a / WE-" + "0.03b / WE-0.5a/" + "WE-0.05b", 3. satır h.y+41) okunur */
       const kodI=kodL[0], kodS=kodL.reduce((a,i)=>a?(a.endsWith("-")?a+i.s:a+" "+i.s):i.s,"");
       const srI=it.find(i=>/^Arbor\//.test(i.s)&&Math.abs(i.y-h.y)<14);
       return {no:noI?+noI.s:null,kod:kodS,w:+m[1],h:+m[2],seri:srI?srI.s.replace(/^Arbor\//,"").trim():"",hy:h.y,hy2:y2,ky:kodI?kodI.y:h.y+26,kyAlt:kodL.length?kodL[kodL.length-1].y:h.y+26,page:P.no,items:[],blob:[]}; });
