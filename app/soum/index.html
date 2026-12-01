@@ -2531,7 +2531,11 @@ function csCerceve(){ if(CS_P) return CS_P;
   CS_P.catch(()=>{ CS_P=null; }); return CS_P; }
 const csSat=ad=>/satin|kumlu|buzlu|frost/i.test(ad), csEm=ad=>/emay|emal|enamel|opak|opaque|spandrel/i.test(ad);
 const csYalin=ad=>{ ad=String(ad||""); return (ad.split("/").length)*10+(ad.match(/\d\d\.\d/g)||[]).length*3+(/acoustic|akustik|silence/i.test(ad)?2:0)+ad.length/1000; };
-function csAdaylar(w,h,arWe,solarYok){ const d=w.document, set=(id,v)=>{ const e=d.getElementById(id); if(e) e.value=v==null?"":String(v); };
+/* SOUM-261201-MKB35-KURAL (01.12.2026, Melike Başaran; ONAY-MKB-OTO): Ürün Konfigürasyonu kuralları (yangın, güvenlik, cam güvenlik, temper, doğrama tipi, cam alanı ≥ 2,6 m², satine/emaye, seri sertifikası) aynen uygulanır (ekUygun / soEle).
+   Teklif Hazırlama'ya özgü «solar yoksa solar kaplamalı cam önerilmez» kuralı artık bir camı tamamen boş bırakmaz: solar kaplamasız uygun cam yoksa (yangın camlarının çoğu solar kaplamalı) solar kaplamalılar da değerlendirilir ve uyarı yazılır.
+   «Cam yok» nedeni yangın / güvenlik / cam güvenlik / temper / doğrama tipi süzgeçlerini ve seri sertifikası elemesini de söyler. */
+function csAdaylar(w,h,arWe,solarYok){ const L=csAdaylar0(w,h,arWe,solarYok); if(!L.length&&solarYok&&!h.sat){ const L2=csAdaylar0(w,h,arWe,false); if(L2.length){ L2.solarAcik=true; return L2; } } return L; }
+function csAdaylar0(w,h,arWe,solarYok){ const d=w.document, set=(id,v)=>{ const e=d.getElementById(id); if(e) e.value=v==null?"":String(v); };
   CS_AL.forEach(([k,,id])=>set(id,h[k])); CS_SEC.forEach(([k,,id])=>set(id,h[k]||(k==="dog"?"pencere":""))); CS_EB.forEach(([k,,id,v0])=>set(id,h[k]||v0));
   w._SRT=[]; w.eval("ciz()"); const fyF=w.eval("camFiyat"), M=w.__cs.CAMM, m=new Map();
   (w._SRT||[]).filter(r=>r&&r.ok).forEach(r=>{ const C=r.C, ad=String(C.komb||C.c||""), adG=String(C.c||ad).split(", Ug=")[0];
@@ -2546,10 +2550,15 @@ function csAdaylar(w,h,arWe,solarYok){ const d=w.document, set=(id,v)=>{ const e
    (her hedef tek tek kaldırılıp yeniden denenir). Örn. 68p / 78t serilerinde ürün akustik sertifikası (Ürün Rw+Ctr) olmadığından Rw+Ctr hedefi girilince hiçbir cam çıkmaz. */
 function csNeden(w,h,arWe,solarYok){ const E=[], ad={uw:"Uw",ug:"Ug",db:"Ürün Rw+Ctr",g:"Sfg",tl:"Tlg"};
   CS_AL.forEach(([k])=>{ if(h[k]==null||String(h[k]).trim()==="") return; const h2=Object.assign({},h,{[k]:""}); const n=csAdaylar(w,h2,arWe,solarYok).length; if(n) E.push([k,n]); });
+  const SE={yng:"Yangın Dayanımı",guv:"Güvenlik Sınıfı",cgs:"Cam Güvenlik Sınıfı",tmp:"Temper",dog:"Doğrama Tipi"}; /* SOUM-261201-MKB35-KURAL */
+  Object.keys(SE).forEach(k=>{ const v=h[k]; if(!v||(k==="dog"&&v==="pencere")) return; csAdaylar(w,h,arWe,solarYok); const el=(w._SO_EL||[]).slice();
+    const n=csAdaylar(w,Object.assign({},h,{[k]:k==="dog"?"pencere":""}),arWe,solarYok).length; if(!n) return;
+    const o=(CS_SEC.find(z=>z[0]===k)||[])[3]||[], t=(o.find(z=>z[0]===v)||[])[1]||v, sr=h.seri?el.filter(x=>String(x).toLowerCase().indexOf(String(h.seri).toLowerCase())===0):[];
+    E.push([k,n,SE[k]+" "+t+" engelliyor"+(sr.length&&(k==="yng"||k==="guv")?": "+h.seri+" serisinin bu sınıfta geçerli ürün sertifikası yok (Ürün sertifika özeti)":"")+" (kaldırılınca "+n+" cam var)"]); });
   if(!E.length&&arWe){ const n=csAdaylar(w,h,false,solarYok).length; if(n) return "«ekle Ar-We» kaldırılınca "+n+" cam var"; }
   if(!E.length&&h.seri){ const n=csAdaylar(w,Object.assign({},h,{seri:""}),arWe,solarYok).length; if(n) return h.seri+" serisinde uygun cam yok; seri «Hepsi» iken "+n+" cam var"; }
   if(!E.length) return "tek bir hedef kaldırılınca da cam çıkmıyor; hedefler birlikte karşılanamıyor";
-  return E.map(([k,n])=>k==="db"&&h.seri?ad[k]+" ≥ "+h[k]+" dB engelliyor: "+h.seri+" serisinde bu değeri belgeleyen ürün akustik sertifikası yok (hedef kaldırılınca "+n+" cam var)":ad[k]+" hedefi engelliyor (kaldırılınca "+n+" cam var)").join("; "); }
+  return E.map(([k,n,m])=>m?m:k==="db"&&h.seri?ad[k]+" ≥ "+h[k]+" dB engelliyor: "+h.seri+" serisinde bu değeri belgeleyen ürün akustik sertifikası yok (hedef kaldırılınca "+n+" cam var)":ad[k]+" hedefi engelliyor (kaldırılınca "+n+" cam var)").join("; "); }
 async function csBitir(el){ const D=csD(), dur=el.querySelector("[data-csdur]"); if(!D.camlar.length) return;
   dur.textContent="Ürün Konfigürasyonu verisi yükleniyor…"; let w;
   try{ w=await csCerceve(); }catch(e){ dur.textContent=""; durum("Cam Seçimi: "+esc(e.message||e),"hata"); return; }
@@ -2559,6 +2568,7 @@ async function csBitir(el){ const D=csD(), dur=el.querySelector("[data-csdur]");
   const muaf=D.camlar.map((c,i)=>!!c.h.sat||(L[i].length>0&&L[i].every(a=>csSat(a.c)||csEm(a.c))));
   const uy=[], satir=D.camlar.map((c,i)=>({sec:0,aday:L[i].slice(0,40),muaf:muaf[i],yok:!L[i].length}));
   satir.forEach((r,i)=>{ if(!r.yok) return; let nd=""; try{ nd=csNeden(w,D.camlar[i].h,D.arWe!==false,solarYok(D.camlar[i])); }catch(e){} r.neden=nd; uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(D.arWe!==false?" (ekle Ar-We işaretli)":"")+(nd?" — "+nd:"")+"."); }); /* SOUM-261130-MKB24-NEDEN */
+  L.forEach((a,i)=>{ if(a&&a.solarAcik) uy.push("Cam "+(i+1)+": solar kaplamasız uygun cam olmadığından solar kaplamalı camlar da değerlendirildi (yangın camlarının çoğu solar kaplamalıdır)."); }); /* SOUM-261201-MKB35-KURAL */
   const N=D.camlar.map((c,i)=>i).filter(i=>!muaf[i]&&L[i].length), gk=a=>(a.g==null?"-":a.g.toFixed(1))+"|"+(a.tl==null?"-":a.tl.toFixed(1));
   let en=null;
   if(N.length){ const K=N.map(i=>new Set(L[i].map(gk))), ort=[...K[0]].filter(k=>K.every(s=>s.has(k)));
