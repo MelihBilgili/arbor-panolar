@@ -641,7 +641,7 @@ async function grPrimSart(){
     const p1=back(PYr,PM,1), kCur=PYr+"-"+PM, kPrev=p1.y+"-"+p1.m;
     const E=EP.filter(e=>e.maas_prim_id&&mpBy[e.maas_prim_id]);
     let net=0, thT=0; E.forEach(e=>{ const m=mpBy[e.maas_prim_id], v=AY[m.id+"|"+kPrev]; if(v!=null&&v!=="") net+=Number(v)-nn(m.yol_yemek); thT+=nn(e.th_oneri); });
-    if(dkAy[kCur]&&dkAy[kPrev]&&net>0&&thT>0){ const hedef=net*dkAy[kCur]/dkAy[kPrev], k=hedef/thT, f=v=>Math.round(v).toLocaleString("tr-TR");
+    if(dkAy[kCur]&&dkAy[kPrev]&&net>0&&thT>0){ const hedef=net*(1+(dkAy[kCur]/dkAy[kPrev]-1)/2) /* PRIM-ORAN-YARIM (01.12.2026, Melih): aylık iş üretimi etkisi yarıya: 1 + (oran − 1)/2 */, k=hedef/thT, f=v=>Math.round(v).toLocaleString("tr-TR");
       E.forEach(e=>{ const m=mpBy[e.maas_prim_id], th=nn(e.th_oneri), yy=nn(m.yol_yemek); ETH[m.kisi_kod]=th;
         if(!(th>0)){ EUY[m.kisi_kod]="Önerilen: Etüt formunda TH Öneri girilmemiş"; return; } /* ETUT-PRIM-TH-BOS (20.11.2026) */
         EVAL[m.kisi_kod]={kisi_id:m.id,ad:m.kisi,tutar:Math.round((th*k+yy)/100)*100};
@@ -657,7 +657,7 @@ async function grPrimSart(){
     const OL=OBF.filter(r=>r.donem===dCur).map(r=>({r,m:MP.find(x=>x.kisi_kod===r.kisi_kod),t:top(r)})).filter(x=>x.m&&x.t!=null&&x.t>0);
     let net=0, oT=0; OL.forEach(x=>{ const v=AY[x.m.id+"|"+kPrev]; if(v!=null&&v!=="") net+=Number(v)-nn(x.m.yol_yemek); oT+=x.t; });
     const oran=OBO&&OBO.oran!=null?Number(OBO.oran):null;
-    if(oran!=null&&net>0&&oT>0){ const k=net*oran/oT, f=v=>Math.round(v).toLocaleString("tr-TR");
+    if(oran!=null&&net>0&&oT>0){ const k=net*(1+(oran-1)/2)/oT /* PRIM-ORAN-YARIM */, f=v=>Math.round(v).toLocaleString("tr-TR");
       OL.forEach(x=>{ const yy=nn(x.m.yol_yemek), t=Math.round((x.t*k+yy)/100)*100;
         EVAL[x.m.kisi_kod]={kisi_id:x.m.id,ad:x.m.kisi,tutar:t};
         EUY[x.m.kisi_kod]=`Önerilen: ${f(t)} TL (OBL ${f(x.t)} × ${k.toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1})} + Yol-Yemek)`; }); }
