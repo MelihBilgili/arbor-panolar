@@ -350,8 +350,9 @@ async function yukle(){
   ileriYukle(donem);
   SV.push(...DG);  /* SANTIYE-GELECEK: iki tablo aynı kurallar (PST zorunlu, açıklama) */
   SV.forEach(r=>{ const pg=document.getElementById("pstg_"+r.id);
-    if(pg) pg.min=ISTENEN_BG(); /* ISTENEN-GECMIS-YASAK (26.11.2026, Melih): geçmiş tarih girilemez (sunucu da reddeder) */
-    if(pg) pg.onchange=async()=>{ if(pg.value && pg.value<ISTENEN_BG()){ pg.classList.add("miss"); alert("Şantiyede istenen tarih bugünden önce olamaz."); pg.value=r.santiye_istenen?String(r.santiye_istenen).slice(0,10):""; return; }
+    const sEd=/^9(\.|\s|$)/.test(String(r.proje_durumu||"").trim()); /* SEVK-EDILDI-TARIH-SERBEST (01.12.2026): 9 / 9.1 satırına gerçek (geçmiş) teslim tarihi girilebilir */
+    if(pg && !sEd) pg.min=ISTENEN_BG(); /* ISTENEN-GECMIS-YASAK (26.11.2026, Melih): geçmiş tarih girilemez (sunucu da reddeder) */
+    if(pg) pg.onchange=async()=>{ if(!sEd && pg.value && pg.value<ISTENEN_BG()){ pg.classList.add("miss"); alert("Şantiyede istenen tarih bugünden önce olamaz."); pg.value=r.santiye_istenen?String(r.santiye_istenen).slice(0,10):""; return; }
       pg.classList.remove("miss"); r.santiye_istenen=pg.value||null; await kaydet(r.id,{santiye_istenen:r.santiye_istenen}); }; });
   SV.forEach(r=>{ const hu=document.getElementById("hus_"+r.id);
     if(hu) hu.onchange=async()=>{ r.onemli_hususlar=hu.value.trim()||null; await kaydet(r.id,{onemli_hususlar:r.onemli_hususlar}); }; });
