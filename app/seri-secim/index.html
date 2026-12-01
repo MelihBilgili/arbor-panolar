@@ -420,7 +420,7 @@ async function modelYukle(){
     const t=await (await fetch("../cam/index.html",{cache:"no-store"})).text();
     const ln=a=>{ const i=t.indexOf(a); if(i<0) throw new Error(a); const j=t.indexOf("\n",i); return t.slice(i,j<0?t.length:j); };
     const seg=(a,b)=>{ const i=t.indexOf(a); if(i<0) throw new Error(a); const j=t.indexOf(b,i); if(j<0) throw new Error(b); return t.slice(i,j+b.length); };
-    const code=[t.slice(t.indexOf("const DB="),t.indexOf("const CAMF=(function(){")) /* CAM-MODEL-DB-BLOK (26.11.2026): DB.fiyat artık çok satırlı */,seg("const CAMF=(function(){","return{feats,catRow,coat,low};})();"),ln("const LISTE_SNAP="),ln("const GADJ_NF="),ln("const KAT="),ln("const SEC_COAT=")].join("\n");
+    const code=[t.slice(t.indexOf("const DB="),t.indexOf("const CAMF=(function(){")) /* CAM-MODEL-DB-BLOK (26.11.2026): DB.fiyat artık çok satırlı */,seg("const CAMF=(function(){","return{feats,catRow,coat,low};})();").replace("return{feats,catRow,coat,low};","return{feats,catRow,coat,low,normKomb};") /* URUN-KONFIG-TANIM */,ln("const LISTE_SNAP="),ln("const GADJ_NF="),ln("const KAT="),ln("const SEC_COAT=")].join("\n");
     CAMM=new Function(code+"\nreturn {DB,CAMF,LISTE_SNAP,GADJ_NF,KAT,SEC_COAT,SEC_K};")();
     let liste=CAMM.LISTE_SNAP;
     try{ const q=await ARB_ACTIVE.from("cam_listesi").select("sira,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur").order("sira"); if(!q.error&&q.data&&q.data.length) liste=q.data; }catch(e){}
@@ -428,6 +428,17 @@ async function modelYukle(){
     CAMM.CAT=liste.map(CAMM.CAMF.catRow).filter(x=>x);
   }catch(e){ CAMM=null; console.warn("Cam fiyat modeli okunamadı",e); }
 }
+/* URUN-KONFIG-TANIM (01.12.2026, Melih): Konfigürasyon sütunu modeldeki cam tanımını gösterir (marka/terim nötr, CAM-TERIM-NORM); özgün ad hover'da */
+function camTanim(k,sec){
+  let s=String(k||"");
+  try{ s=s.replace(/planitherm\s*(?:one|1[.,]0)(?:\s*(?:ii|t|fg))*/gi,"PLTONE").replace(/planitherm(?!\s*4\s?s)(?:\s*(?:xn|ultra\s?n|neo|lux|total\+?))?(?:\s*(?:ii|t|fg))*/gi,"PLTXN"); s=CAMM.CAMF.normKomb(s); }catch(e){ return String(k||""); }
+  s=s.split("/").map(p=>{ let t=p.replace(/\(\s*\d{2}_\d{2}\s*\)/g," ").replace(/(Low-e|Reflektif Solar|PLTONE|PLTXN)((?:\s+(?:\d{2,3}(?:_\d{2})?[ST]?|II|NG|One|T|Amber|Bright Green|Neutral|Silver|Bronze|Royal Blue|Light Blue))+)(?=\s*[#&]|\s*$)/g,"$1").replace(/(Low-e)\s*&\s*Low-e/g,"$1");
+    if(!/Low-e|Solar|PLT/.test(t)) t=t.replace(/\s*#\d(?:\s*\+\s*#\d)*/g,"");
+    return t.replace(/(Low-e|Solar|PLTONE|PLTXN)(#\d)/g,"$1 $2").replace(/\s{2,}/g," ").trim(); }).join(" / ");
+  if(sec===1) s=s.replace(/Solar Low-e/,"Seçici Solar Low-e");
+  return s.replace(/PLTONE/g,"Planitherm One").replace(/PLTXN/g,"Planitherm XN");
+}
+function camTanimC(C){ if(!C.hsp||!CAMM) return C.c; if(C._t) return C._t; let sec=null; try{ const q=CAMM.CAMF.catRow({kombinasyon:C.komb||C.c,ug:C.ug,tl:C.tl==null?null:C.tl/100,sf:C.g}); sec=q&&q.secici; }catch(e){} return (C._t=camTanim(C.komb||C.c,sec)); }
 function medianM(a){a=a.slice().sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null;}
 function distM(q,C,t){const m=k=>C[k]!==q[k]?1:0,d=C.c[0]!==q.c[0]?1:0,i=C.c[C.c.length-1]!==q.c[q.c.length-1]?1:0;
   if(t==='ug')return 100*m('lowe')+100*m('tr')+3*m('ar')+Math.abs(C.cav-q.cav)/4+0.5*m('coat')+0.3*m('solar')+0.05*Math.abs(C.tg-q.tg)/4+0.2*m('fp');
@@ -500,7 +511,7 @@ function ciz(){
     const uwTxt=r.uwG==null?"–":(r.uwUst?"≤ ":"")+f(r.uwG,2); /* URUN-KONFIG-LISTE: Uw camın Ug'sine bağlı — tahmini değil */
     const ufTxt=r.uf==null?"–":(typeof r.uf==="number"?f(r.uf,2):esc(r.uf));
     return '<tr data-i="'+i+'" class="'+(yakin?"yakin":"")+(r.sert?" sert":"")+'" title="'+(r.sert?"Sertifikadaki cam":"")+'"><td class="l seri" title="'+esc(r.S.a)+'">'+esc(sAd(r))+'</td>'
-      +'<td class="l cam"'+(r.C.hsp?' title="Hesaplayıcı: '+esc(r.C.hsp)+'"':'')+'>'+esc(r.C.c)+'</td><td class="fy" title="'+(r.C._baz?esc(VARY_AD[r.C._vt]+" varyantı: ana cam fiyatı + "+f(r.C._ek,2)+" €/m²"):"Cam Fiyatlandırma modeli: düz, 10 adet / 10 m²")+'">'+(camFiyat(r.C)==null?(CAMM?"–":"…"):f(camFiyat(r.C),2))+'</td><td class="l">'+r.C.y+'</td>'
+      +'<td class="l cam"'+(r.C.hsp?' title="Modeldeki cam tanımı (marka/terim nötr). Hesaplayıcı: '+esc(r.C.hsp)+' · özgün ad: '+esc(r.C.c)+'"':'')+'>'+esc(camTanimC(r.C))+'</td><td class="fy" title="'+(r.C._baz?esc(VARY_AD[r.C._vt]+" varyantı: ana cam fiyatı + "+f(r.C._ek,2)+" €/m²"):"Cam Fiyatlandırma modeli: düz, 10 adet / 10 m²")+'">'+(camFiyat(r.C)==null?(CAMM?"–":"…"):f(camFiyat(r.C),2))+'</td><td class="l">'+r.C.y+'</td>'
       +'<td class="'+(r.asim?"kal-asim":"")+'" title="'+(r.asim?"Serinin max cam kalınlığını aşıyor":"")+'">'+f(r.C.k,1)+(r.asim?" ⚠":"")+'</td>'
       +'<td class="'+bad("ug")+'">'+f(r.C.ug,2)+'</td><td class="'+(r.est?"est":"")+(uwHesap(r.S,r.C)==null?bad("uw"):"")+'" title="'+(r.est?"Serinin "+(r.uwUst?"daha yüksek Ug'li":"aynı Ug'li")+" sertifika camının Uw'si"+(r.uwUst?" (üst sınır)":"")+"":"")+'">'+uwTxt+'</td>'+(function(){ const v=uwHesap(r.S,r.C); return '<td class="'+(v!=null&&h.uw!=null&&v>h.uw?"bad":"")+'" title="'+(v==null?"Bu seri için geometri/Uf yok":esc(uwHesapTip(r.S,r.C)))+'">'+(v==null?"–":f(v,2))+'</td>'; })()
       +'<td class="'+bad("tl")+'">'+(r.C.tl==null?"–":r.C.tl)+'</td>'+(function(){ const v=tlwHesap(r.S,r.C); return '<td title="'+(v==null?"":esc(tlwTip(r.S,r.C)))+'">'+(v==null?"–":f(v,0))+'</td>'; })()+'<td class="'+bad("g")+'">'+(r.C.g==null?"–":f(r.C.g*100,0))+'</td>'+(function(){ const v=swHesap(r.S,r.C); return '<td title="'+(v==null?"":esc(swTip(r.S,r.C)))+'">'+(v==null?"–":f(v*100,0))+'</td>'; })()+'<td>'+(r.C.rwc==null?"–":r.C.rwc)+'</td><td class="'+bad("db")+'" title="'+esc([r.dbK?"Sertifika camı: "+r.dbK.c+" · cam Rw+Ctr "+r.dbK.rwc+" dB (bu cam "+r.C.rwc+" dB)"+(r.dbAlt?" — alt sınır":""):"",r.dbS?r.dbS+" sertifikasından (68s-78s-90s yakın detay: küçük serinin değeri büyük seride geçerli)":""].filter(Boolean).join(" · "))+'">'+(r.db==null?"–":(r.dbAlt?"≥ ":"")+r.db)+'</td>'
