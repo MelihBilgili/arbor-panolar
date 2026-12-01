@@ -62,6 +62,7 @@ html,body{max-width:100vw;overflow-x:hidden}
 </header>
 <div class="wrap">
   <div id="my-acil" data-mod="oe"></div><!-- MY-FAALIYET: Acil yüklemeler en üst blok (app/my_acil.js) -->
+  <div id="oe-onemli"></div><!-- OE-ONEMLI-HUSUS (01.12.2026, Melih): şantiye formlarındaki Önemli Hususlar daima OE'nin önünde (rpc oe_onemli_hususlar) -->
   <div id="oe-sorun"></div><!-- OE-SORUN-ONERI (19.11.2026, Melih): MY şantiye ziyareti kayıtları — Açılacak / İşlenen Sorun ve Öneriler (app/santiye_foto.js) -->
 
   <div class="topbar">
@@ -627,6 +628,18 @@ $("ay_btn").onclick=async()=>{
   if(hata) alert("Güncelleme yapılamadı.\n\nSebep:\n• "+notlar.filter(n=>n.indexOf("hata")>-1).join("\n• ")+"\n\nTekrar deneyin; sorun sürerse Melih'e bildirin."); /* GUNC-HATA-UYARI */
 };
 
+/* OE-ONEMLI-HUSUS (01.12.2026, Melih): şantiye formlarında Önemli Hususlar'ı dolu projeler (proje başına en yeni dönem) */
+async function loadOnemli(){
+  const el=$("oe-onemli"); if(!el) return;
+  let r; try{ r=await sb.rpc("oe_onemli_hususlar"); }catch(e){ r={error:e}; }
+  if(r.error){ el.innerHTML='<div style="color:#b40000;font-size:12px;margin:6px 0">Önemli Hususlar yüklenemedi: '+esc(r.error.message||r.error)+'</div>'; return; }
+  const L=r.data||[]; if(!L.length){ el.innerHTML=""; return; }
+  const now=Date.now();
+  const rows=L.map(x=>{ const yeni=x.updated_at&&(now-new Date(x.updated_at).getTime())<3*864e5;
+    return '<tr><td>'+esc(String(x.proje_no||"").replace(/^PRJ-/,""))+'</td><td>'+esc(x.proje_adi)+'</td><td>'+esc(x.santiye_sorumlusu||"")+'</td><td>'+esc(x.proje_durumu||"")+'</td><td>'+fd(x.santiye_istenen)+'</td><td>'+(yeni?'<span class="my-kz">Yeni</span> ':'')+fd(x.updated_at)+'</td><td style="white-space:pre-wrap;min-width:40ch">'+esc(x.onemli_hususlar)+'</td></tr>'; }).join("");
+  el.innerHTML='<div class="myab" style="margin-bottom:14px"><h3>ÖNEMLİ HUSUSLAR <span style="font-weight:400;font-size:12px;color:#5a6b7d">· Şantiye formları · '+L.length+' proje</span></h3><div class="myw"><table class="mya"><thead><tr><th>Proje No</th><th>Proje Adı</th><th>Şantiye<br>Sorumlusu</th><th>Proje Durumu</th><th>Şantiyede<br>İstenen</th><th>Güncelleme</th><th>Önemli Hususlar</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+loadOnemli();
 loadFt(); load();
 document.addEventListener("my-kesin",function(){ try{ load(); }catch(e){} }); /* MY-KESIN-SEVK-OTO: kesin tarih girilince sevk tablosu tazelenir */
 
