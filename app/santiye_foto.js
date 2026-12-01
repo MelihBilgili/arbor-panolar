@@ -5,7 +5,9 @@
    SFOTO.form(el,{sb,kisi,secenek})  : MY Faaliyet — yeni ziyaret + açık kayıtlar (sağ tık / uzun bas → Kapandı)
    SFOTO.santiyeBlok(el,{sb,kod})    : şantiye formu üstü (#santiye-foto, otomatik) — salt-okur
    SFOTO.mkRozet(sb,el)              : MK Faaliyet › Tıkanmış Şantiyeler — şantiye adına göre 📷 rozet + galeri
-   SFOTO.oeBlok(el,{sb})             : OE Faaliyet — Açılacak / İşlenen Sorun ve Öneriler (#oe-sorun, otomatik; OE-SORUN-ONERI 19.11.2026) */
+   SFOTO.oeBlok(el,{sb})             : OE Faaliyet — Açılacak / İşlenen Sorun ve Öneriler (#oe-sorun, otomatik; OE-SORUN-ONERI 19.11.2026)
+   MY-SORUN-ARSIV (01.12.2026, Melih): her fotoğrafta "⚠ Sorun" düğmesi → sorunlu=true: Sorunlar'a düşer, OE'ye (ve şantiye formu / MK rozetine) kopyalanır;
+   basılmazsa sorunlu=false: yalnız MY'de Arşiv bandında kalır. Sağ tık / uzun bas: Arşive taşı ↔ Sorunlara taşı. */
 (function(){
   if(window.SFOTO) return;
   var BK="santiye-foto";
@@ -29,6 +31,8 @@
      +".sfo .kart .x{position:absolute;top:4px;right:6px;border:0;background:rgba(255,255,255,.9);color:#b40000;font-weight:800;font-size:16px;border-radius:50%;width:26px;height:26px;cursor:pointer}"
      +".sfo .kart .m{color:#5a6b7d;font-size:11.5px;margin:5px 0 3px}.sfo .kart .sr{color:#b0003a;font-weight:600}.sfo .kart .on{display:inline-block;font-size:11px;font-weight:700;padding:0 6px;border-radius:4px;background:#eef4fb;color:#16324f}.sfo .kart .on.Acil{background:#fde4ec;color:#b0003a}.sfo .kart .on.Yüksek{background:#fff1dc;color:#9a5300}"
      +".sfo .kart label{margin-top:5px;display:block}.sfo .kart textarea{min-height:44px;resize:vertical}"
+     +".sfo .kart.sor{border:2px solid #b0003a;background:#fff7f9}.sfo .kart .sbt{display:block;width:100%;margin-top:6px;border:1px solid #cdd6df;border-radius:6px;padding:6px 8px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;background:#f4f7fa;color:#5a6b7d}.sfo .kart.sor .sbt{background:#b0003a;border-color:#b0003a;color:#fff}.sfo .kart .hd{font-size:11.5px;color:#5a6b7d;margin-top:5px}"
+     +".sfo .arsiv{margin-top:14px;border:1px solid #e3e9f0;border-radius:8px}.sfo .arsiv>h4{margin:0;padding:8px 10px;cursor:pointer;user-select:none;background:#f4f7fa;border-radius:8px}.sfo .arsiv>h4:before{content:'▾ ';color:#5a6b7d}.sfo .arsiv.kapali>h4:before{content:'▸ '}.sfo .arsiv.kapali>.ai{display:none}.sfo .arsiv>.ai{padding:4px 10px 10px}"
      +".sfo .msg{font-size:12.5px;font-weight:600;min-height:17px;margin:4px 0}.sfo .msg.ok{color:#2e7d54}.sfo .msg.err{color:#b40000}"
      +".sfo h4{font-size:13px;color:#16324f;margin:12px 0 2px}.sfo .bos{color:#8a97a4;font-size:12.5px}"
      +".sfo-ctx{position:fixed;z-index:100001;background:#fff;border:1px solid #c9d6e3;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);min-width:170px;padding:4px 0;font-size:13px;font-family:'Segoe UI',system-ui,sans-serif}.sfo-ctx .h{padding:5px 12px 6px;font-size:11px;color:#5a6b7d;border-bottom:1px solid #eef1f5}.sfo-ctx .i{padding:7px 12px;cursor:pointer}.sfo-ctx .i:hover{background:#eef4fb}"
@@ -63,8 +67,12 @@
       +(r.sorumlu?'<div class="m">Sorumlu: '+esc(r.sorumlu)+'</div>':'')+'</div>';
   }
   function duz(r){ var z=r.santiye_ziyaret||{}; return {id:r.id,ziyaret_id:r.ziyaret_id,yol:r.yol,aciklama:r.aciklama,sorun:r.sorun,sorumlu:r.sorumlu,oncelik:r.oncelik,durum:r.durum,santiye:z.santiye,tarih:z.tarih,kisi:z.kisi,santiye_kod:z.santiye_kod,proje_no:z.proje_no}; }
-  async function acikKayitlar(sb){
-    var r=await sb.from("santiye_ziyaret_foto").select("id,ziyaret_id,yol,aciklama,sorun,sorumlu,oncelik,durum,santiye_ziyaret(santiye,tarih,kisi,santiye_kod,proje_no)").eq("durum","Açık").order("id",{ascending:false});
+  async function acikKayitlar(sb){ /* MY-SORUN-ARSIV: yalnız sorunlu */
+    var r=await sb.from("santiye_ziyaret_foto").select("id,ziyaret_id,yol,aciklama,sorun,sorumlu,oncelik,durum,santiye_ziyaret(santiye,tarih,kisi,santiye_kod,proje_no)").eq("durum","Açık").eq("sorunlu",true).order("id",{ascending:false});
+    if(r.error) throw r.error; return (r.data||[]).map(duz);
+  }
+  async function arsivKayitlar(sb){
+    var r=await sb.from("santiye_ziyaret_foto").select("id,ziyaret_id,yol,aciklama,sorun,sorumlu,oncelik,durum,santiye_ziyaret(santiye,tarih,kisi,santiye_kod,proje_no)").eq("sorunlu",false).order("id",{ascending:false}).limit(400);
     if(r.error) throw r.error; return (r.data||[]).map(duz);
   }
   async function gridCiz(kutu,sb,rows,o){ /* şantiyeye göre gruplu kartlar */
@@ -74,16 +82,17 @@
     var G={}, sira=[]; rows.forEach(function(r){ var k=r.santiye||"—"; if(!G[k]){ G[k]=[]; sira.push(k); } G[k].push(r); });
     kutu.innerHTML=sira.map(function(k){ return (o.tekSantiye?'':'<h4>'+esc(k)+' <span class="bos">('+G[k].length+')</span></h4>')+'<div class="grid">'+G[k].map(function(r){ return kartHtml(r,U[r.yol],false); }).join("")+'</div>'; }).join("");
     kutu.querySelectorAll("img[data-u]").forEach(function(i){ i.onclick=function(){ buyuk(i.getAttribute("data-u")); }; });
-    if(o.kapat) kutu.querySelectorAll(".kart[data-id]").forEach(function(k){
+    if(o.kapat||o.menu) kutu.querySelectorAll(".kart[data-id]").forEach(function(k){
       k.addEventListener("contextmenu",function(ev){ ev.preventDefault(); ctxKapat();
         var id=+k.getAttribute("data-id"), r=rows.filter(function(x){ return x.id===id; })[0]; if(!r) return;
         var m=document.createElement("div"); m.id="sfo-ctx"; m.className="sfo-ctx";
-        m.innerHTML='<div class="h">'+esc(r.santiye)+' · '+fd(r.tarih)+'</div><div class="i" data-o="k">Kapandı</div><div class="i" data-o="b">Fotoğrafı büyüt</div>';
+        m.innerHTML='<div class="h">'+esc(r.santiye)+' · '+fd(r.tarih)+'</div>'+(o.kapat?'<div class="i" data-o="k">Kapandı</div>':'')+(o.menu||[]).map(function(x,j){ return '<div class="i" data-m="'+j+'">'+esc(x.ad)+'</div>'; }).join("")+'<div class="i" data-o="b">Fotoğrafı büyüt</div>';
         document.body.appendChild(m);
         m.style.left=Math.max(4,Math.min(ev.clientX,window.innerWidth-m.offsetWidth-6))+"px";
         m.style.top=Math.max(4,Math.min(ev.clientY,window.innerHeight-m.offsetHeight-6))+"px";
         m.querySelector('[data-o="b"]').onclick=function(){ ctxKapat(); buyuk(U[r.yol]); };
-        m.querySelector('[data-o="k"]').onclick=function(){ ctxKapat(); o.kapat(r); };
+        if(o.kapat) m.querySelector('[data-o="k"]').onclick=function(){ ctxKapat(); o.kapat(r); };
+        m.querySelectorAll('[data-m]').forEach(function(x){ x.onclick=function(){ ctxKapat(); o.menu[+x.getAttribute("data-m")].fn(r); }; });
       });
     });
   }
@@ -102,14 +111,16 @@
       +'<input type="file" id="sfo_f1" accept="image/*" capture="environment" multiple hidden><input type="file" id="sfo_f2" accept="image/*" multiple hidden></div>'
       +'<div class="grid" id="sfo_bek"></div>'
       +'<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="button" class="bt" id="sfo_kay" disabled>Kaydet</button><span class="msg" id="sfo_msg"></span></div>'
-      +'<h4 style="margin-top:14px">Açık kayıtlar <span class="bos">(sağ tık veya uzun basarak “Kapandı”)</span></h4><div id="sfo_acik"><div class="bos">Yükleniyor…</div></div>'
+      +'<h4 style="margin-top:14px">Sorunlar <span class="bos">(OE\'ye kopyalanır · sağ tık veya uzun basarak “Kapandı” / “Arşive taşı”)</span></h4><div id="sfo_acik"><div class="bos">Yükleniyor…</div></div>'
+      +'<div class="arsiv kapali" id="sfo_ars"><h4>Arşiv <span class="bos" id="sfo_arsc">(yalnız MY\'de; sağ tık → “Sorunlara taşı”)</span></h4><div class="ai" id="sfo_arsi"></div></div>'
       +'</div></div>';
     var q=function(id){ return el.querySelector("#"+id); };
     el.querySelector("h2").onclick=function(){ el.firstChild.classList.toggle("kapali"); };
     q("sfo_cek").onclick=function(){ q("sfo_f1").click(); };
     q("sfo_gal").onclick=function(){ q("sfo_f2").click(); };
-    [q("sfo_f1"),q("sfo_f2")].forEach(function(inp){ inp.onchange=function(){ Array.prototype.forEach.call(inp.files||[],function(f){ F.bekleyen.push({file:f,url:URL.createObjectURL(f),aciklama:"",sorun:"",sorumlu:"",oncelik:"Normal"}); }); inp.value=""; bekCiz(); }; });
+    [q("sfo_f1"),q("sfo_f2")].forEach(function(inp){ inp.onchange=function(){ Array.prototype.forEach.call(inp.files||[],function(f){ F.bekleyen.push({file:f,url:URL.createObjectURL(f),aciklama:"",sorun:"",sorumlu:"",oncelik:"Normal",sorunlu:false}); }); inp.value=""; bekCiz(); }; });
     q("sfo_kay").onclick=kaydet;
+    q("sfo_ars").querySelector("h4").onclick=function(){ var a=q("sfo_ars"); a.classList.toggle("kapali"); F.arsAcik=!a.classList.contains("kapali"); if(F.arsAcik) arsivYukle(); };
     secDoldur(); acikYukle();
   }
   function secDoldur(){
@@ -119,14 +130,17 @@
   function msg(t,ok){ var m=F.el.querySelector("#sfo_msg"); m.className="msg "+(ok?"ok":"err"); m.textContent=t; }
   function bekCiz(){
     var k=F.el.querySelector("#sfo_bek");
-    k.innerHTML=F.bekleyen.map(function(p,i){ return '<div class="kart" data-i="'+i+'"><button type="button" class="x" title="Çıkar">×</button><img src="'+esc(p.url)+'">'
+    k.innerHTML=F.bekleyen.map(function(p,i){ return '<div class="kart'+(p.sorunlu?' sor':'')+'" data-i="'+i+'"><button type="button" class="x" title="Çıkar">×</button><img src="'+esc(p.url)+'">'
+      +'<button type="button" class="sbt">'+(p.sorunlu?'⚠ Sorun · OE\'ye gider':'⚠ Sorun')+'</button>'
       +'<label>Açıklama<textarea data-a="aciklama">'+esc(p.aciklama)+'</textarea></label>'
-      +'<label>Sorun<textarea data-a="sorun">'+esc(p.sorun)+'</textarea></label>'
+      +(p.sorunlu?'<label>Sorun<textarea data-a="sorun">'+esc(p.sorun)+'</textarea></label>'
       +'<div style="display:flex;gap:6px"><label style="flex:1">Sorumlu<input data-a="sorumlu" value="'+esc(p.sorumlu)+'"></label>'
-      +'<label style="flex:0 0 100px">Öncelik<select data-a="oncelik">'+["Normal","Yüksek","Acil"].map(function(x){ return '<option'+(p.oncelik===x?' selected':'')+'>'+x+'</option>'; }).join("")+'</select></label></div></div>'; }).join("");
+      +'<label style="flex:0 0 100px">Öncelik<select data-a="oncelik">'+["Normal","Yüksek","Acil"].map(function(x){ return '<option'+(p.oncelik===x?' selected':'')+'>'+x+'</option>'; }).join("")+'</select></label></div>'
+      :'<div class="hd">Arşive kaydedilir (yalnız MY)</div>')+'</div>'; }).join("");
     k.querySelectorAll(".kart").forEach(function(c){ var i=+c.getAttribute("data-i");
       c.querySelector(".x").onclick=function(){ URL.revokeObjectURL(F.bekleyen[i].url); F.bekleyen.splice(i,1); bekCiz(); };
       c.querySelector("img").onclick=function(){ buyuk(F.bekleyen[i].url); };
+      c.querySelector(".sbt").onclick=function(){ F.bekleyen[i].sorunlu=!F.bekleyen[i].sorunlu; bekCiz(); };
       c.querySelectorAll("[data-a]").forEach(function(x){ x.oninput=x.onchange=function(){ F.bekleyen[i][x.getAttribute("data-a")]=x.value; }; }); });
     F.el.querySelector("#sfo_kay").disabled=!F.bekleyen.length;
     F.el.querySelector("#sfo_kay").textContent=F.bekleyen.length?("Kaydet ("+F.bekleyen.length+" fotoğraf)"):"Kaydet";
@@ -135,8 +149,8 @@
     var sb=F.o.sb, san=F.el.querySelector("#sfo_san").value.trim(), tar=F.el.querySelector("#sfo_tar").value||bugun();
     if(!san){ msg("Şantiyeyi seçiniz.",false); return; }
     if(!F.bekleyen.length){ msg("En az bir fotoğraf ekleyiniz.",false); return; }
-    var eks=F.bekleyen.filter(function(p){ return !String(p.aciklama).trim()&&!String(p.sorun).trim(); }).length;
-    if(eks){ msg(eks+" fotoğrafta Açıklama ya da Sorun yazılmamış.",false); return; }
+    var eks=F.bekleyen.filter(function(p){ return p.sorunlu&&!String(p.aciklama).trim()&&!String(p.sorun).trim(); }).length;
+    if(eks){ msg(eks+" sorunlu fotoğrafta Açıklama ya da Sorun yazılmamış.",false); return; }
     var bt=F.el.querySelector("#sfo_kay"); bt.disabled=true;
     var kisi=(typeof F.o.kisi==="function"?F.o.kisi():F.o.kisi)||null;
     var s=F.sec.filter(function(x){ return norm(x.ad)===norm(san); })[0]||{};
@@ -149,7 +163,7 @@
         var f=await kucult(p.file), yol=tar.slice(0,4)+"/"+tar.slice(5,7)+"/"+zid+"/"+Date.now()+"_"+i+"."+uzanti(f);
         var u=await sb.storage.from(BK).upload(yol,f,{contentType:f.type||"image/jpeg",upsert:false});
         if(u.error) throw u.error;
-        var r=await sb.from("santiye_ziyaret_foto").insert({ziyaret_id:zid,yol:yol,aciklama:p.aciklama.trim()||null,sorun:p.sorun.trim()||null,sorumlu:p.sorumlu.trim()||null,oncelik:p.oncelik||null});
+        var r=await sb.from("santiye_ziyaret_foto").insert({ziyaret_id:zid,yol:yol,aciklama:p.aciklama.trim()||null,sorun:p.sorunlu?(p.sorun.trim()||null):null,sorumlu:p.sorunlu?(p.sorumlu.trim()||null):null,oncelik:p.sorunlu?(p.oncelik||null):null,sorunlu:!!p.sorunlu});
         if(r.error) throw r.error;
         URL.revokeObjectURL(p.url);
       }catch(e){ hata++; kalan.push(p); console.warn("santiye-foto",e); }
@@ -157,7 +171,18 @@
     F.bekleyen=kalan; bekCiz();
     if(hata) msg(hata+" fotoğraf yüklenemedi; tekrar Kaydet'e basınız.",false);
     else { msg("Ziyaret kaydedildi · "+(s.ad||san),true); F.el.querySelector("#sfo_san").value=""; }
-    acikYukle();
+    acikYukle(); if(F.arsAcik) arsivYukle();
+  }
+  async function tasi(r,deger){
+    var u=await F.o.sb.from("santiye_ziyaret_foto").update({sorunlu:deger}).eq("id",r.id);
+    if(u.error){ msg("Taşınamadı: "+u.error.message,false); return; }
+    msg(r.santiye+" · "+(deger?"Sorunlar'a taşındı (OE'ye kopyalandı)":"Arşive taşındı"),true); acikYukle(); if(F.arsAcik||deger===false) arsivYukle();
+  }
+  async function arsivYukle(){
+    var kutu=F.el.querySelector("#sfo_arsi"), sb=F.o.sb, rows; kutu.innerHTML='<div class="bos">Yükleniyor…</div>';
+    try{ rows=await arsivKayitlar(sb); }catch(e){ kutu.innerHTML='<div class="bos">Okunamadı: '+esc(e.message||e)+'</div>'; return; }
+    F.el.querySelector("#sfo_arsc").textContent="("+rows.length+" · yalnız MY'de; sağ tık → “Sorunlara taşı”)";
+    await gridCiz(kutu,sb,rows,{bos:"Arşivde kayıt yok.",menu:[{ad:"Sorunlara taşı",fn:function(r){ tasi(r,true); }}]});
   }
   async function acikYukle(){
     var kutu=F.el.querySelector("#sfo_acik"), sb=F.o.sb, rows;
@@ -168,7 +193,7 @@
       var u=await sb.from("santiye_ziyaret_foto").update({durum:"Kapandı",kapatan:kisi,kapanis_at:new Date().toISOString()}).eq("id",r.id);
       if(u.error){ msg("Kapatılamadı: "+u.error.message,false); return; }
       msg(r.santiye+" · kayıt kapatıldı",true); acikYukle();
-    }});
+    },menu:[{ad:"Arşive taşı",fn:function(r){ tasi(r,false); }}]});
   }
   /* ---------- şantiye formu (salt-okur) ---------- */
   async function santiyeBlok(el,o){
