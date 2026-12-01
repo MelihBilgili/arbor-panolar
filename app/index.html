@@ -685,7 +685,8 @@ async function grPrimSart(){
   /* ETUT-PRIM-ISLE (20.11.2026, Melih): Uyarı başlığındaki düğme, tabloda görünen önerilen etüt primlerini Personel › önceki ay (PYr-PM) prim hücresine yazar */
   window._grEtutIsle={yil:PYr,ay:PM,L:L.filter(x=>EVAL[x.kod]).map(x=>EVAL[x.kod])};
   const n=v=>(v==null||v==="")?'<span class="gr-muted">—</span>':Number(v).toLocaleString("tr-TR",{maximumFractionDigits:0});
-  const rows=L.length?L.map(x=>`<tr><td>${(x.kod==="ÖB"||x.kod==="MK")/* GIRIS-MK-PRIM-POP */?`<a href="#" class="gr-obprim" data-kod="${esc(x.kod)}" title="${x.kod==="MK"?"MK Faaliyet primleri":"ÖB Performans Primi"}" style="color:#1d5fa8;text-decoration:underline;cursor:pointer">${esc(x.ad)}</a>`:esc(x.ad)}</td><td class="n">${n(x.yy)}</td><td class="n">${n(x.av)}</td><td style="color:#b40000;font-size:11px;white-space:normal;min-width:220px;max-width:460px"${x.tip?` title="${esc(x.tip)}"`:""}>${x.uy?esc(x.uy):(x.tip?"Gecikme ayrıntısı (üzerine gelin)":"")}</td></tr>`).join("")
+  window._grPrimKisi={yil:PYr,ay:PM,K:Object.fromEntries(L.map(x=>{ const m=MP.find(z=>z.kisi_kod===x.kod); return [x.kod,{kisi_id:m?m.id:null,ad:x.ad,oneri:EVAL[x.kod]?EVAL[x.kod].tutar:null}]; }))}; /* PRIM-ODENEN-SAGTIK */
+  const rows=L.length?L.map(x=>`<tr data-pkod="${esc(x.kod)}" title="Sağ tık: ödenen primi işle"><td>${(x.kod==="ÖB"||x.kod==="MK")/* GIRIS-MK-PRIM-POP */?`<a href="#" class="gr-obprim" data-kod="${esc(x.kod)}" title="${x.kod==="MK"?"MK Faaliyet primleri":"ÖB Performans Primi"}" style="color:#1d5fa8;text-decoration:underline;cursor:pointer">${esc(x.ad)}</a>`:esc(x.ad)}</td><td class="n">${n(x.yy)}</td><td class="n">${n(x.av)}</td><td style="color:#b40000;font-size:11px;white-space:normal;min-width:220px;max-width:460px"${x.tip?` title="${esc(x.tip)}"`:""}>${x.uy?esc(x.uy):(x.tip?"Gecikme ayrıntısı (üzerine gelin)":"")}</td></tr>`).join("")
     :`<tr><td colspan="4" class="gr-muted">Bu ay şartı sağlayan henüz yok</td></tr>`;
   return `<div class="scroll"><table class="grt"><thead><tr><th>Prim şartını sağlayan</th><th class="n">Yol-Yemek (TL)</th><th class="n">Son 12 Ay Ort. Prim (TL)</th><th>Uyarı${window._grEtutIsle.L.length?` <button type="button" id="gr-etut-isle" style="margin-left:8px;font-size:11px;padding:2px 8px;cursor:pointer" title="Önerilen etüt ve teklif departmanı primlerini Personel panosunda ${GR_AYAD[PM-1]} ${PYr} prim sütununa yazar">Önerilenleri ${GR_AYAD[PM-1]} primine işle</button>`:""}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -789,6 +790,16 @@ async function grGundem(){
   el.querySelectorAll(".del").forEach(b=>b.onclick=()=>delGundem(b.dataset.id));
   el.querySelectorAll(".ged").forEach(x=>x.onclick=()=>startEdit(x));
   el.querySelectorAll("a.gr-obprim").forEach(a=>a.onclick=ev=>{ ev.preventDefault(); grObPrimPop(a.dataset.kod); }); /* GIRIS-OB-PRIM-POP */
+  /* PRIM-ODENEN-SAGTIK (01.12.2026, Melih): prim şartı tablosunda satıra sağ tık → ödenen tutar sorulur → Personel › önceki ay (PYr-PM) prim hücresine (maas_prim_ay) yazılır */
+  el.querySelectorAll("tr[data-pkod]").forEach(tr=>tr.addEventListener("contextmenu",async ev=>{ ev.preventDefault();
+    const J=window._grPrimKisi, x=J&&J.K[tr.dataset.pkod]; if(!x) return;
+    if(!x.kisi_id){ alert(x.ad+" Personel panosunda yok; önce Personel'e ekleyiniz."); return; }
+    const v=prompt(`${x.ad} — ${GR_AYAD[J.ay-1]} ${J.yil} ödenen prim (TL):`, x.oneri!=null?String(x.oneri):""); if(v==null) return;
+    const n=Number(String(v).replace(/\./g,"").replace(",",".").replace(/[^\d.-]/g,""));
+    if(String(v).trim()===""||!isFinite(n)){ alert("Geçerli bir tutar giriniz."); return; }
+    const {error}=await sb.from("maas_prim_ay").upsert({kisi_id:x.kisi_id,yil:J.yil,ay:J.ay,tutar:Math.round(n)},{onConflict:"kisi_id,yil,ay"});
+    if(error){ alert("Hata: "+error.message); return; }
+    alert(`${x.ad}: ${Math.round(n).toLocaleString("tr-TR")} TL, Personel panosunda ${GR_AYAD[J.ay-1]} ${J.yil} primine işlendi.`); location.reload(); }));
   { const bt=document.getElementById("gr-etut-isle"); if(bt) bt.onclick=async()=>{ const J=window._grEtutIsle; if(!J||!J.L.length) return; /* ETUT-PRIM-ISLE */
       const ozet=J.L.map(x=>x.ad+": "+x.tutar.toLocaleString("tr-TR")+" TL").join("\n");
       if(!confirm(`Personel panosunda ${GR_AYAD[J.ay-1]} ${J.yil} prim sütununa yazılacak:\n\n${ozet}\n\nOnaylıyor musunuz?`)) return;
