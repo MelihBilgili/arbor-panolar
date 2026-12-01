@@ -608,12 +608,13 @@ async function grPrimSart(){
     sb.from("etut_dk").select("erp_damga,tarih,created_at,dk1,dk2,dk3,dk4,yurt_ici"),
     sb.from("obl_faaliyet").select("donem,kisi_kod,kidem,k1,k2,k3,k4,proje_yuku,hata"), /* OBL-PRIM */
     (async()=>{ let m=t0.getMonth(),y=t0.getFullYear(); if(m===0){m=12;y--;} let K={}; try{ K=await satisKur(); }catch(_){} return sb.rpc("obl_teklif_oran",{p_donem:y+"-"+String(m).padStart(2,"0"),p_kur:K}); })() /* OBL-PRIM-KUR (01.12.2026): kur_son yetkisiz → kur istemciden */,
+    sb.from("satis_yd_akis").select("blok,net_tutar_eur,kazanma_tarihi").eq("durum","Kazandık").not("kazanma_tarihi","is",null), /* MN-PRIM-KAZANC */
     sb.rpc("yd_gecikme_kesinti",{p_donem:(()=>{ let m=t0.getMonth(),y=t0.getFullYear(); if(m===0){m=12;y--;} return y+"-"+String(m).padStart(2,"0"); })()})]); /* YD-GECIKME-KESINTI */ /* ETUT-PRIM-DK1 */ /* YD-TEMAS-GECIKME (12.11.2026): ilk temas iletim + 1-7 doldurma gecikmesi, 1 iş günü = 9 saat */
   const D=r=>(r&&!r.error)?(r.data||[]):[];
   const [K,MP,AYR,PY,FT,MKA,FE,YU,EP,EDK,OBF]=R.map(D), OBO=(R[11]&&!R[11].error)?R[11].data:null;
   /* YD-GECIKME-KESINTI (01.12.2026, Melih): MN/MKB prim düşümü % = ilk temas iletimi iş günü × 1 + 1-7 sütun doldurma × 0,5 + teklif arşivden müşteriye × 1 (önceki ay, rpc yd_gecikme_kesinti) → Uyarı'nın başına */
-  const KES={}, KESD={}; D(R[12]).forEach(x=>{ if(Number(x.yuzde)>0){ const t=v=>Number(v).toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1});
-    KES[x.kisi_kod]=`Gecikme düşümü: %${t(x.yuzde)}`; KESD[x.kisi_kod]=`Gecikme düşümü %${t(x.yuzde)} = ilk temas ${t(x.iletim_g)} + 1-7 doldurma ${t(x.dold_g)} × 0,5 + arşivden müşteriye ${t(x.teklif_g)} iş günü`; } }); /* YD-GECIKME-HOVER (01.12.2026, Melih): ayrıntı yalnız hover'da */ const UY={}; YU.forEach(x=>{ UY[x.kisi_kod]=x.uyari; });
+  const KES={}, KESD={}, KESY={}; D(R[13]).forEach(x=>{ if(Number(x.yuzde)>0){ const t=v=>Number(v).toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1});
+    KES[x.kisi_kod]=`Gecikme düşümü: %${t(x.yuzde)}`; KESY[x.kisi_kod]=Number(x.yuzde); KESD[x.kisi_kod]=`Gecikme düşümü %${t(x.yuzde)} = ilk temas ${t(x.iletim_g)} + 1-7 doldurma ${t(x.dold_g)} × 0,5 + arşivden müşteriye ${t(x.teklif_g)} iş günü`; } }); /* YD-GECIKME-HOVER (01.12.2026, Melih): ayrıntı yalnız hover'da */ const UY={}; YU.forEach(x=>{ UY[x.kisi_kod]=x.uyari; });
   const AY={}; AYR.forEach(x=>{ AY[x.kisi_id+"|"+x.yil+"-"+x.ay]=x.tutar; });
   let PM=t0.getMonth(), PYr=t0.getFullYear(); if(PM===0){PM=12;PYr--;}
   const back=(y,m,n)=>{ let mm=m-n, yy=y; while(mm<=0){mm+=12;yy--;} return {y:yy,m:mm}; };
@@ -669,6 +670,17 @@ async function grPrimSart(){
         EVAL[x.m.kisi_kod]={kisi_id:x.m.id,ad:x.m.kisi,tutar:t};
         EUY[x.m.kisi_kod]=`Önerilen: ${f(t)} TL (OBL ${f(x.t)} × ${k.toLocaleString("tr-TR",{minimumFractionDigits:1,maximumFractionDigits:1})} + Yol-Yemek)`; }); }
   }catch(_){}
+  /* MN-PRIM-KAZANC (01.12.2026, Melih): MN önerilen primi = önceki ay (PM) Kazandık'a geçen YD1 projelerinin (kazanma_tarihi o ayda) Montaj Hariç Net € toplamının binde biri,
+     TL'ye satisKur() ile çevrilir, gecikme düşümü (YD-GECIKME-KESINTI) uygulanır, 100 TL katına yuvarlanır. Kişi/blok/oran PRIM_KAZANC'ta. */
+  try{ const PRIM_KAZANC={MN:{blok:"YD1",oran:0.001,yazi:"binde 1"}}, KZ=D(R[12]), ayK=PYr+"-"+String(PM).padStart(2,"0");
+    let TLK=null; try{ TLK=Number((await satisKur()).TL)||null; }catch(_){}
+    Object.entries(PRIM_KAZANC).forEach(([kd,c])=>{ const m=MP.find(z=>z.kisi_kod===kd); if(!m) return;
+      const P=KZ.filter(r=>r.blok===c.blok&&String(r.kazanma_tarihi||"").slice(0,7)===ayK), eur=P.reduce((t,r)=>t+(Number(r.net_tutar_eur)||0),0);
+      if(!(eur>0)){ EUY[kd]=`Önerilen: ${GR_AYAD[PM-1]} ayında Kazandık'a geçen ${c.blok} projesi yok`; return; }
+      if(!TLK){ EUY[kd]="Önerilen: kur okunamadı"; return; }
+      const dus=KESY[kd]||0, brut=eur*c.oran*TLK, t=Math.round(brut*(1-dus/100)/100)*100, f=v=>Math.round(v).toLocaleString("tr-TR");
+      EVAL[kd]={kisi_id:m.id,ad:m.kisi,tutar:t};
+      EUY[kd]=`Önerilen: ${f(t)} TL (${P.length} proje ${f(eur)} € × ${c.yazi} × ${TLK.toLocaleString("tr-TR",{maximumFractionDigits:2})} = ${f(brut)} TL${dus?` − %${dus.toLocaleString("tr-TR",{maximumFractionDigits:1})} düşüm`:""})`; }); }catch(_){}
   const kBy={}; K.forEach(r=>kBy[r.kod]=r);
   const L=MP.filter(m=>m.kisi_kod&&kBy[m.kisi_kod]&&kBy[m.kisi_kod].aktif!==false)
     .filter(m=>son12(m.id)||/prim/i.test(String(m.prim_notu||"")))
