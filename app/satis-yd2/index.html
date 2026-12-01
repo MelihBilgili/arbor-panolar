@@ -1317,6 +1317,7 @@ function ctxNeden(r,v){
   /* DURUM-SAGTIK2 (08.10.2026, Melih): Muhtemel/Kazandık/Kaybettik/MİA teslimden sonra; takip şartı yok; MİA için İhale? = Alınmadı;
      Kaybettik ve İptal tıklanınca zorunlu neden notu kutusu (ctxNedenNotu) */
   if(v==="Muhtemel"){ const d=mhDiger(r); if(d.length) return "Bu projede zaten Muhtemel satır var (#"+d.map(x=>x.id).join(", #")+")"; } /* MUHTEMEL-TEK */
+  if(v==="Muhtemel" && String(r.ihale||"")!=="Alındı") return "İhale? sütunu \"Alındı\" olmalı"; /* MUHTEMEL-IHALE (01.12.2026, Melih): Muhtemel yalnız İhale? = Alındı iken */
   if(v==="Üretimde") return r.durum==="Kazandık" ? "" : "Üretimde yalnız Kazandık satırda";
   if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(r.durum)<0) return "Teklif teslim edilmeden seçilemez";
   if(v==="Müşteri İşi Alamadı" && String(r.ihale||"")!=="Alınmadı") return "İhale? sütunu \"Alınmadı\" olmalı";
