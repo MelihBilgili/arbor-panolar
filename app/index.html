@@ -604,10 +604,10 @@ async function grPrimSart(){
     sb.from("mk_ay_islendi").select("*").order("id",{ascending:false}).limit(1),
     sb.from("form_erisim").select("yol,ad,sira,kisiler,herkes"),
     sb.rpc("yd_temas_uyari"),
-    sb.from("etut_personel").select("kisa,th_oneri,maas_prim_id"),
+    sb.from("etut_personel").select("kisa,th_oneri,maas_prim_id,updated_at,updated_by"), /* ETUT-TH-BU-AY */
     sb.from("etut_dk").select("erp_damga,tarih,created_at,dk1,dk2,dk3,dk4,yurt_ici"),
     sb.from("obl_faaliyet").select("donem,kisi_kod,kidem,k1,k2,k3,k4,proje_yuku,hata"), /* OBL-PRIM */
-    sb.rpc("obl_teklif_oran",{p_donem:(()=>{ let m=t0.getMonth(),y=t0.getFullYear(); if(m===0){m=12;y--;} return y+"-"+String(m).padStart(2,"0"); })()})]); /* ETUT-PRIM-DK1 */ /* YD-TEMAS-GECIKME (12.11.2026): ilk temas iletim + 1-7 doldurma gecikmesi, 1 iş günü = 9 saat */
+    (async()=>{ let m=t0.getMonth(),y=t0.getFullYear(); if(m===0){m=12;y--;} let K={}; try{ K=await satisKur(); }catch(_){} return sb.rpc("obl_teklif_oran",{p_donem:y+"-"+String(m).padStart(2,"0"),p_kur:K}); })() /* OBL-PRIM-KUR (01.12.2026): kur_son yetkisiz → kur istemciden */]); /* ETUT-PRIM-DK1 */ /* YD-TEMAS-GECIKME (12.11.2026): ilk temas iletim + 1-7 doldurma gecikmesi, 1 iş günü = 9 saat */
   const D=r=>(r&&!r.error)?(r.data||[]):[];
   const [K,MP,AYR,PY,FT,MKA,FE,YU,EP,EDK,OBF]=R.map(D), OBO=(R[11]&&!R[11].error)?R[11].data:null; const UY={}; YU.forEach(x=>{ UY[x.kisi_kod]=x.uyari; });
   const AY={}; AYR.forEach(x=>{ AY[x.kisi_id+"|"+x.yil+"-"+x.ay]=x.tutar; });
@@ -641,7 +641,10 @@ async function grPrimSart(){
     const p1=back(PYr,PM,1), kCur=PYr+"-"+PM, kPrev=p1.y+"-"+p1.m;
     const E=EP.filter(e=>e.maas_prim_id&&mpBy[e.maas_prim_id]);
     let net=0, thT=0; E.forEach(e=>{ const m=mpBy[e.maas_prim_id], v=AY[m.id+"|"+kPrev]; if(v!=null&&v!=="") net+=Number(v)-nn(m.yol_yemek); thT+=nn(e.th_oneri); });
-    if(dkAy[kCur]&&dkAy[kPrev]&&net>0&&thT>0){ const hedef=net*(1+(dkAy[kCur]/dkAy[kPrev]-1)/2) /* PRIM-ORAN-YARIM (01.12.2026, Melih): aylık iş üretimi etkisi yarıya: 1 + (oran − 1)/2 */, k=hedef/thT, f=v=>Math.round(v).toLocaleString("tr-TR");
+    /* ETUT-TH-BU-AY (01.12.2026, Melih): TH bu ay Etüt formunda TH Öneri girmediyse (hiçbir satır bu ay TH tarafından güncellenmediyse) öneri hesaplanmaz */
+    const ayBas=new Date(t0.getFullYear(),t0.getMonth(),1), thGuncel=EP.some(e=>e.updated_at&&new Date(e.updated_at)>=ayBas&&String(e.updated_by||"").toLowerCase()!=="claude");
+    if(!thGuncel){ E.forEach(e=>{ const m=mpBy[e.maas_prim_id]; EUY[m.kisi_kod]="Önerilen: TH bu ay Etüt formunu henüz güncellemedi"; }); }
+    else if(dkAy[kCur]&&dkAy[kPrev]&&net>0&&thT>0){ const hedef=net*(1+(dkAy[kCur]/dkAy[kPrev]-1)/2) /* PRIM-ORAN-YARIM (01.12.2026, Melih): aylık iş üretimi etkisi yarıya: 1 + (oran − 1)/2 */, k=hedef/thT, f=v=>Math.round(v).toLocaleString("tr-TR");
       E.forEach(e=>{ const m=mpBy[e.maas_prim_id], th=nn(e.th_oneri), yy=nn(m.yol_yemek); ETH[m.kisi_kod]=th;
         if(!(th>0)){ EUY[m.kisi_kod]="Önerilen: Etüt formunda TH Öneri girilmemiş"; return; } /* ETUT-PRIM-TH-BOS (20.11.2026) */
         EVAL[m.kisi_kod]={kisi_id:m.id,ad:m.kisi,tutar:Math.round((th*k+yy)/100)*100};
