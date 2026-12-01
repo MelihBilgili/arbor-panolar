@@ -1318,7 +1318,7 @@ function ctxNeden(r,v){
      Kaybettik ve İptal tıklanınca zorunlu neden notu kutusu (ctxNedenNotu) */
   if(v==="Muhtemel"){ const d=mhDiger(r); if(d.length) return "Bu projede zaten Muhtemel satır var (#"+d.map(x=>x.id).join(", #")+")"; } /* MUHTEMEL-TEK */
   if(v==="Muhtemel" && String(r.ihale||"")!=="Alındı") return "İhale? sütunu \"Alındı\" olmalı"; /* MUHTEMEL-IHALE (01.12.2026, Melih): Muhtemel yalnız İhale? = Alındı iken */
-  if(v==="Üretimde") return r.durum==="Kazandık" ? "" : "Üretimde yalnız Kazandık satırda";
+  if(v==="Üretimde") return window.ARB_EM!==ARB_MB ? "Üretimde durumunu Claude verir (proje ERP PRJ raporunda görülünce)" : (r.durum==="Kazandık" ? "" : "Üretimde yalnız Kazandık satırda"); /* YD-URETIM-ERP (01.12.2026, Melih) */
   if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(r.durum)<0) return "Teklif teslim edilmeden seçilemez";
   if(v==="Müşteri İşi Alamadı" && String(r.ihale||"")!=="Alınmadı") return "İhale? sütunu \"Alınmadı\" olmalı";
   return "";
