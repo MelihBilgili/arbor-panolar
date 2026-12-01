@@ -713,9 +713,10 @@ document.getElementById("ay_btn").onclick=async()=>{
       if(es[0].el) es[0].el.scrollIntoView({behavior:"smooth",block:"center"}); return; } }
   { /* PST-GECMIS-YOK (18.11.2026, Melih): geçmiş tarihli PST işlenmişken (girilen PST ya da "Evet" ile onaylanan ERP PST'si bugünden önce) Güncelle çalışmaz */
     const d=new Date(), bugun=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-    const gec=v=>!!v && String(v).slice(0,10)<bugun, ad=r=>((r.proje_no||"")+" "+(r.proje_adi||"")).trim(), gl=[]; let gIlk=null;
+    const sevkEd=r=>/^9(\.|\s|$)/.test(String(r.proje_durumu||"").trim()), /* SEVK-EDILDI-GECMIS-SERBEST (01.12.2026): 9 Sevk Edildi / 9.1 satırlarında geçmiş tarih doğaldır, Güncelle'yi durdurmaz */
+      gec=v=>!!v && String(v).slice(0,10)<bugun, ad=r=>((r.proje_no||"")+" "+(r.proje_adi||"")).trim(), gl=[]; let gIlk=null;
     SEVK.forEach(r=>{ const pg=document.getElementById("pstg_"+r.id);
-      if(pg && gec(r.santiye_istenen)){ pg.classList.add("miss"); if(!gIlk) gIlk=pg; gl.push(ad(r)+" — Şantiyede istenen "+trTarih(r.santiye_istenen)); } });
+      if(pg && !sevkEd(r) && gec(r.santiye_istenen)){ pg.classList.add("miss"); if(!gIlk) gIlk=pg; gl.push(ad(r)+" — Şantiyede istenen "+trTarih(r.santiye_istenen)); } });
     SATIR.forEach(r=>{ const el=document.getElementById("blk_"+r.id);
       if(pstGir(r)){ const pb=document.getElementById("pstb_"+r.id);
         if(pb && gec(r.santiye_istenen)){ pb.classList.add("miss"); if(!gIlk) gIlk=pb; gl.push(ad(r)+" — Şantiyede istenen "+trTarih(r.santiye_istenen)); } }
