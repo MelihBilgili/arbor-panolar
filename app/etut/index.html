@@ -186,8 +186,11 @@ const YUK_SON=()=>D.yuk.reduce((m,r)=>r.donem&&r.donem>m?r.donem:m,"");
 const YUKG=()=>{ const s=YUK_SON(); return D.yuk.filter(r=>!r.donem||r.donem===s); };
 const YUKE=()=>{ const s=YUK_SON(); return D.yuk.filter(r=>r.donem&&r.donem!==s).sort((a,b)=>String(b.donem).localeCompare(String(a.donem))||a.id-b.id); };
 function yukEskiHTML(){ const E=YUKE(); if(!E.length) return "";
-  const tr=r=>`<tr><td>${esc(r.donem)}</td><td>${esc(r.proje||"")}</td><td>${esc(Object.entries(r.yuk||{}).map(([k,v])=>k+" "+fmtN(v,0)).join(" · "))}</td><td class="n">${fmtN(r.zorluk,0)}</td></tr>`;
-  return `<details class="dk-eski"${window._yukEskiAcik?" open":""} ontoggle="window._yukEskiAcik=this.open"><summary>Önceki aylar · ${E.length} kayıt (İcmal Proje Yükü'ne girmez, DK1 dağıtımında kullanılır)</summary><div class="cl-wrap"><table><thead><tr><th>Dönem</th><th>PGD</th><th>Yük (%)</th><th class="n">Zorluk</th></tr></thead><tbody>${E.map(tr).join("")}</tbody></table></div></details>`; }
+  /* YUK-YUKARI-CEK (02.12.2026): önceki ay satırı ↑ ile güncel döneme kopyalanır (eski ay satırı kalır); güncel dönemde aynı PGD varsa düğme yok */
+  const var_=new Set(YUKG().map(y=>etNorm(y.proje)));
+  const tr=r=>`<tr><td>${esc(r.donem)}</td><td>${esc(r.proje||"")}</td><td>${esc(Object.entries(r.yuk||{}).map(([k,v])=>k+" "+fmtN(v,0)).join(" · "))}</td><td class="n">${fmtN(r.zorluk,0)}</td><td>${var_.has(etNorm(r.proje))?'<span style="color:#9aa7b3" title="Güncel dönemde var">✓</span>':`<button class="btn2" data-yukcek="${r.id}" title="Güncel döneme (${esc(YUK_SON())}) kopyala" style="padding:1px 7px">↑</button>`}</td></tr>`;
+  const kalan=E.filter(r=>!var_.has(etNorm(r.proje))).length;
+  return `<details class="dk-eski"${window._yukEskiAcik?" open":""} ontoggle="window._yukEskiAcik=this.open"><summary>Önceki aylar · ${E.length} kayıt (İcmal Proje Yükü'ne girmez, DK1 dağıtımında kullanılır)${kalan?` <button class="btn2" data-yukcek="tumu" style="margin-left:8px;padding:1px 8px">↑ Tümünü yukarı çek (${kalan})</button>`:""}</summary><div class="cl-wrap"><table><thead><tr><th>Dönem</th><th>PGD</th><th>Yük (%)</th><th class="n">Zorluk</th><th></th></tr></thead><tbody>${E.map(tr).join("")}</tbody></table></div></details>`; }
 const projeYuku=p=>YUKG().reduce((s,r)=>s+zk(r)*num((r.yuk||{})[p.kisa]),0);
 const dkT=r=>num(r.dk1)+2*num(r.dk2)+3*num(r.dk3)+5*num(r.dk4);
 /* ETUT-DK-BIRIK (13.10.2026): DK1 satırları ERP çekimi başına birikir; yalnız son çekim (+ elle girilen) satırlar güncel ve hesaba girer, öncekiler blok altında kapalı */
@@ -371,6 +374,15 @@ W.addEventListener("change",e=>{ const t=e.target, tr=t.closest&&t.closest("tr.c
 W.addEventListener("change",e=>{ if(e.target.matches("[data-k],[data-param]")) kaydet(e.target); });
 W.addEventListener("input",e=>{ if(e.target.tagName==="TEXTAREA") grow(e.target); });
 W.addEventListener("keydown",e=>{ if(e.key==="Enter"&&!e.shiftKey&&e.target.matches("[data-k],[data-param]")){ e.preventDefault(); e.target.blur(); } });
+/* YUK-YUKARI-CEK */
+W.addEventListener("click",async e=>{ const b=e.target.closest("[data-yukcek]"); if(!b) return; e.preventDefault(); e.stopPropagation();
+  const son=YUK_SON(), var_=new Set(YUKG().map(y=>etNorm(y.proje))), gor=new Set();
+  const E=(b.dataset.yukcek==="tumu"?YUKE():YUKE().filter(r=>r.id===+b.dataset.yukcek)).filter(r=>{ const n=etNorm(r.proje); if(var_.has(n)||gor.has(n)) return false; gor.add(n); return true; });
+  if(!son||!E.length) return; b.disabled=true;
+  const recs=E.map(r=>({donem:son,proje:r.proje,part:r.part||null,yuk:Object.assign({},r.yuk||{}),zorluk:r.zorluk,updated_by:ROL}));
+  const {data,error}=await sb.from("etut_proje_yuk").insert(recs).select();
+  if(error){ b.disabled=false; msg("Çekilemedi: "+error.message,"err"); return; }
+  D.yuk.push(...data); window._yukEskiAcik=true; msg(data.length+" satır "+son+" dönemine çekildi","ok"); render(); });
 W.addEventListener("click",async e=>{ const d=e.target.closest("[data-del]"); if(!d) return;
   if(d.dataset.onay!=="1"){ d.dataset.onay="1"; d.textContent="Sil?"; d.classList.add("onay"); setTimeout(()=>{ if(d.isConnected){ d.dataset.onay=""; d.textContent="✕"; d.classList.remove("onay"); } },3000); return; }
   const T=blk(d.closest("[data-blk]").dataset.blk), id=+d.dataset.del;
