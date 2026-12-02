@@ -462,7 +462,9 @@ ttListe().then(async()=>{
   if(sid){
     if(Q.get("yeni")==="1"&&DUZ){ ttYeniSatir(sid); return; }
     const {data:inf}=await sb.rpc("tutanak_satir",{p_id:sid}); const p=inf&&inf[0];
-    if(p){ $("f-ara").value=p.proje||""; ttCiz(); if(!DUZ) msgL("Bu proje için tutanak oluşturma yetkiniz yok; mevcut tutanaklar listeleniyor.",false); }
+    if(p){ $("f-ara").value=p.proje||""; ttCiz(); /* TT-GORUNTULE: tek tutanak varsa doğrudan açılır */
+      const es=LISTE.filter(t=>t.blok===p.blok&&t.proje===p.proje&&(t.musteri||"")===(p.musteri||""));
+      if(es.length===1) ttAc(es[0].id); else if(!es.length) msgL("Bu proje için kayıtlı toplantı tutanağı yok.",false); }
   }
 });
 </script>
