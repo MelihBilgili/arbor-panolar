@@ -41,6 +41,24 @@
   table.d th{font-size:11px;color:#5a6b7d;font-weight:600;text-align:left;padding:3px 6px;border-bottom:1px solid #d3e0ee}
   table.d td{padding:3px 6px;border-bottom:1px solid #eef1f5}
   .hint{font-size:12px;color:#8a97a4}
+/* PROJE-DETAY (02.12.2026, Melih): satıra tıklayınca proje penceresi */
+  #pd-bg{position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:50;display:none;align-items:flex-start;justify-content:center;padding:3vh 2vw;overflow:auto}
+  #pd-bg.ac{display:flex}
+  #pd{background:#fff;border-radius:12px;box-shadow:0 12px 44px rgba(0,0,0,.3);width:min(1280px,96vw);max-height:none}
+  #pd .bas{background:#16324f;color:#fff;padding:12px 16px;border-radius:12px 12px 0 0;display:flex;gap:12px;align-items:flex-start;position:sticky;top:0;z-index:2}
+  #pd .bas h3{margin:0;font-size:16px}
+  #pd .bas .alt{font-size:12px;color:#cfe0f0;margin-top:3px}
+  #pd .bas button{margin-left:auto;font:inherit;font-size:16px;background:#2a4a6b;color:#fff;border:0;border-radius:6px;padding:2px 10px;cursor:pointer}
+  #pd .ic{padding:10px 16px 16px}
+  #pd .kay{border:1px solid #dde3ea;border-radius:8px;margin-top:10px;overflow:hidden}
+  #pd .kay>h4{margin:0;font-size:13px;padding:7px 10px;background:#eef4fb;color:#16324f;display:flex;gap:8px;align-items:center}
+  #pd .kay>h4 a{color:#16324f}
+  #pd .kay>h4 .say{margin-left:auto;font-size:11.5px;color:#5a6b7d;font-weight:600}
+  #pd .kay .sc{overflow-x:auto}
+  #pd table.k{border-collapse:collapse;font-size:12px;width:100%}
+  #pd table.k th{font-size:11px;color:#5a6b7d;font-weight:600;text-align:left;padding:4px 8px;border-bottom:1px solid #d3e0ee;white-space:nowrap;background:#fafcfe}
+  #pd table.k td{padding:4px 8px;border-bottom:1px solid #eef1f5;vertical-align:top;max-width:420px;white-space:pre-wrap;word-break:break-word}
+  #pd table.kv td.e{width:220px;color:#5a6b7d;font-size:11.5px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -211,9 +229,10 @@ async function yukle(){
     if(/^ERP/.test(r.kaynak)&&r.ref) g.no.add(String(r.ref).split(" · ")[0]);
     else if(/Şantiye/.test(r.kaynak)&&r.ref) g.no.add(r.ref);
     else if(/^Yurt Dışı Satış/.test(r.kaynak)&&r.ref) g.yd.add((/2$/.test(r.kaynak)?'YD2 ':'YD1 ')+r.ref); /* PRJ-NO-YD: ERP no yoksa YD satış #no */
+    else if(/^Yurt İçi Satış/.test(r.kaynak)&&r.ref) g.yd.add('YI '+r.ref); /* SO-NO-SUTUN */
   });
   P=[...M.values()];
-  P.forEach(g=>{ g.rows.sort((x,y)=>sr(x.kaynak)-sr(y.kaynak)); g.mus=[...g.mus].join(" · "); g.no=(g.no.size?[...g.no].sort():[...g.yd].sort((x,y)=>x.localeCompare(y,"tr",{numeric:true}))).join(", "); g.kl=[...g.k].sort((x,y)=>sr(x)-sr(y)); });
+  P.forEach(g=>{ g.en=[...g.no]; g.rows.sort((x,y)=>sr(x.kaynak)-sr(y.kaynak)); g.mus=[...g.mus].join(" · "); g.no=(g.no.size?[...g.no].sort():[...g.yd].sort((x,y)=>x.localeCompare(y,"tr",{numeric:true}))).join(", "); g.kl=[...g.k].sort((x,y)=>sr(x)-sr(y)); });
   const ks=[...new Set((data||[]).map(r=>r.kaynak))].sort((x,y)=>sr(x)-sr(y));
   $("f-kay").innerHTML='<option value="">Tüm pano ve formlar</option>'+ks.map(k=>'<option>'+esc(k)+'</option>').join("");
   ciz();
@@ -235,7 +254,47 @@ function ciz(){
   });
   $("liste").innerHTML=h.join("")||'<tr><td colspan="5">Kayıt yok.</td></tr>';
 }
-$("liste").onclick=e=>{ const tr=e.target.closest("tr.ana"); if(!tr) return; const a=tr.dataset.a; ACIK[a]=!ACIK[a]; ciz(); };
+$("liste").onclick=e=>{ const tr=e.target.closest("tr.ana"); if(!tr) return; pdAc(tr.dataset.a); };
+/* PROJE-DETAY (02.12.2026, Melih): satıra tıklayınca projenin ERP + pano/form kayıtlarının tamamı (rpc proje_detay; MB dışına tutar alanları gelmez) */
+const PD_GIZLI=new Set(["erp_yukleme_id","satir_nr","updated_by","created_by","token","depo_yolu","form_yolu"]);
+const pdEt=k=>{ if(k==="id") return "Kayıt no"; const s=String(k).replace(/_/g," "); return s.charAt(0).toLocaleUpperCase("tr")+s.slice(1); };
+function pdDeg(v){
+  if(v===null||v===undefined||v==="") return "";
+  if(typeof v==="boolean") return v?"Evet":"Hayır";
+  if(typeof v==="number") return v.toLocaleString("tr-TR",{maximumFractionDigits:2});
+  if(Array.isArray(v)) return v.map(x=>typeof x==="object"&&x?Object.values(x).filter(y=>y!==null&&y!=="").join(" · "):String(x)).join("\n");
+  if(typeof v==="object") return Object.entries(v).filter(([,y])=>y!==null&&y!=="").map(([x,y])=>pdEt(x)+": "+(typeof y==="object"?JSON.stringify(y):y)).join("\n");
+  const s=String(v), m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if(m&&s.length<=32) return m[3]+"."+m[2]+"."+m[1]+(m[4]&&(m[4]+m[5])!=="0000"?" "+m[4]+":"+m[5]:"");
+  return s;
+}
+async function pdAc(a){
+  const g=P.find(x=>x.a===a); if(!g) return;
+  let bg=$("pd-bg"); if(!bg){ bg=document.createElement("div"); bg.id="pd-bg"; document.body.appendChild(bg);
+    bg.onclick=e=>{ if(e.target===bg||e.target.closest("[data-kapat]")) pdKapat(); };
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape") pdKapat(); }); }
+  const bas='<div class="bas"><div><h3>'+esc(g.ad)+'</h3><div class="alt">'+esc([g.no,g.mus].filter(Boolean).join(" · "))+'</div></div><button data-kapat title="Kapat (Esc)">✕</button></div>';
+  bg.innerHTML='<div id="pd">'+bas+'<div class="ic">Yükleniyor…</div></div>'; bg.classList.add("ac"); document.body.style.overflow="hidden";
+  const adlar=[...new Set(g.rows.map(r=>r.proje).concat([g.ad]))];
+  let PD_MB=false; try{ const ss=await sb.auth.getSession(); PD_MB=(((ss.data||{}).session||{}).user||{}).email==="int@arbor.com.tr"; }catch(e){}
+  const {data,error}=await sb.rpc("proje_detay",{p_adlar:adlar,p_nolar:g.en||[]});
+  if(!bg.classList.contains("ac")) return;
+  const ic=bg.querySelector(".ic");
+  if(error){ ic.innerHTML='<div class="msg err">Ayrıntı alınamadı: '+esc(error.message)+'</div>'; return; }
+  const G=new Map(); (data||[]).forEach(r=>{ const k=r.kaynak; if(!G.has(k)) G.set(k,{url:r.url,rows:[]}); G.get(k).rows.push(r.veri||{}); });
+  if(!G.size){ ic.innerHTML='<div class="hint">Bu proje için kayıt bulunamadı.</div>'; return; }
+  const h=[];
+  G.forEach((o,k)=>{
+    const keys=[]; o.rows.forEach(v=>Object.keys(v).forEach(x=>{ if(!PD_GIZLI.has(x)&&!keys.includes(x)&&o.rows.some(w=>pdDeg(w[x])!=="")) keys.push(x); }));
+    const bas='<h4>'+(o.url?'<a href="../'+o.url+'" target="_blank">'+esc(k)+'</a>':esc(k))+'<span class="say">'+o.rows.length+' kayıt</span></h4>';
+    let tb;
+    if(o.rows.length===1) tb='<table class="k kv"><tbody>'+keys.map(x=>'<tr><td class="e">'+esc(pdEt(x))+'</td><td>'+esc(pdDeg(o.rows[0][x]))+'</td></tr>').join("")+'</tbody></table>';
+    else tb='<table class="k"><thead><tr>'+keys.map(x=>'<th>'+esc(pdEt(x))+'</th>').join("")+'</tr></thead><tbody>'+o.rows.map(v=>'<tr>'+keys.map(x=>'<td>'+esc(pdDeg(v[x]))+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+    h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>');
+  });
+  ic.innerHTML='<div class="hint">'+G.size+' kaynak · '+(data||[]).length+' kayıt'+(PD_MB?'':' · tutar alanları gösterilmez')+'</div>'+h.join("");
+}
+function pdKapat(){ const bg=$("pd-bg"); if(bg){ bg.classList.remove("ac"); bg.innerHTML=""; } document.body.style.overflow=""; }
 document.querySelectorAll("table.l th[data-s]").forEach(th=>th.onclick=()=>{ const k=th.dataset.s; SORT=SORT.k===k?{k,y:-SORT.y}:{k,y:k==="k"?-1:1}; ciz(); });
 let tm; $("f-ara").oninput=()=>{ clearTimeout(tm); tm=setTimeout(ciz,150); };
 $("f-kay").onchange=ciz; $("f-cok").onchange=ciz;
