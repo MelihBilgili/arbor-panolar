@@ -3529,7 +3529,7 @@ async function loadObrapor(tgt){
     sb.from("ob_tahsilat").select("*").order("tarih",{ascending:false,nullsFirst:false}).order("id",{ascending:false}) /* OB-TAHSILAT-PRIM (09.11.2026, Melih): Selectron ödemeleri yerine Tahsilat · OB-TUM-AY (21.10.2026): tüm aylar, 6 satırlık kaydırmalı pencere */
   ]);
   const afR=(afq&&!afq.error&&afq.data&&afq.data[0])?afq.data[0]:null;
-  const odAll=(odq&&!odq.error)?(odq.data||[]).map(r=>Object.assign({},r,{odeme_tarihi:r.tarih,tutar_eur:r.tutar})):[]; /* OB-TUM-AY · OB-TAHSILAT-PRIM: ob_tahsilat (€) */
+  const odAll=(odq&&!odq.error)?(odq.data||[]).map(r=>Object.assign({},r,{odeme_tarihi:r.tarih,tutar_eur:(r.tutar_eur!=null?r.tutar_eur:r.tutar)}) /* OB-PARA-BIRIMI */):[]; /* OB-TUM-AY · OB-TAHSILAT-PRIM: ob_tahsilat (€) */
   const odAyMi=r=>{ const d=String(r.odeme_tarihi||"").slice(0,10); return d>=afDon+"-01"&&d<=afSon; };
   const odR=odAll.filter(odAyMi);
   const selEurCa=odAll.filter(r=>{ const d=String(r.odeme_tarihi||"").slice(0,10); return d>=caDon+"-01"&&d<=caSon; }).reduce((t,r)=>t+(Number(r.tutar_eur)||0),0); /* OB-IKI-AY */
@@ -3538,7 +3538,7 @@ async function loadObrapor(tgt){
   let odTbl;
   if(odAll.length){
     odTbl=`<div class="scroll ob6"><table class="obod"><thead><tr><th>Tarih</th><th>Proje</th><th>Açıklama</th><th class="num">Tutar (€)</th></tr></thead><tbody>`
-      + odAll.map(r=>`<tr${odAyMi(r)?' style="background:#f3f8ff"':''}><td>${r.tarih?esc(dgun(String(r.tarih))):""}</td><td>${esc(r.proje)}</td><td>${esc(r.aciklama)}</td><td class="num">${nf(r.tutar)}</td></tr>`).join("")
+      + odAll.map(r=>`<tr${odAyMi(r)?' style="background:#f3f8ff"':''}><td>${r.tarih?esc(dgun(String(r.tarih))):""}</td><td>${esc(r.proje)}</td><td>${esc(r.aciklama)}</td><td class="num">${nf(r.tutar)}${r.para_birimi&&r.para_birimi!=="EUR"?` <b title="€ karşılığı ${nf(r.tutar_eur)} €" style="color:#8a4b00">${r.para_birimi==="GBP"?"£":esc(r.para_birimi)}</b>`:""}</td></tr>`).join("")
       + `</tbody></table></div>`;
   } else odTbl=`<div class="muted" style="font-size:12px;margin:2px">Kayıtlı tahsilat yok.</div>`;
   /* OB-BLOK (2026-09-18): "Aylık Faaliyet" bloğunda artık yalnız ÖB'nin yorum METNİ var
@@ -3607,17 +3607,17 @@ async function loadObrapor(tgt){
   const dsTbl=(R,cols,kap)=>`<div class="scroll ob6"><table class="obod"><thead><tr>${cols.map(c=>`<th${c[2]?' class="num"':''}>${c[0]}</th>`).join("")}</tr></thead><tbody>`
     +(R.length?(kap?R.filter(r=>!dsEski(r)).concat(R.filter(dsEski)):R).map((r,i,A)=>(kap&&dsEski(r)&&(i===0||!dsEski(A[i-1]))?`<tr class="ts-ac"><td colspan="${cols.length}" style="cursor:pointer;color:#3d4a57;font-size:12px;background:#f3f6f9">${window._tsAcik?"▾":"▸"} ${esc(afAd)} öncesi tarihli ${R.filter(dsEski).length} kayıt</td></tr>`:"")+`<tr${inAy(r)?' style="background:#f3f8ff"':(kap&&dsEski(r)?' class="ts-eski"'+(window._tsAcik?'':' style="display:none"'):'')}>${cols.map(c=>`<td${c[2]?' class="num"':''}>${c[1](r)}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length}" class="muted">Kayıt yok.</td></tr>`)
     +`</tbody></table></div>`;
-  const dpAy=dpR.filter(inAy).reduce((t,r)=>t+(Number(r.tutar)||0),0);
-  const stAy=stR.filter(r=>inAy(r)&&r.onay_durumu!=="İptal Edildi").reduce((t,r)=>t+(Number(r.tutar)||0),0);
+  const dpAy=dpR.filter(inAy).reduce((t,r)=>t+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0); /* OB-PARA-BIRIMI */
+  const stAy=stR.filter(r=>inAy(r)&&r.onay_durumu!=="İptal Edildi").reduce((t,r)=>t+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0); /* OB-PARA-BIRIMI */
   /* TS-EKSI-AYRI (21.10.2026, Melih): eksi tutarlı TS satırları aylık TS toplamına ve TS primine girmez; ayrı "Eksi TS Toplamı" gösterilir */
-  const avAy=avR.filter(r=>inAy(r)&&r.durum==="Avenant geldi"&&!r.aktarim).reduce( /* OB-TS-261006 */(t,r)=>t+Math.max(Number(r.tutar)||0,0),0);
-  const avEksi=avR.filter(r=>inAy(r)&&r.durum==="Avenant geldi"&&!r.aktarim).reduce((t,r)=>t+Math.min(Number(r.tutar)||0,0),0); /* TS-EKSI-AYRI */
+  const avAy=avR.filter(r=>inAy(r)&&r.durum==="Avenant geldi"&&!r.aktarim).reduce( /* OB-TS-261006 */(t,r)=>t+Math.max(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0,0),0); /* OB-PARA-BIRIMI */
+  const avEksi=avR.filter(r=>inAy(r)&&r.durum==="Avenant geldi"&&!r.aktarim).reduce((t,r)=>t+Math.min(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0,0),0); /* TS-EKSI-AYRI */ /* OB-PARA-BIRIMI */
   const pvN=pvR.filter(inAy).length, pvAy=pvR.filter(inAy).reduce((t,r)=>t+(Number(r.tutar)||0),0); /* OB-PVR */
   /* OB-IKI-AY: cari ay toplamları (aynı kurallar) */
-  const dpCa=dpR.filter(inCa).reduce((t,r)=>t+(Number(r.tutar)||0),0);
-  const stCa=stR.filter(r=>inCa(r)&&r.onay_durumu!=="İptal Edildi").reduce((t,r)=>t+(Number(r.tutar)||0),0);
+  const dpCa=dpR.filter(inCa).reduce((t,r)=>t+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0); /* OB-PARA-BIRIMI */
+  const stCa=stR.filter(r=>inCa(r)&&r.onay_durumu!=="İptal Edildi").reduce((t,r)=>t+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0); /* OB-PARA-BIRIMI */
   const avCaR=avR.filter(r=>inCa(r)&&r.durum==="Avenant geldi"&&!r.aktarim);
-  const avCa=avCaR.reduce((t,r)=>t+Math.max(Number(r.tutar)||0,0),0), avEksiCa=avCaR.reduce((t,r)=>t+Math.min(Number(r.tutar)||0,0),0);
+  const avCa=avCaR.reduce((t,r)=>t+Math.max(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0,0),0), avEksiCa=avCaR.reduce((t,r)=>t+Math.min(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0,0),0); /* OB-PARA-BIRIMI */
   const pvNCa=pvR.filter(inCa).length, pvCa=pvR.filter(inCa).reduce((t,r)=>t+(Number(r.tutar)||0),0);
   ib+=`<h3 class="sec">DPGF's  -  Situations  -  Avenants - PV's de Réception <span class="muted">(${esc(afAd)} satırları mavi)</span></h3>
     <div class="obaf" style="max-width:none">

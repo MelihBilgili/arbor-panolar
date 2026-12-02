@@ -301,11 +301,11 @@ async function cari(o,el){
   const [ft,od,th]=await Promise.all([
     sb.from("ihracat_fatura").select("tutar,para_birimi,tutar_eur").gte("tarih",bas).lt("tarih",sn),
     sb.from("sel_odeme").select("tutar,para_birimi,tutar_eur").gte("odeme_tarihi",bas).lt("odeme_tarihi",sn),
-    sb.from("ob_tahsilat").select("tutar").gte("tarih",bas).lt("tarih",sn)
+    sb.from("ob_tahsilat").select("tutar,tutar_eur").gte("tarih",bas).lt("tarih",sn)
   ]);
   const eur=q=>(q&&!q.error)?(q.data||[]).reduce((a,r)=>a+(r.tutar_eur!=null?Number(r.tutar_eur):((r.para_birimi||"EUR")==="EUR"?Number(r.tutar)||0:0)),0):null;
   const f=v=>v==null?"—":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
-  const thT=(th&&!th.error)?(th.data||[]).reduce((a,r)=>a+(Number(r.tutar)||0),0):null;
+  const thT=(th&&!th.error)?(th.data||[]).reduce((a,r)=>a+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0):null; /* OB-PARA-BIRIMI */
   const ay=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"][t.getMonth()]+" "+t.getFullYear();
   let G=null;
   if(o.grafik){ /* GIRIS-GRAFIK-KUTU: son 12 ay aylık toplam */
@@ -313,12 +313,12 @@ async function cari(o,el){
     const [f2,o2,t2]=await Promise.all([
       sb.from("ihracat_fatura").select("tarih,tutar,para_birimi,tutar_eur").gte("tarih",bs).lt("tarih",sn),
       sb.from("sel_odeme").select("odeme_tarihi,tutar,para_birimi,tutar_eur").gte("odeme_tarihi",bs).lt("odeme_tarihi",sn),
-      sb.from("ob_tahsilat").select("tarih,tutar").gte("tarih",bs).lt("tarih",sn)]);
+      sb.from("ob_tahsilat").select("tarih,tutar,tutar_eur").gte("tarih",bs).lt("tarih",sn)]);
     const ays=[]; for(let i=0;i<NA;i++){ const d=new Date(b12.getFullYear(),b12.getMonth()+i,1); ays.push(d.getFullYear()+"-"+p2(d.getMonth()+1)); }
     const ser=(q,k,fn)=>{ const m={}; ((q&&!q.error&&q.data)||[]).forEach(r=>{ const a=String(r[k]||"").slice(0,7); m[a]=(m[a]||0)+fn(r); });
       return ays.map((a,i)=>({x:AY[+a.slice(5)-1]+" "+a.slice(2,4),y:m[a]||0,cur:i===NA-1})); };
     const ev=r=>r.tutar_eur!=null?Number(r.tutar_eur)||0:((r.para_birimi||"EUR")==="EUR"?Number(r.tutar)||0:0);
-    G=[ser(f2,"tarih",ev),ser(o2,"odeme_tarihi",ev),ser(t2,"tarih",r=>Number(r.tutar)||0)];
+    G=[ser(f2,"tarih",ev),ser(o2,"odeme_tarihi",ev),ser(t2,"tarih",r=>Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0)];
   }
   const K=[["Selectron'un Yurt Dışı Birimlerine Kestiği Faturalar",eur(ft),"OE Faaliyet"],["Yurt Dışı Birimlerden Selectron'a Yapılan Ödemeler",eur(od),"ÖB Faaliyet"],["Yurt Dışı Birimlerin müşterilerden yaptığı Tahsilat",thT,"ÖB Faaliyet"]];
   if(G){ /* MK-GRAFIK-BIRLES / GIRIS-GRAFIK-BIRLES + CARI-TEK-GRAFIK (29.10.2026): faturalar + ödemeler + tahsilat tek grafikte */ /* GIRIS-CARI-TAMSAYI (15.11.2026, Melih): Giriş'te bu kartın tutarları tam sayı */
