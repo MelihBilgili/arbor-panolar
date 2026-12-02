@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><script>/* SERT-YENILE */(function(){try{var K='sy:'+location.pathname;function taze(){try{var t=+sessionStorage.getItem(K)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(K,Date.now());}catch(e){}var u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString());}var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(n&&n.transferSize===0)taze();addEventListener('pageshow',function(e){if(e.persisted)taze();});document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a||a.hasAttribute('download'))return;var h=a.getAttribute('href')||'';if(/^(#|javascript:|mailto:|tel:)/i.test(h))return;var u=new URL(a.href,location.href);if(u.origin!==location.origin||!/(\/|\.html?)$/i.test(u.pathname))return;u.searchParams.set('v',Date.now());a.href=u.toString();},true);}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toplantı Tutanakları</title>
+<style>
+/* TOPLANTI-TUTANAK (02.12.2026, Melih) */
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#f7f8fa;color:#1c2430;font-size:14px}
+  header{background:#16324f;color:#fff;padding:12px 16px;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+  header h1{font-size:17px;margin:0;font-weight:700}
+  header .sub{font-size:12px;color:#cfe0f0;margin-top:3px}
+  header .kim{margin-left:auto;font-size:12px;color:#cfe0f0;display:flex;gap:8px;align-items:center}
+  header .kim button{font:inherit;font-size:11.5px;background:#2a4a6b;color:#fff;border:0;border-radius:6px;padding:4px 9px;cursor:pointer}
+  .wrap{padding:14px 16px 70px}
+  .blk{background:#fff;border:1px solid #dde3ea;border-radius:10px;margin-bottom:16px;overflow:hidden}
+  .blk>h2{font-size:14px;margin:0;padding:10px 14px;color:#fff;background:#16324f;display:flex;gap:10px;align-items:center}
+  .in{padding:12px 14px}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  input.t,select.t{font:inherit;border:1px solid #cdd6df;border-radius:8px;padding:7px 10px;background:#fff}
+  .btn{background:#2e7d54;color:#fff;border:0;border-radius:8px;padding:8px 15px;font-size:13.5px;font-weight:700;cursor:pointer}
+  .btn.sec{background:#e3edf7;color:#16324f;font-weight:600}
+  .btn.red{background:#fbe9e9;color:#b40000;font-weight:600}
+  .btn:disabled{opacity:.5;cursor:default}
+  .msg{font-size:12.5px;font-weight:600;min-height:16px}
+  .msg.ok{color:#2e7d54}.msg.err{color:#b40000}
+  .hint{font-size:12px;color:#8a97a4}
+  table.l{border-collapse:collapse;font-size:12.5px;width:100%}
+  table.l th{background:#eef4fb;color:#16324f;font-weight:600;font-size:11.5px;padding:6px 8px;text-align:left;white-space:nowrap;border-bottom:2px solid #d3e0ee}
+  table.l td{border-bottom:1px solid #eef1f5;padding:6px 8px;vertical-align:top}
+  table.l tr.ana{cursor:pointer}
+  table.l tr.ana:hover td{background:#f4f8fc}
+  table.l tr.sec td{background:#e6f2ea}
+  .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11.5px;font-weight:600;background:#eef4fb;color:#16324f}
+  /* Tutanak sayfası — örnek: 15-GA-Petit-Toplanti-Tutanagi-TR.pdf */
+  .sayfa{background:#fff;max-width:900px;margin:0 auto 16px;border:1px solid #dde3ea;border-radius:6px;padding:34px 46px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+  .tt-ust{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #16324f;padding-bottom:8px;margin-bottom:16px}
+  .tt-sirket{font-size:12px;font-weight:700;color:#16324f;letter-spacing:.4px;text-transform:uppercase}
+  .tt-baslik{font-size:22px;font-weight:800;color:#16324f;margin:2px 0}
+  .tt-alt{font-size:14px;color:#5a6b7d;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  table.bilgi{border-collapse:collapse;width:100%;margin:6px 0 18px;font-size:13.5px}
+  table.bilgi th{width:150px;text-align:left;background:#eef4fb;color:#16324f;padding:6px 10px;border:1px solid #d3e0ee;vertical-align:top}
+  table.bilgi td{border:1px solid #d3e0ee;padding:4px 6px}
+  .bol{font-size:16px;font-weight:800;color:#16324f;margin:20px 0 8px;padding-bottom:3px;border-bottom:1px solid #d3e0ee;display:flex;gap:8px;align-items:center}
+  .bol .ek{margin-left:auto}
+  .konu{margin:8px 0 12px}
+  .konu .kb{display:flex;gap:6px;align-items:center;font-weight:700;color:#16324f}
+  .konu .kn{min-width:30px}
+  table.kt{border-collapse:collapse;width:100%;font-size:13.5px}
+  table.kt th{background:#16324f;color:#fff;padding:6px 8px;text-align:left;font-size:12.5px}
+  table.kt td{border:1px solid #d3e0ee;padding:4px 6px;vertical-align:top}
+  table.kt td.no{width:34px;text-align:center;font-weight:700;color:#16324f;padding-top:8px}
+  table.kt td.x{width:64px;white-space:nowrap;text-align:center}
+  .f{font:inherit;width:100%;border:1px solid transparent;border-radius:5px;padding:4px 6px;background:transparent;color:inherit;resize:none;overflow:hidden}
+  .ed .f{border-color:#e1e7ee;background:#fcfdff}
+  .ed .f:hover{border-color:#cdd6df}
+  .f:focus{outline:none;border-color:#2e7d54!important;background:#fff}
+  .f[readonly]{cursor:default}
+  input.f.kbas{font-weight:700;color:#16324f}
+  input.f.bas{font-size:14px;color:#5a6b7d;flex:1;width:auto;min-width:200px}
+  .tt-alt{flex-wrap:nowrap!important}
+  input.f.sira{width:46px;text-align:center}
+  input.f.tarih{width:160px}
+  .mini{border:0;background:none;cursor:pointer;color:#8a97a4;font-size:14px;padding:2px 4px;border-radius:4px}
+  .mini:hover{background:#eef1f5;color:#16324f}
+  .mini.del:hover{color:#b40000}
+  .ekle{font:inherit;font-size:12.5px;background:#eef7f1;color:#2e7d54;border:1px dashed #9fd0b3;border-radius:6px;padding:4px 10px;cursor:pointer}
+  .ro .mini,.ro .ekle,.ro .ek{display:none!important}
+  .tt-alt2{font-size:11.5px;color:#8a97a4;margin-top:24px;border-top:1px solid #eef1f5;padding-top:8px}
+  .arac{position:sticky;top:0;z-index:5;background:#f7f8fa;padding:8px 0;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;max-width:900px;margin-left:auto;margin-right:auto}
+  .arac .msg{margin-left:6px}
+  #tt-baski{display:none}
+  @media print{
+    @page{size:A4;margin:16mm 15mm}
+    body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body>*:not(#tt-baski){display:none!important}
+    #tt-baski{display:block!important;font-size:11pt;color:#1c2430}
+    #tt-baski .sayfa{border:0;box-shadow:none;padding:0;max-width:none;margin:0}
+    #tt-baski .pv{white-space:pre-wrap}
+    #tt-baski table.kt tr,#tt-baski .konu{break-inside:avoid}
+  }
+  @media (max-width:700px){ .sayfa{padding:18px 14px} table.bilgi th{width:96px} }
+</style>
+</head>
+<body>
+<!-- TOPLANTI-TUTANAK (02.12.2026, Melih): YD1/YD2 teklif toplantı tutanakları. YD formlarında satıra sağ tık → "Toplantı tutanağı oluştur"
+     → bu sayfa ?satir=<id>&yeni=1 ile açılır, Claude'un bilebileceği alanlar (proje, müşteri, şirket, sıra, konu, tarih, katılımcı, bağlam,
+     önceki toplantının aksiyonları, teklif termini, sonraki adım) doldurulur; her alan değiştirilebilir. Biçim 15 GA Petit tutanağı (PDF) örneği.
+     Tablo toplanti_tutanak. Görüntüleme herkes (form_erisim tutanak/ herkes, varsayılan cam.form); düzenleme MKB·MN·OBL·MK·MB·KS·KU·FY·AK·EKB
+     (rol_map + RLS tt_yaz). Kaynak: GitHub app/tutanak/index.html (OneDrive kod/tutanak_form.html aynası). -->
+<header>
+  <div><h1>Toplantı Tutanakları</h1><div class="sub">Teklif aşamasındaki müşteri toplantılarının tutanakları — YD1/YD2 satırına sağ tıklayıp "Toplantı tutanağı oluştur" ile de açılır.</div></div>
+  <div class="kim"><span id="tt-kim"></span><button type="button" id="tt-cikis">Çıkış</button></div>
+</header>
+<div class="wrap">
+  <div class="blk"><h2>Tutanaklar</h2><div class="in">
+    <div class="row" style="margin-bottom:10px">
+      <input class="t" id="f-ara" placeholder="Proje / müşteri / başlık ara…" style="min-width:min(340px,100%)">
+      <select class="t" id="f-blok"><option value="">YD1 + YD2</option><option>YD1</option><option>YD2</option></select>
+      <span id="yeni-kutu" style="display:none" class="row">
+        <input class="t" id="yeni-proje" list="yeni-pl" placeholder="Yeni tutanak için proje seçiniz…" autocomplete="off" style="min-width:min(380px,100%)">
+        <datalist id="yeni-pl"></datalist>
+        <button class="btn" id="yeni-btn" type="button">+ Yeni tutanak</button>
+      </span>
+    </div>
+    <div class="msg" id="msg-l"></div>
+    <div style="overflow-x:auto"><table class="l"><thead><tr><th>Tarih</th><th>Blok</th><th>Proje</th><th>Müşteri</th><th>Başlık</th><th>Kararlar</th><th>Aksiyonlar</th><th>Hazırlayan</th><th>Son değişiklik</th></tr></thead><tbody id="liste"><tr><td colspan="9">Yükleniyor…</td></tr></tbody></table></div>
+  </div></div>
+  <div id="editor"></div>
+</div>
+<div id="tt-baski"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ARB-AD-YAZIM (2026-09-22, Melih): proje / müşteri / firma adları her kelimenin yalnız baş harfi büyük,
+   kısaltmalar tamamı büyük. Supabase REST (/rest/v1/) yanıtlarında ve yazma gövdelerinde (POST/PATCH/PUT)
+   proje · proje_adi · musteri · firma alanlarına (fiyat_musteri_sinif'te ad) uygulanır — tek kaynak: kod/_arb_ad_yazim.js */
+(function(){
+  if(window.ARB_AD) return;
+  var AKR=("SCI SAS SARL SA SASU EURL SNC SEM SPL SPLA ZAC PEM PST MVT AÜP OE ÖB MK MB EU UK USA TR FR AŞ LTD LLC PLC GMBH AG BV NV SPA SRL "+
+    "HLM OPH OPAC EHPAD CHU CROUS RATP SNCF IDF ICF HQE BBC CA ILM FCAI CLC CBC LCB BAT BTP TRT KDV SGDB SVM LMP RBKC MTC GTM NHS PVC "+
+    "ARGE ARB YD SÖ TOKİ İBB İTÜ ODTÜ ENSA ESSEC ENS HEC IUT CFA RTE EDF GDF CCI CMA SEMIIC SAEM SPIE CPAM CAF UGC ARS KYK TMO SGK TCDD İSKİ AVM ÖSYM THY PTT MSB TBMM YTÜ MSGSÜ").split(" ");
+  var AK={}; AKR.forEach(function(w){ AK[w]=1; });
+  var KUCUK={ST:1,MR:1,DR:1,SR:1,JR:1,MRS:1,MS:1};           /* sesli harfsiz ama kısaltma sayılmayanlar → St, Mr … */
+  var TRH=/[ğĞşŞıİçÇöÖüÜ]/, SESLI=/[aeiouyàâäéèêëîïôöùûüÿıAEIOUYÀÂÄÉÈÊËÎÏÔÖÙÛÜŸİ]/, ROMA=/^(I{1,3}|IV|VI{0,3}|IX|XI{0,3}|XIV|XV)$/;
+  function up(w,tr){ return tr?w.toLocaleUpperCase("tr"):w.toUpperCase(); }
+  function lo(w,tr){ return tr?w.toLocaleLowerCase("tr"):w.toLowerCase(); }
+  var OLAGAN={};  /* karışık metinde büyük yazılsa da kısaltma sayılmayan sık kelimeler */
+  ("LE LA LES DE DU DES SUR SOUS AUX AU ET EN UN UNE THE OF AND FOR ON IN AT TO VON DER DIE DAS UND IM AM ZUM ZUR VE İLE EVİ BEY HAN KAT LOT VIA DEL DI DA LOS EL SAN SUD NORD EST OUEST").split(" ").forEach(function(w){ OLAGAN[w]=1; });
+  function kelime(w,karisik,tr){
+    if(/\d/.test(w)) return w;                                   /* rakamlı (P19, I3F, 68s) aynen */
+    var U=up(w,tr);
+    if(AK[U]) return U;
+    if(w.length===1) return U;                                   /* tek harf (Lot F, Y Blok) */
+    if(ROMA.test(U)) return U;                                   /* III. Faz */
+    if(!SESLI.test(w) && !KUCUK[U]) return U;                    /* sesli harfsiz: SVM, LMP, RBKC */
+    if(karisik && w===U && w.length<=3 && !OLAGAN[U]) return U;                /* karışık yazılmış metinde büyük yazılmış kısa kelime = kısaltma */
+    var l=lo(w,tr); return up(l.charAt(0),tr)+l.slice(1);
+  }
+  window.ARB_AD=function(s){
+    if(s==null||typeof s!=="string") return s;
+    var t=s.replace(/\s+/g," ").trim(); if(!t) return t;
+    var harf=t.replace(/[^\p{L}]/gu,""), karisik=harf!==harf.toUpperCase()&&harf!==harf.toLowerCase(), tr=TRH.test(t);  /* Türkçe harf içeren metin → tr yerel ayarı (YAPI → Yapı) */
+    return t.replace(/[\p{L}\p{M}\p{N}]+/gu,function(w){ return kelime(w,karisik,tr); });
+  };
+  var ALAN={proje:1,proje_adi:1,musteri:1,firma:1};
+  function donus(o,tablo){
+    if(Array.isArray(o)){ for(var i=0;i<o.length;i++) donus(o[i],tablo); return o; }
+    if(o&&typeof o==="object"){ for(var k in o){ if(typeof o[k]==="string"&&(ALAN[k]||(k==="ad"&&tablo==="fiyat_musteri_sinif"))) o[k]=window.ARB_AD(o[k]); } }
+    return o;
+  }
+  window.ARB_AD_DONUS=donus;
+  var of=window.fetch.bind(window);
+  window.fetch=function(u,o){
+    var url=String((u&&u.url)||u||""), m=url.match(/\/rest\/v1\/([A-Za-z0-9_]+)/), tablo=m?m[1]:null;
+    if(!tablo) return of(u,o);
+    try{ var me=((o&&o.method)||"GET").toUpperCase();
+      if(o&&typeof o.body==="string"&&/^(POST|PATCH|PUT)$/.test(me)&&tablo!=="rpc"){ o=Object.assign({},o,{body:JSON.stringify(donus(JSON.parse(o.body),tablo))}); } }catch(e){}
+    return of(u,o).then(function(r){
+      var ct=r.headers.get("content-type")||"";
+      if(!r.ok||ct.indexOf("json")<0) return r;
+      return r.clone().text().then(function(t){ if(!t) return r;
+        try{ return new Response(JSON.stringify(donus(JSON.parse(t),tablo)),{status:r.status,statusText:r.statusText,headers:r.headers}); }catch(e){ return r; } });
+    });
+  };
+})();
+</script>
+<script>
+/* ARB-KOD-GIRIS (23.09.2026): forma giris = kisisel 6 haneli kod (App > Referans > Kisiler > Sifre).
+   form-giris edge fonksiyonu kodu dogrular, yetkiyi form_erisim'den kontrol eder, rolu otomatik secer ve
+   rol hesabi icin tek kullanimlik token doner; burada verifyOtp ile oturum acilir. Rol hesaplarinin parolasi yoktur. */
+window.ARB_FORM_YOL=(function(){ var m=/\/app\/([^\/]+)\//.exec(location.pathname); return m?m[1]+"/":""; })();
+window.ARB_KOD_GIRIS=async function(cli,kod){
+  kod=String(kod==null?"":kod).replace(/\D/g,"");
+  if(kod.length!==6) return {error:{message:"Kod 6 haneli olmal\u0131d\u0131r."}};
+  try{
+    var r=await fetch("https://zehysygpqxqmrzangvuc.supabase.co/functions/v1/form-giris",{method:"POST",cache:"no-store",
+      headers:{"Content-Type":"application/json",apikey:"sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc"},
+      body:JSON.stringify({form:window.ARB_FORM_YOL,kod:kod})});
+    var j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok||!j.ok||!j.token_hash) return {error:{message:j.hata||"Kod hatal\u0131."}};
+    var v=await cli.auth.verifyOtp({token_hash:j.token_hash,type:"magiclink"});
+    if(v.error) return {error:{message:"Giri\u015f a\u00e7\u0131lamad\u0131: "+v.error.message}};
+    try{ localStorage.setItem("arb_kisi_"+window.ARB_FORM_YOL,JSON.stringify({kod:j.kisi,ad:j.ad,rol:j.rol})); }catch(e){}
+    return {error:null,data:j};
+  }catch(e){ return {error:{message:"Ba\u011flant\u0131 hatas\u0131."}}; }
+};
+window.ARB_KISI_AL=function(em){ try{ var k=JSON.parse(localStorage.getItem("arb_kisi_"+window.ARB_FORM_YOL)||"null"); return (k&&(!em||k.rol===em))?k:null; }catch(e){ return null; } };
+</script>
+<script>
+/* ===== ARBOR FORM KAPISI — TOPLANTI-TUTANAK: herkes girer (form_erisim tutanak/ herkes); rol koda göre (düzenleyenler kendi rol hesabı, diğerleri cam.form) ===== */
+const ARB_STORE = "arbform_tutanak";
+const ARB_GATE_SB = supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc",{auth:{persistSession:true,autoRefreshToken:true,storageKey:ARB_STORE}});
+const ARB_MB = "int@arbor.com.tr";
+const ARB_MB_SB = supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc");
+var ARB_ACTIVE = ARB_GATE_SB;
+supabase.createClient = function(){ return ARB_ACTIVE; };
+function arbGateUI(msg){
+  var d=document.createElement("div"); d.id="arb-gate";
+  d.style.cssText="position:fixed;inset:0;background:#16324f;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:'Segoe UI',system-ui,sans-serif";
+  d.innerHTML='<div style="background:#fff;color:#1c2430;padding:22px;border-radius:12px;width:310px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+    +'<div style="font-weight:700;font-size:16px;margin-bottom:3px">Arbor — Toplantı Tutanakları</div>'
+    +'<div style="font-size:12px;color:#5a6b7d;margin-bottom:10px">Kişisel giriş kodunuzu giriniz. Rolünüz koda göre otomatik belirlenir.</div>'
+    +'<input id="arb-pw" type="password" placeholder="6 haneli giriş kodu" autocomplete="off" inputmode="numeric" maxlength="6" style="width:100%;font:inherit;padding:9px;border:1px solid #cdd6df;border-radius:8px">'
+    +'<button id="arb-go" style="width:100%;margin-top:10px;font:inherit;font-weight:600;background:#2e7d54;color:#fff;border:0;border-radius:8px;padding:9px;cursor:pointer">Giriş</button>'
+    +'<div id="arb-msg" style="font-size:12px;color:#b40000;min-height:16px;margin-top:8px">'+(msg||"")+'</div></div>';
+  document.body.appendChild(d);
+  var go=async function(){
+    var pw=document.getElementById("arb-pw").value;
+    document.getElementById("arb-msg").style.color="#5a6b7d";
+    document.getElementById("arb-msg").textContent="Giriş yapılıyor...";
+    var r=await ARB_KOD_GIRIS(ARB_GATE_SB,pw);
+    if(r.error){ document.getElementById("arb-msg").style.color="#b40000"; document.getElementById("arb-msg").textContent=((r.error&&r.error.message)||"Kod hatalı."); return; }
+    location.reload();
+  };
+  document.getElementById("arb-go").onclick=go;
+  document.getElementById("arb-pw").onkeydown=function(e){ if(e.key==="Enter"){ e.preventDefault(); go(); } };
+  setTimeout(function(){ var i=document.getElementById("arb-pw"); if(i) i.focus(); },50);
+}
+function ARB_BOOT(){ (async function(){
+  var s=await ARB_GATE_SB.auth.getSession();
+  var em=(s && s.data && s.data.session && s.data.session.user && s.data.session.user.email || "").toLowerCase();
+  if(!em || !(window.ARB_KISI_AL && ARB_KISI_AL(em))){
+    var m=await ARB_MB_SB.auth.getSession();
+    var mem=(m && m.data && m.data.session && m.data.session.user && m.data.session.user.email || "").toLowerCase();
+    if(mem===ARB_MB){ ARB_ACTIVE=ARB_MB_SB; em=mem; }
+    else if(em && !(window.ARB_KISI_AL && ARB_KISI_AL(em))) em="";
+  }
+  if(em){ window.ARB_EM=em; (0,eval)(document.getElementById("arbmain").textContent); }
+  else { arbGateUI(); }
+})(); }
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ARB_BOOT); else ARB_BOOT();
+</script>
+<script type="text/plain" id="arbmain">
+const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc");
+/* TOPLANTI-TUTANAK — düzenleme yetkisi (Melih 02.12.2026): MKB, MN, OBL, MK, MB, KS, KU, FY, AK, EKB; görüntüleme herkes */
+const TT_DUZENLE=["MKB","MN","OBL","MK","MB","KS","KU","FY","AK","EKB"];
+const TT_DUZ_ROL=["int@arbor.com.tr","fy.form@arbor.com.tr","fy2.form@arbor.com.tr","mkb.form@arbor.com.tr","obl.form@arbor.com.tr","mk.form@arbor.com.tr","ks.form@arbor.com.tr","ak.form@arbor.com.tr","ekb.form@arbor.com.tr"];
+const $=id=>document.getElementById(id);
+const esc=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const AYLAR=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const GUNLER=["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const pd=s=>{ if(!s) return null; const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m?new Date(+m[1],+m[2]-1,+m[3]):null; };
+const fKisa=s=>{ const d=pd(s); return d?String(d.getDate()).padStart(2,"0")+"."+String(d.getMonth()+1).padStart(2,"0")+"."+d.getFullYear():""; };
+const fUzun=(s,gun)=>{ const d=pd(s); return d?d.getDate()+" "+AYLAR[d.getMonth()]+" "+d.getFullYear()+(gun?" "+GUNLER[d.getDay()]:""):""; };
+const bugunISO=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const fZaman=s=>{ if(!s) return ""; const d=new Date(s); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
+
+function ttKisi(){
+  if(ARB_ACTIVE===ARB_MB_SB) return {kod:"MB",ad:"Melih Bilgili"};
+  const k=(window.ARB_KISI_AL&&ARB_KISI_AL(window.ARB_EM))||null;
+  return k&&k.kod?{kod:k.kod,ad:k.ad||k.kod}:{kod:"",ad:""};
+}
+const KISI=ttKisi();
+const DUZ = KISI.kod==="MB" || (TT_DUZENLE.indexOf(KISI.kod)>=0 && TT_DUZ_ROL.indexOf(window.ARB_EM)>=0);
+$("tt-kim").textContent="Giriş: "+(KISI.kod?KISI.kod+" — "+KISI.ad:window.ARB_EM)+(DUZ?" · düzenleyebilir":" · yalnız görüntüleme");
+$("tt-cikis").onclick=async()=>{ try{ await sb.auth.signOut({scope:"local"}); }catch(e){} location.reload(); };
+
+let LISTE=[], PROJ=[], CUR=null, KIRLI=false;
+const Q=new URLSearchParams(location.search);
+
+function msgL(t,ok){ const m=$("msg-l"); m.className="msg "+(ok?"ok":"err"); m.textContent=t||""; }
+function msgE(t,ok){ const m=$("msg-e"); if(!m) return; m.className="msg "+(ok?"ok":"err"); m.textContent=t||""; }
+
+async function ttListe(){
+  const {data,error}=await sb.from("toplanti_tutanak").select("id,satir_id,blok,proje,musteri,baslik,sira,tarih,kararlar,aksiyonlar,hazirlayan,guncelleyen,updated_at").order("tarih",{ascending:false,nullsFirst:false}).order("id",{ascending:false});
+  if(error){ msgL("Liste alınamadı: "+error.message); return; }
+  LISTE=data||[]; ttCiz();
+}
+function ttCiz(){
+  const q=($("f-ara").value||"").toLocaleLowerCase("tr"), b=$("f-blok").value;
+  const rs=LISTE.filter(r=>(!b||r.blok===b)&&(!q||[r.proje,r.musteri,r.baslik].join(" ").toLocaleLowerCase("tr").indexOf(q)>=0));
+  $("liste").innerHTML=rs.length?rs.map(r=>'<tr class="ana'+(CUR&&CUR.id===r.id?' sec':'')+'" data-id="'+r.id+'"><td style="white-space:nowrap">'+esc(fKisa(r.tarih))+'</td><td><span class="pill">'+esc(r.blok||"")+'</span></td><td><b>'+esc(r.proje||"")+'</b></td><td>'+esc(r.musteri||"")+'</td><td>'+esc(r.baslik||"")+(r.sira?' ('+r.sira+'. toplantı)':'')+'</td><td style="text-align:center">'+((r.kararlar||[]).filter(x=>String(x||"").trim()).length)+'</td><td style="text-align:center">'+((r.aksiyonlar||[]).filter(x=>x&&String(x.a||"").trim()).length)+'</td><td>'+esc(r.hazirlayan||"")+'</td><td style="white-space:nowrap">'+esc(fZaman(r.updated_at))+(r.guncelleyen?' · '+esc(r.guncelleyen):'')+'</td></tr>').join(""):'<tr><td colspan="9" class="hint">Tutanak yok.</td></tr>';
+}
+$("liste").addEventListener("click",async e=>{ const tr=e.target.closest("tr.ana"); if(!tr) return; if(!(await ttBirak())) return; ttAc(+tr.dataset.id); });
+$("f-ara").oninput=ttCiz; $("f-blok").onchange=ttCiz;
+
+async function ttProjeler(){
+  const {data,error}=await sb.rpc("tutanak_projeler"); if(error){ return; }
+  PROJ=data||[];
+  $("yeni-pl").innerHTML=PROJ.map(p=>'<option value="'+esc(p.blok+" · "+p.proje+" — "+(p.musteri||""))+'">').join("");
+}
+async function ttBirak(){ if(!KIRLI) return true; return confirm("Kaydedilmemiş değişiklikler var. Vazgeçip devam edilsin mi?"); }
+addEventListener("beforeunload",e=>{ if(KIRLI){ e.preventDefault(); e.returnValue=""; } });
+
+/* ---- Ön doldurma: Claude'un doldurabildiği alanlar ---- */
+function ttSirket(p){
+  if(p.blok==="YD1") return "ARBOR France";
+  const u=String(p.ulke||"").toLocaleLowerCase("tr");
+  if(/ingiltere|uk|birleşik/.test(u)) return "ARBOR UK";
+  if(/almanya|germany|deutsch/.test(u)) return "ARBOR Deutschland";
+  if(/fransa|france/.test(u)) return "ARBOR France";
+  return "ARBOR";
+}
+async function ttYeniVeri(p){
+  const {data:onc}=await sb.from("toplanti_tutanak").select("*").eq("blok",p.blok).eq("proje",p.proje).order("tarih",{ascending:false,nullsFirst:false}).order("id",{ascending:false});
+  const eski=(onc||[]).filter(x=>(x.musteri||"")===(p.musteri||""));
+  const prev=eski[0]||null, sira=Math.max(eski.length,...eski.map(x=>+x.sira||0))+1, sirket=ttSirket(p);
+  const rev=!!p.revizyon||!!prev;
+  const lot=p.blok==="YD1"?"Dış doğrama (menuiseries extérieures) lotu":"Dış doğrama lotu";
+  const tes=p.teklif_teslim_tarihi&&p.teklif_teslim_tarihi>=bugunISO()?p.teklif_teslim_tarihi:null;
+  const konular=[];
+  if(prev){ const ak=(prev.aksiyonlar||[]).filter(a=>a&&String(a.a||"").trim());
+    if(ak.length) konular.push({b:"Önceki toplantının aksiyonları ("+fKisa(prev.tarih)+")",m:ak.map(a=>"• "+a.a+(a.s?" — "+a.s:"")+(a.t?" ("+a.t+")":"")+": ").join("\n")}); }
+  konular.push({b:"",m:""});
+  return {
+    satir_id:p.satir_id, blok:p.blok, proje:p.proje, musteri:p.musteri, sirket:sirket,
+    baslik:prev&&prev.baslik?prev.baslik:(String(p.proje||"").replace(/\s*-\s*/," ").trim())+" – "+(rev?"Teklif Revizyon Toplantısı":"Teklif Toplantısı"),
+    sira:sira, adres:prev?prev.adres||"":"",
+    konu:"ARBOR teklifinin "+(rev?"revizyon toplantısı":"görüşme toplantısı")+" – "+lot,
+    tarih:bugunISO(), tarih_not:"",
+    katilimcilar:prev&&prev.katilimcilar?prev.katilimcilar:("Proje sorumlusu (müşteri"+(p.ilgili_ad?": "+p.ilgili_ad:"")+(p.musteri?" – "+p.musteri:"")+") · "+sirket+(KISI.ad?" ("+KISI.ad+")":"")),
+    baglam:prev?("Bu toplantı, "+fUzun(prev.tarih)+" tarihli önceki toplantının ("+(prev.sira||sira-1)+". toplantı) devamıdır. ARBOR'un sunduğu teklifi gözden geçirmek ve revizyon noktalarını görüşmek amacıyla yapılmıştır.")
+               :("Bu toplantı, "+(p.musteri||"müşteri")+" ile "+(p.proje||"")+" projesi için ARBOR teklifini görüşmek amacıyla yapılmıştır."+(p.urun_tipi_serisi?" Teklif konusu: "+p.urun_tipi_serisi+(p.agac?" · "+p.agac:"")+".":"")),
+    konular:konular, kararlar:[""],
+    aksiyonlar:[{a:"Teklifi görüşülen noktalara göre güncellemek",s:"ARBOR",t:tes?fUzun(tes,true):""}],
+    sonraki_adim:"ARBOR, güncellenmiş teklifi "+(tes?fUzun(tes,true)+" tarihine kadar":"en kısa sürede")+" müşteriye iletecek.",
+    hazirlayan:KISI.kod||null
+  };
+}
+async function ttYeniSatir(id){
+  const {data,error}=await sb.rpc("tutanak_satir",{p_id:id});
+  if(error||!data||!data[0]){ msgL("Satır bulunamadı (#"+id+")"+(error?": "+error.message:"")); return; }
+  ttEditor(await ttYeniVeri(data[0]));
+}
+$("yeni-btn").onclick=async()=>{
+  const v=$("yeni-proje").value.trim(); const p=PROJ.find(x=>(x.blok+" · "+x.proje+" — "+(x.musteri||""))===v);
+  if(!p){ msgL("Listeden bir proje seçiniz."); return; }
+  if(!(await ttBirak())) return; msgL("");
+  ttEditor(await ttYeniVeri(p));
+};
+async function ttAc(id){
+  const {data,error}=await sb.from("toplanti_tutanak").select("*").eq("id",id).maybeSingle();
+  if(error||!data){ msgL("Tutanak açılamadı"+(error?": "+error.message:"")); return; }
+  ttEditor(data);
+}
+
+/* ---- Düzenleyici (biçim: 15 GA Petit tutanağı) ---- */
+const ro=()=>DUZ?"":" readonly";
+const fIn=(k,v,cls,ph)=>'<input class="f '+(cls||"")+'" data-k="'+k+'" value="'+esc(v)+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro()+'>';
+const fTa=(k,v,ph)=>'<textarea class="f" rows="1" data-k="'+k+'"'+(ph?' placeholder="'+esc(ph)+'"':'')+ro()+'>'+esc(v)+'</textarea>';
+function ttEditor(d){
+  CUR=JSON.parse(JSON.stringify(d)); KIRLI=!d.id; ttCiz(); ttCizE();
+  $("editor").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function ttCizE(){
+  const d=CUR; if(!d){ $("editor").innerHTML=""; return; }
+  const K=(d.konular&&d.konular.length)?d.konular:[], R=d.kararlar||[], A=d.aksiyonlar||[];
+  const kb=(liste,i)=>'<button type="button" class="mini" data-op="yukari" data-l="'+liste+'" data-i="'+i+'" title="Yukarı">▲</button><button type="button" class="mini" data-op="asagi" data-l="'+liste+'" data-i="'+i+'" title="Aşağı">▼</button><button type="button" class="mini del" data-op="sil" data-l="'+liste+'" data-i="'+i+'" title="Sil">✕</button>';
+  $("editor").innerHTML=
+    '<div class="arac">'
+    +(DUZ?'<button class="btn" type="button" id="tt-kaydet">'+(d.id?'Kaydet':'Tutanağı kaydet')+'</button>':'')
+    +'<button class="btn sec" type="button" id="tt-yazdir">Yazdır / PDF</button>'
+    +(DUZ&&d.id?'<button class="btn red" type="button" id="tt-sil">Sil</button>':'')
+    +'<button class="btn sec" type="button" id="tt-kapat">Kapat</button>'
+    +'<span class="msg" id="msg-e"></span>'
+    +'<span class="hint" style="margin-left:auto">'+(d.id?'#'+d.id+' · ':'Yeni · ')+esc(d.blok||"")+(d.satir_id?' satır #'+d.satir_id:'')+'</span></div>'
+    +'<div class="sayfa '+(DUZ?'ed':'ro')+'" id="tt-sayfa">'
+    +'<div class="tt-ust"><div style="flex:1">'+fIn("sirket",d.sirket,"tt-sirket")+'<div class="tt-baslik">Toplantı Tutanağı</div>'
+    +'<div class="tt-alt">'+fIn("baslik",d.baslik,"bas","Başlık")+'<span>(</span>'+fIn("sira",d.sira==null?"":d.sira,"sira")+'<span>. toplantı)</span></div></div></div>'
+    +'<table class="bilgi">'
+    +'<tr><th>Proje</th><td>'+fIn("proje",d.proje)+'</td></tr>'
+    +'<tr><th>Müşteri</th><td>'+fIn("musteri",d.musteri)+'</td></tr>'
+    +'<tr><th>Adres</th><td>'+fIn("adres",d.adres,"","Şantiye / proje adresi")+'</td></tr>'
+    +'<tr><th>Konu</th><td>'+fTa("konu",d.konu)+'</td></tr>'
+    +'<tr><th>Tarih</th><td><div class="row" style="gap:6px"><input type="date" class="f tarih" data-k="tarih" value="'+esc(d.tarih||"")+'"'+(DUZ?"":" readonly")+'>'+fIn("tarih_not",d.tarih_not,"","Not (ör. teyit edilecek)").replace('class="f ','style="flex:1" class="f ')+'</div></td></tr>'
+    +'<tr><th>Katılımcılar</th><td>'+fTa("katilimcilar",d.katilimcilar)+'</td></tr>'
+    +'</table>'
+    +'<div class="bol">1. Bağlam</div>'+fTa("baglam",d.baglam,"Toplantının amacı ve önceki görüşmelerle bağı")
+    +'<div class="bol">2. Görüşülen Konular<span class="ek"><button type="button" class="ekle" data-op="ekle" data-l="konular">+ Konu</button></span></div>'
+    +K.map((k,i)=>'<div class="konu"><div class="kb"><span class="kn">2.'+(i+1)+'</span>'+'<input class="f kbas" data-l="konular" data-i="'+i+'" data-p="b" value="'+esc(k.b)+'" placeholder="Konu başlığı"'+ro()+'>'+kb("konular",i)+'</div>'
+      +'<textarea class="f" rows="1" data-l="konular" data-i="'+i+'" data-p="m" placeholder="Görüşülen içerik"'+ro()+'>'+esc(k.m)+'</textarea></div>').join("")
+    +'<div class="bol">3. Alınan Kararlar<span class="ek"><button type="button" class="ekle" data-op="ekle" data-l="kararlar">+ Karar</button></span></div>'
+    +'<table class="kt"><thead><tr><th style="width:34px">#</th><th>Karar</th><th class="ek" style="width:64px"></th></tr></thead><tbody>'
+    +R.map((r,i)=>'<tr><td class="no">'+(i+1)+'</td><td><textarea class="f" rows="1" data-l="kararlar" data-i="'+i+'" placeholder="Karar"'+ro()+'>'+esc(r)+'</textarea></td><td class="x ek">'+kb("kararlar",i)+'</td></tr>').join("")
+    +'</tbody></table>'
+    +'<div class="bol">4. Aksiyonlar<span class="ek"><button type="button" class="ekle" data-op="ekle" data-l="aksiyonlar">+ Aksiyon</button></span></div>'
+    +'<table class="kt"><thead><tr><th style="width:34px">#</th><th>Aksiyon</th><th style="width:150px">Sorumlu</th><th style="width:190px">Termin</th><th class="ek" style="width:64px"></th></tr></thead><tbody>'
+    +A.map((a,i)=>'<tr><td class="no">'+(i+1)+'</td><td><textarea class="f" rows="1" data-l="aksiyonlar" data-i="'+i+'" data-p="a" placeholder="Aksiyon"'+ro()+'>'+esc(a.a)+'</textarea></td>'
+      +'<td><textarea class="f" rows="1" data-l="aksiyonlar" data-i="'+i+'" data-p="s" placeholder="Sorumlu"'+ro()+'>'+esc(a.s)+'</textarea></td>'
+      +'<td><textarea class="f" rows="1" data-l="aksiyonlar" data-i="'+i+'" data-p="t" placeholder="Termin"'+ro()+'>'+esc(a.t)+'</textarea></td><td class="x ek">'+kb("aksiyonlar",i)+'</td></tr>').join("")
+    +'</tbody></table>'
+    +'<div class="bol">5. Sonraki Adım</div>'+fTa("sonraki_adim",d.sonraki_adim)
+    +'<div class="tt-alt2">Hazırlayan: '+esc(d.hazirlayan||"-")+(d.created_at?' · '+esc(fZaman(d.created_at)):'')+(d.guncelleyen?' · Son değişiklik: '+esc(d.guncelleyen)+' '+esc(fZaman(d.updated_at)):'')+'</div>'
+    +'</div>';
+  $("editor").querySelectorAll("textarea.f").forEach(ttBoy);
+  const ed=$("editor");
+  ed.oninput=e=>{ const t=e.target; if(!t.classList||!t.classList.contains("f")||!DUZ) return; ttAl(t); KIRLI=true; if(t.tagName==="TEXTAREA") ttBoy(t); msgE("Kaydedilmedi",false); };
+  ed.onchange=ed.oninput;
+  ed.onclick=e=>{ const b=e.target.closest("button[data-op]"); if(!b||!DUZ) return; const L=b.dataset.l, i=+b.dataset.i, arr=CUR[L]=CUR[L]||[];
+    if(b.dataset.op==="ekle") arr.push(L==="konular"?{b:"",m:""}:L==="aksiyonlar"?{a:"",s:"ARBOR",t:""}:"");
+    else if(b.dataset.op==="sil"){ arr.splice(i,1); }
+    else if(b.dataset.op==="yukari"&&i>0){ const x=arr[i]; arr[i]=arr[i-1]; arr[i-1]=x; }
+    else if(b.dataset.op==="asagi"&&i<arr.length-1){ const x=arr[i]; arr[i]=arr[i+1]; arr[i+1]=x; }
+    else return;
+    KIRLI=true; ttCizE(); msgE("Kaydedilmedi",false);
+    if(b.dataset.op==="ekle"){ const fs=ed.querySelectorAll('[data-l="'+L+'"][data-i="'+(arr.length-1)+'"]'); if(fs[0]) fs[0].focus(); } };
+  if($("tt-kaydet")) $("tt-kaydet").onclick=ttKaydet;
+  if($("tt-sil")) $("tt-sil").onclick=ttSil;
+  $("tt-yazdir").onclick=ttYazdir;
+  $("tt-kapat").onclick=async()=>{ if(!(await ttBirak())) return; CUR=null; KIRLI=false; ttCizE(); ttCiz(); history.replaceState(null,"",location.pathname); };
+  if(KIRLI){ if(d.id) msgE("Kaydedilmedi",false); else { msgE("Yeni tutanak — bilinen alanlar dolduruldu; düzenleyip kaydediniz.",true); $("msg-e").style.color="#5a6b7d"; } }
+}
+function ttBoy(t){ t.style.height="auto"; t.style.height=(t.scrollHeight+2)+"px"; }
+function ttAl(t){
+  if(t.dataset.k){ let v=t.value; if(t.dataset.k==="sira") v=v.trim()===""?null:(parseInt(v,10)||null); if(t.dataset.k==="tarih") v=v||null; CUR[t.dataset.k]=v; return; }
+  const L=t.dataset.l, i=+t.dataset.i, p=t.dataset.p; if(!L) return;
+  if(p) CUR[L][i][p]=t.value; else CUR[L][i]=t.value;
+}
+async function ttKaydet(){
+  if(!DUZ||!CUR) return;
+  const d=CUR;
+  if(!String(d.proje||"").trim()){ msgE("Proje boş olamaz.",false); return; }
+  const row={satir_id:d.satir_id||null,blok:d.blok||null,proje:d.proje,musteri:d.musteri,sirket:d.sirket,baslik:d.baslik,sira:d.sira==null||d.sira===""?null:+d.sira,
+    adres:d.adres,konu:d.konu,tarih:d.tarih||null,tarih_not:d.tarih_not,katilimcilar:d.katilimcilar,baglam:d.baglam,
+    konular:(d.konular||[]).filter(k=>String(k.b||"").trim()||String(k.m||"").trim()),
+    kararlar:(d.kararlar||[]).filter(x=>String(x||"").trim()),
+    aksiyonlar:(d.aksiyonlar||[]).filter(a=>String(a.a||"").trim()),
+    sonraki_adim:d.sonraki_adim, guncelleyen:KISI.kod||null};
+  $("tt-kaydet").disabled=true; msgE("Kaydediliyor…",true);
+  let r;
+  if(d.id) r=await sb.from("toplanti_tutanak").update(row).eq("id",d.id).select().maybeSingle();
+  else { row.hazirlayan=d.hazirlayan||KISI.kod||null; r=await sb.from("toplanti_tutanak").insert(row).select().maybeSingle(); }
+  if($("tt-kaydet")) $("tt-kaydet").disabled=false;
+  if(r.error||!r.data){ msgE("Kaydedilemedi: "+(r.error?r.error.message:"yetki yok"),false); return; }
+  KIRLI=false; CUR=r.data; ttCizE(); msgE("Kaydedildi ✓",true);
+  history.replaceState(null,"",location.pathname+"?id="+r.data.id);
+  ttListe();
+}
+async function ttSil(){
+  if(!DUZ||!CUR||!CUR.id) return;
+  if(!confirm('"'+(CUR.baslik||CUR.proje||"")+'" tutanağı silinecek ve geri alınamaz. Emin misiniz?')) return;
+  const {error}=await sb.from("toplanti_tutanak").delete().eq("id",CUR.id);
+  if(error){ msgE("Silinemedi: "+error.message,false); return; }
+  CUR=null; KIRLI=false; ttCizE(); history.replaceState(null,"",location.pathname); ttListe(); msgL("Silindi",true);
+}
+/* Yazdır / PDF: veriden temiz baskı sayfası (giriş kutuları yok) */
+function ttYazdir(){
+  const d=CUR; if(!d) return;
+  const pv=s=>'<div class="pv">'+esc(s||"")+'</div>';
+  const K=(d.konular||[]).filter(k=>String(k.b||"").trim()||String(k.m||"").trim()), R=(d.kararlar||[]).filter(x=>String(x||"").trim()), A=(d.aksiyonlar||[]).filter(a=>String(a.a||"").trim());
+  $("tt-baski").innerHTML='<div class="sayfa">'
+    +'<div class="tt-ust"><div><div class="tt-sirket">'+esc(d.sirket||"ARBOR")+'</div><div class="tt-baslik">Toplantı Tutanağı</div><div class="tt-alt">'+esc(d.baslik||"")+(d.sira?' ('+d.sira+'. toplantı)':'')+'</div></div></div>'
+    +'<table class="bilgi"><tr><th>Proje</th><td>'+esc(d.proje||"")+'</td></tr>'+(d.musteri?'<tr><th>Müşteri</th><td>'+esc(d.musteri)+'</td></tr>':'')
+    +(d.adres?'<tr><th>Adres</th><td>'+esc(d.adres)+'</td></tr>':'')+'<tr><th>Konu</th><td>'+pv(d.konu)+'</td></tr>'
+    +'<tr><th>Tarih</th><td>'+esc(fUzun(d.tarih))+(d.tarih_not?' ('+esc(d.tarih_not)+')':'')+'</td></tr><tr><th>Katılımcılar</th><td>'+pv(d.katilimcilar)+'</td></tr></table>'
+    +'<div class="bol">1. Bağlam</div>'+pv(d.baglam)
+    +'<div class="bol">2. Görüşülen Konular</div>'+K.map((k,i)=>'<div class="konu"><div class="kb">2.'+(i+1)+' '+esc(k.b||"")+'</div>'+pv(k.m)+'</div>').join("")
+    +'<div class="bol">3. Alınan Kararlar</div><table class="kt"><thead><tr><th style="width:34px">#</th><th>Karar</th></tr></thead><tbody>'+R.map((r,i)=>'<tr><td class="no">'+(i+1)+'</td><td>'+pv(r)+'</td></tr>').join("")+'</tbody></table>'
+    +'<div class="bol">4. Aksiyonlar</div><table class="kt"><thead><tr><th style="width:34px">#</th><th>Aksiyon</th><th>Sorumlu</th><th>Termin</th></tr></thead><tbody>'+A.map((a,i)=>'<tr><td class="no">'+(i+1)+'</td><td>'+pv(a.a)+'</td><td>'+pv(a.s)+'</td><td>'+pv(a.t)+'</td></tr>').join("")+'</tbody></table>'
+    +'<div class="bol">5. Sonraki Adım</div>'+pv(d.sonraki_adim)+'</div>';
+  const t=document.title; document.title=(String(d.proje||"Tutanak").replace(/[^\w\-]+/g,"-")+"-Toplanti-Tutanagi-"+(d.tarih||"")).replace(/-+/g,"-");
+  window.print(); setTimeout(()=>{ document.title=t; },500);
+}
+
+if(DUZ){ $("yeni-kutu").style.display=""; ttProjeler(); }
+ttListe().then(async()=>{
+  const sid=+Q.get("satir")||0, id=+Q.get("id")||0;
+  if(id){ ttAc(id); return; }
+  if(sid){
+    if(Q.get("yeni")==="1"&&DUZ){ ttYeniSatir(sid); return; }
+    const {data:inf}=await sb.rpc("tutanak_satir",{p_id:sid}); const p=inf&&inf[0];
+    if(p){ $("f-ara").value=p.proje||""; ttCiz(); if(!DUZ) msgL("Bu proje için tutanak oluşturma yetkiniz yok; mevcut tutanaklar listeleniyor.",false); }
+  }
+});
+</script>
+<!-- FORM-LINKLER --><script src="../form_linkler.js?v=261123g"></script><!-- FORM-MENU -->
+</body>
+</html>
