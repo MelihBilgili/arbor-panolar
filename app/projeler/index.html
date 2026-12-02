@@ -32,6 +32,7 @@
   table.l tr.ac td{background:#e6f2ea}
   table.l td.ad{font-weight:600;color:#16324f}
   table.l td.n{text-align:center;color:#5a6b7d}
+  /* PRJ-NO-KAYNAK */ table.l td.no{font-size:11.5px;color:#33475b;max-width:150px;word-break:break-word}
   .pill{display:inline-block;border-radius:10px;padding:1px 8px;margin:1px 3px 1px 0;font-size:11.5px;font-weight:600;background:#eef4fb;color:#16324f;white-space:nowrap;text-decoration:none}
   a.pill:hover{background:#d3e0ee}
   .pill.erp{background:#fff3dc;color:#8a5a00}
@@ -79,7 +80,7 @@
       <label class="cb"><input type="checkbox" id="f-cok"> Yalnız birden çok pano/formda geçenler</label>
     </div>
     <div class="msg" id="msg"></div>
-    <div style="overflow-x:auto"><table class="l"><thead><tr><th data-s="no">No</th><th data-s="ad">Proje</th><th data-s="mus">Müşteri / Firma</th><th data-s="k">Adet</th><th>Pano / Formlar</th></tr></thead><tbody id="liste"><tr><td colspan="5">Yükleniyor…</td></tr></tbody></table></div>
+    <div style="overflow-x:auto"><table class="l"><thead><tr><th data-s="n:erp">ERP No</th><th data-s="n:pem">PEM</th><th data-s="n:so">SÖ</th><th data-s="n:yd">YD Satış</th><th data-s="n:yi">YI Satış</th><th data-s="n:tk">Teklif</th><th data-s="n:sa">Sel-Arb</th><th data-s="n:tt">Tutanak</th><th data-s="ad">Proje</th><th data-s="mus">Müşteri / Firma</th><th data-s="k">Adet</th><th>Pano / Formlar</th></tr></thead><tbody id="liste"><tr><td colspan="12">Yükleniyor…</td></tr></tbody></table></div>
     <div class="hint" style="margin-top:8px">ERP PRJ: sevk edilmemiş projeler (durum 9 ve arşiv hariç) · ERP PEM: açık PEM'ler · Şantiye formları: son dönem. Ad eşleşmesi yazım farkı (büyük/küçük harf, noktalama) gözetmeden yapılır.</div>
   </div></div>
 </div>
@@ -218,21 +219,34 @@ const sr=k=>{ const i=SIRA.indexOf(k); return i<0?99:i; };
 const cls=k=>/^ERP|ARGE|SÖ/.test(k)?"erp":/Satış|Teklif|Tutanak/.test(k)?"sat":/Şantiye/.test(k)?"san":"";
 const anah=s=>String(s||"").toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ı/g,"i").replace(/[^a-z0-9]+/g," ").trim();
 let P=[], ACIK={}, SORT={k:"ad",y:1};
+/* PRJ-NO-KAYNAK (02.12.2026, Melih): her kaynak için ayrı no sütunu, en solda */
+const NC=[["erp","ERP No"],["pem","PEM"],["so","SÖ"],["yd","YD Satış"],["yi","YI Satış"],["tk","Teklif"],["sa","Sel-Arb"],["tt","Tutanak"]];
+function noAl(g,r){ const k=r.kaynak, f=r.ref==null?"":String(r.ref).trim(); if(!f) return;
+  if(k==="ERP · PRJ"||k==="ARGE"||/Şantiye/.test(k)) g.n.erp.add(f);
+  else if(k==="ERP · PEM"){ const p=f.split(" · "); if(p[0]) g.n.erp.add(p[0]); if(p[1]) g.n.pem.add(p[1].replace(/^PEM\s*/,"")); }
+  else if(k==="SÖ"){ const p=f.split(" · "); if(p[0]) g.n.so.add(p[0]); if(p[1]) g.n.erp.add(p[1]); }
+  else if(/^Yurt Dışı Satış/.test(k)) g.n.yd.add((/2$/.test(k)?"YD2 ":"YD1 ")+f);
+  else if(k==="Yurt İçi Satış") g.n.yi.add(f);
+  else if(k==="Teklif Hazırlık") g.n.tk.add(f);
+  else if(k==="Sel-Arb") g.n.sa.add(f);
+  else if(k==="Toplantı Tutanakları") g.n.tt.add(f);
+  else if(k==="MY Faaliyet"){ const m=f.match(/^PEM\s*(.+)$/); if(m) g.n.pem.add(m[1]); }
+}
+const noSir=a=>[...a].sort((x,y)=>String(x).localeCompare(String(y),"tr",{numeric:true}));
 async function yukle(){
   const {data,error}=await sb.rpc("projeler_liste");
   if(error){ $("msg").className="msg err"; $("msg").textContent="Liste alınamadı: "+error.message; $("liste").innerHTML=""; return; }
   const M=new Map();
   (data||[]).forEach(r=>{ const a=anah(r.proje); if(!a) return;
-    let g=M.get(a); if(!g){ g={a,ad:r.proje,rows:[],k:new Set(),mus:new Set(),no:new Set(),yd:new Set()}; M.set(a,g); }
+    let g=M.get(a); if(!g){ g={a,ad:r.proje,rows:[],k:new Set(),mus:new Set(),n:{}}; NC.forEach(c=>g.n[c[0]]=new Set()); M.set(a,g); }
     if(/^ERP/.test(r.kaynak)) g.ad=r.proje;                       /* ERP adı tercih edilir */
     g.rows.push(r); g.k.add(r.kaynak); if(r.musteri) g.mus.add(r.musteri);
-    if(/^ERP/.test(r.kaynak)&&r.ref) g.no.add(String(r.ref).split(" · ")[0]);
-    else if(/Şantiye/.test(r.kaynak)&&r.ref) g.no.add(r.ref);
-    else if(/^Yurt Dışı Satış/.test(r.kaynak)&&r.ref) g.yd.add((/2$/.test(r.kaynak)?'YD2 ':'YD1 ')+r.ref); /* PRJ-NO-YD: ERP no yoksa YD satış #no */
-    else if(/^Yurt İçi Satış/.test(r.kaynak)&&r.ref) g.yd.add('YI '+r.ref); /* SO-NO-SUTUN */
+    noAl(g,r);
   });
   P=[...M.values()];
-  P.forEach(g=>{ g.en=[...g.no]; g.rows.sort((x,y)=>sr(x.kaynak)-sr(y.kaynak)); g.mus=[...g.mus].join(" · "); g.no=(g.no.size?[...g.no].sort():[...g.yd].sort((x,y)=>x.localeCompare(y,"tr",{numeric:true}))).join(", "); g.kl=[...g.k].sort((x,y)=>sr(x)-sr(y)); });
+  P.forEach(g=>{ g.en=[...g.n.erp]; g.nt={}; NC.forEach(c=>g.nt[c[0]]=noSir(g.n[c[0]]).join(", "));
+    g.no=NC.filter(c=>g.nt[c[0]]).map(c=>c[1]+" "+g.nt[c[0]]).join(" · ");
+    g.rows.sort((x,y)=>sr(x.kaynak)-sr(y.kaynak)); g.mus=[...g.mus].join(" · "); g.kl=[...g.k].sort((x,y)=>sr(x)-sr(y)); });
   const ks=[...new Set((data||[]).map(r=>r.kaynak))].sort((x,y)=>sr(x)-sr(y));
   $("f-kay").innerHTML='<option value="">Tüm pano ve formlar</option>'+ks.map(k=>'<option>'+esc(k)+'</option>').join("");
   ciz();
@@ -240,19 +254,20 @@ async function yukle(){
 function ciz(){
   const q=anah($("f-ara").value), kf=$("f-kay").value, cok=$("f-cok").checked;
   let L=P.filter(g=>(!kf||g.k.has(kf))&&(!cok||g.k.size>1)&&(!q||(g.a+" "+anah(g.mus)+" "+anah(g.no)+" "+g.rows.map(r=>anah(r.proje)).join(" ")).indexOf(q)>=0));
-  const v=g=>SORT.k==="k"?g.k.size:SORT.k==="mus"?anah(g.mus):SORT.k==="no"?g.no:g.a;
-  L.sort((x,y)=>{ const a=v(x),b=v(y); return (a<b?-1:a>b?1:0)*SORT.y || (x.a<y.a?-1:1); });
+  const nk=SORT.k.indexOf("n:")===0?SORT.k.slice(2):null;
+  const v=g=>SORT.k==="k"?g.k.size:SORT.k==="mus"?anah(g.mus):nk?g.nt[nk]:g.a;
+  L.sort((x,y)=>{ const a=v(x),b=v(y);
+    if(nk){ if(!a&&!b) return x.a<y.a?-1:1; if(!a) return 1; if(!b) return -1; return a.localeCompare(b,"tr",{numeric:true})*SORT.y; }
+    return (a<b?-1:a>b?1:0)*SORT.y || (x.a<y.a?-1:1); });
   $("say").textContent=L.length+" / "+P.length+" proje";
   const h=[];
   L.forEach(g=>{
     const pills=g.kl.map(k=>{ const r=g.rows.find(x=>x.kaynak===k); const t=g.rows.filter(x=>x.kaynak===k).map(x=>x.durum).filter(Boolean);
       const tip=esc(k+(t.length?" — "+[...new Set(t)].join(", "):""));
       return r&&r.url?'<a class="pill '+cls(k)+'" href="../'+r.url+'" target="_blank" title="'+tip+'" onclick="event.stopPropagation()">'+esc(k)+'</a>':'<span class="pill '+cls(k)+'" title="'+tip+'">'+esc(k)+'</span>'; }).join("");
-    h.push('<tr class="ana'+(ACIK[g.a]?' ac':'')+'" data-a="'+esc(g.a)+'"><td>'+esc(g.no)+'</td><td class="ad">'+esc(g.ad)+'</td><td>'+esc(g.mus)+'</td><td class="n">'+g.k.size+'</td><td>'+pills+'</td></tr>');
-    if(ACIK[g.a]) h.push('<tr><td colspan="5" style="background:#fafcfe"><table class="d"><thead><tr><th>Pano / Form</th><th>Proje adı (kaynaktaki yazım)</th><th>Müşteri / Firma / Sorumlu</th><th>Durum</th><th>Ref / No</th></tr></thead><tbody>'
-      +g.rows.map(r=>'<tr><td>'+(r.url?'<a href="../'+r.url+'" target="_blank">'+esc(r.kaynak)+'</a>':esc(r.kaynak))+'</td><td>'+esc(r.proje)+'</td><td>'+esc(r.musteri)+'</td><td>'+esc(r.durum)+'</td><td>'+esc(r.ref)+'</td></tr>').join("")+'</tbody></table></td></tr>');
+    h.push('<tr class="ana" data-a="'+esc(g.a)+'">'+NC.map(c=>'<td class="no">'+esc(g.nt[c[0]])+'</td>').join("")+'<td class="ad">'+esc(g.ad)+'</td><td>'+esc(g.mus)+'</td><td class="n">'+g.k.size+'</td><td>'+pills+'</td></tr>');
   });
-  $("liste").innerHTML=h.join("")||'<tr><td colspan="5">Kayıt yok.</td></tr>';
+  $("liste").innerHTML=h.join("")||'<tr><td colspan="'+(NC.length+4)+'">Kayıt yok.</td></tr>';
 }
 $("liste").onclick=e=>{ const tr=e.target.closest("tr.ana"); if(!tr) return; pdAc(tr.dataset.a); };
 /* PROJE-DETAY (02.12.2026, Melih): satıra tıklayınca projenin ERP + pano/form kayıtlarının tamamı (rpc proje_detay; MB dışına tutar alanları gelmez) */
