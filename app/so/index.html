@@ -40,6 +40,8 @@
   select.cell[data-f="statu"]{width:98px;min-width:98px} select.cell[data-f="statu"].so-bos{border-color:#d33;background:#fdecec}
   .hint{font-size:12px;color:#8a97a4;margin:10px 2px}
   .addrow{margin:10px 0}
+  /* SO-ZORUNLU-ALAN (02.12.2026, Melih): Açıklama dışı tüm sütunlar dolmadan yeni kayıt açılmaz */
+  .cell.so-bos{border-color:#d33 !important;background:#fdecec !important}
   .dirty{color:#b8863a;font-weight:600}
   .load{padding:30px;text-align:center;color:#8a97a4}
 
@@ -214,7 +216,7 @@ function sums(){
 }
 function render(){
   const opt=(arr,v)=>'<option value=""></option>'+arr.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+(v&&arr.indexOf(v)<0?'<option selected>'+esc(v)+'</option>':''); /* SO-ADET-SUTUN */
-  let h='<table><thead><tr><th class="colp">Statü</th><th class="so-pm">Proje</th><th class="so-pm">Müşteri</th><th class="colp">Net (€)</th><th class="so-ad">Adet</th><th class="so-ut">Ürün Tipi / Serisi</th><th class="so-kk">Kemer/Karolaj</th><th class="so-ag">Ağaç</th><th>Durum</th><th class="colp"></th></tr></thead><tbody>';
+  let h='<table><thead><tr><th class="colp">Statü</th><th class="so-pm">Proje</th><th class="so-pm">Müşteri</th><th class="colp">Net (€)</th><th class="so-ad">Adet</th><th class="so-ut">Ürün Tipi / Serisi</th><th class="so-kk">Kemer/Karolaj</th><th class="so-ag">Ağaç</th><th>Açıklama</th><th class="colp"></th></tr></thead><tbody>';
   ROWS.forEach((r,i)=>{
     h+='<tr data-i="'+i+'">'
       +'<td class="colp"><select class="cell'+(r.statu?'':' so-bos')+'" data-f="statu">'+(r.statu?'':'<option value="" selected>— seçin —</option>')+'<option'+(/^muht/i.test(r.statu)?" selected":"")+'>Muhtemel</option><option'+(/^al/i.test(r.statu)?" selected":"")+'>Alınan</option></select></td>'
@@ -251,11 +253,18 @@ const soAdetVar=r=>/^\d+$/.test(String(r.adet==null?"":r.adet).trim());
 const soAdet=v=>{ const t=String(v==null?"":v).trim(); return /^\d+$/.test(t)?parseInt(t,10):null; };
 const soTxt=v=>{ const t=String(v==null?"":v).trim(); return t||null; };
 const soEk=r=>({adet:soAdet(r.adet),urun_tipi_serisi:soTxt(r.urun_tipi_serisi),kemer_karolaj:soTxt(r.kemer_karolaj),agac:soTxt(r.agac)});
+/* SO-ZORUNLU-ALAN (02.12.2026, Melih): yeni satırda Açıklama dışı tüm sütunlar zorunlu */
+const SO_ZAD={statu:"Statü",proje:"Proje",musteri:"Müşteri",net_eur:"Net (€)",adet:"Adet",urun_tipi_serisi:"Ürün Tipi / Serisi",kemer_karolaj:"Kemer/Karolaj",agac:"Ağaç"};
+const soEksik=r=>Object.keys(SO_ZAD).filter(k=> k==="adet" ? !soAdetVar(r) : (k==="net_eur" ? !(parseNet(r.net_eur)>0) : !String(r[k]==null?"":r[k]).trim()));
+function soEksikIsaretle(i,eks){ const tr=document.querySelector('#list tr[data-i="'+i+'"]'); if(!tr) return;
+  tr.querySelectorAll('[data-f]').forEach(el=>{ const f=el.dataset.f; if(f in SO_ZAD) el.classList.toggle("so-bos",eks.indexOf(f)>=0); }); }
 async function saveRow(i,f){
   const r=ROWS[i]; if(!r) return;
   if(!r.id){
     if(!(r.proje||"").trim()) return;   /* proje yazılana kadar kayıt açılmaz */
     if(!r.statu){ setMsg("Önce Statü seçilmeli (Muhtemel / Alınan).",false); return; } /* SO-ADET-SUTUN */
+    const eks=soEksik(r); soEksikIsaretle(i,eks);  /* SO-ZORUNLU-ALAN */
+    if(eks.length){ setMsg("Kayıt eklenmedi — boş alan var: "+eks.map(k=>SO_ZAD[k]).join(", ")+". Açıklama dışındaki tüm sütunlar doldurulmalı.",false); return; }
     const rec={grup:"Yurtiçi",kaynak:"SO",statu:stat(r),proje:(r.proje||"").trim(),musteri:(r.musteri||"").trim(),
                net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:(AKTIF_CEKIM||new Date().toISOString().slice(0,10)),aktif:true,...soEk(r)};
     const {data,error}=await sb.from("satis_yorum").insert(rec).select();
