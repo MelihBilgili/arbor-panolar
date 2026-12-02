@@ -11,6 +11,8 @@
   header{background:#16324f;color:#fff;padding:12px 16px}
   /* CTP-SORUMLU-YOK (02.12.2026, Melih): Acil Yüklemeler'de Sorumlu, Görev ve Gün sütunları gösterilmez (my_acil.js sütun 2-4) */
   #my-acil table.mya tr>:nth-child(2):not([colspan]),#my-acil table.mya tr>:nth-child(3),#my-acil table.mya tr>:nth-child(4){display:none}
+  /* ONE-AL-BIRLESIK (02.12.2026, Melih): Kesinleşen Yükleme Tarihi ve Yükleme Şekli (my_acil.js sütun 10-11) gösterilmez */
+  #my-acil table.mya tr>:nth-child(10):not([colspan]),#my-acil table.mya tr>:nth-child(11):not([colspan]){display:none}
   /* ONE-AL-HIZA (02.12.2026, Melih): Acil Yüklemeler ile Öne Alınması Gereken Üretimler aynı sütun genişlikleri (Durum · No · Proje Adı · Adet · AÜP · Hedef) */
   #my-acil table.mya tr>:nth-child(1):not([colspan]),#one-al table.mya tr>:nth-child(1){width:125px;min-width:125px;max-width:125px!important;overflow:hidden;text-overflow:ellipsis}
   #my-acil table.mya tr>:nth-child(5):not([colspan]),#one-al table.mya tr>:nth-child(2){width:78px;min-width:78px;max-width:78px!important;overflow:hidden;text-overflow:ellipsis}
@@ -88,6 +90,30 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../giris_ust.js?v=261202e"></script><!-- GIRIS-UST-ORTAK -->
 <script src="../my_acil.js?v=261202a"></script><!-- CTP-ACIL-GRAFIK -->
+<script>/* ONE-AL-BIRLESIK (02.12.2026, Melih): Acil Yüklemeler ile Öne Alınması Gereken Üretimler tek tablo — blok adı ÖNE ALINMASI GEREKENLER, tek başlık satırı;
+   ÜRETİM BEKLENENLER grubu "HEMEN YÜKLENECEKLER", EU'nun öne alınacak satırları "BİRKAÇ GÜN SONRA YÜKLENECEKLER" grubu (window.ARB_ONE_AL, eu-faaliyet). */
+(function(){
+  var TH='<th>Durum</th><th>Sorumlu</th><th>Görev</th><th>Gün</th><th>No</th><th>Proje Adı</th><th>Adet</th><th>AÜP /<br>Termin</th><th>Hedef<br>Yükleme Tarihi</th><th>Kesinleşen<br>Yükleme Tarihi</th><th>Yükleme<br>Şekli</th><th>Açıklama</th>';
+  function birlestir(){
+    var el=document.getElementById("my-acil"); if(!el) return; var D=window.ARB_ONE_AL;
+    var tb=el.querySelector("table.mya tbody");
+    if(!tb){ if(!D||!D.n) return; if(window.MYACIL) MYACIL.stil(); el.innerHTML='<div class="myab"><h3></h3><div class="myw"><table class="mya"><thead><tr>'+TH+'</tr></thead><tbody></tbody></table></div></div>'; tb=el.querySelector("table.mya tbody"); }
+    var h=el.querySelector(".myab h3"); if(h) h.textContent="ÖNE ALINMASI GEREKENLER";
+    [].forEach.call(tb.querySelectorAll("tr.oa-r,tr.oa-g"),function(x){ x.remove(); });
+    var gs=[].slice.call(tb.querySelectorAll("tr.my-grp")), hm=null;
+    gs.forEach(function(g){ var td=g.firstElementChild; if(td&&/^ÜRETİM BEKLENENLER/.test(td.textContent.trim())){ td.textContent=td.textContent.trim().replace(/^ÜRETİM BEKLENENLER/,"HEMEN YÜKLENECEKLER"); hm=g; } if(td&&/^HEMEN YÜKLENECEKLER/.test(td.textContent.trim())) hm=g; });
+    if(!D||!D.n) return;
+    var ref=null;
+    if(hm){ ref=hm.nextElementSibling; while(ref&&!ref.classList.contains("my-grp")) ref=ref.nextElementSibling; }
+    else { ref=gs.filter(function(g){ return /YÜKLEME PLANLAMASI|YÜKLENECEĞİ KESİN/.test(g.textContent); })[0]||null; }
+    var t=document.createElement("tbody"); t.innerHTML='<tr class="my-grp oa-g"><td colspan="12">BİRKAÇ GÜN SONRA YÜKLENECEKLER ('+D.n+')</td></tr>'+D.html;
+    [].slice.call(t.children).forEach(function(r){ tb.insertBefore(r,ref); });
+  }
+  window.ARB_ONE_AL_BIRLESTIR=birlestir;
+  function izle(){ var el=document.getElementById("my-acil"); if(!el) return; new MutationObserver(function(){ var tb=el.querySelector("table.mya tbody"); if(!tb||!tb.querySelector("tr.oa-g")||(el.querySelector(".myab h3")||{}).textContent!=="ÖNE ALINMASI GEREKENLER") birlestir(); }).observe(el,{childList:true}); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",izle); else izle();
+})();
+</script>
 <script>
 /* ARB-AD-YAZIM (2026-09-22, Melih): proje / müşteri / firma adları her kelimenin yalnız baş harfi büyük,
    kısaltmalar tamamı büyük. Supabase REST (/rest/v1/) yanıtlarında ve yazma gövdelerinde (POST/PATCH/PUT)

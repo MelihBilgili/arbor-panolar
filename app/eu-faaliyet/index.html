@@ -593,7 +593,11 @@ async function loadAup(){
     const oa=window.EU_GOMULU&&document.getElementById("one-al");
     if(oa){ const P=gData.concat(iData).filter(r=>aupP(r)); /* ONE-AL-MYA-FORMAT (02.12.2026, Melih): biçim Acil Yüklemeler bloğuyla aynı (myab/mya sınıfları, my_acil.js); PST yok (ONE-AL-PST-YOK), Hedef koyu (ONE-AL-HEDEF-KOYU) */
       const e2=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-      oa.innerHTML=P.length?'<div class="myab"><h3>ÖNE ALINMASI GEREKEN ÜRETİMLER ('+P.length+')</h3><div class="myw"><table class="mya"><thead><tr>'
+      if(typeof window.ARB_ONE_AL_BIRLESTIR==="function"){ /* ONE-AL-BIRLESIK (02.12.2026, Melih): CTP'de satırlar Acil Yüklemeler tablosuna "BİRKAÇ GÜN SONRA YÜKLENECEKLER" grubu olarak girer; hücre düzeni my_acil.js ile aynı (12 hücre, 2-4 ve 10-11 gizli), 7. görünür sütun Açıklama */
+        oa.innerHTML=""; window.ARB_ONE_AL={n:P.length,html:P.map(r=>'<tr class="oa-r"><td class="w" title="'+e2(r.proje_durumu)+'">'+e2(r.proje_durumu)+'</td><td></td><td></td><td></td><td title="'+e2(r.proje_no)+'">'+e2(String(r.proje_no||"").slice(-6))+'</td>'
+          +'<td class="w" title="'+e2(r.proje_adi)+'">'+e2(r.proje_adi)+'</td><td style="text-align:right">'+e2(r.adet)+'</td><td>'+fdate(r.aup)+'</td><td><b>'+fdate(hdHedef(r.proje_no))+'</b></td><td></td><td></td><td class="w mack" title="'+e2(hdAck(r.proje_no))+'">'+e2(hdAck(r.proje_no))+'</td></tr>').join("")};
+        window.ARB_ONE_AL_BIRLESTIR(); }
+      else oa.innerHTML=P.length?'<div class="myab"><h3>ÖNE ALINMASI GEREKEN ÜRETİMLER ('+P.length+')</h3><div class="myw"><table class="mya"><thead><tr>'
         +'<th>Durum</th><th>No</th><th>Proje Adı</th><th>Adet</th><th>AÜP</th><th>Hedef<br>Yükleme Tarihi</th><th>MVT</th></tr></thead><tbody>' /* ONE-AL-HIZA (02.12.2026, Melih): sütunlar Acil Yüklemeler ile hizalı — AÜP ve Hedef aynı konumda, MVT sonda */
         +P.map(r=>'<tr><td class="w" style="max-width:24ch" title="'+e2(r.proje_durumu)+'">'+e2(r.proje_durumu)+'</td><td title="'+e2(r.proje_no)+'">'+e2(String(r.proje_no||"").slice(-6))+'</td>'
           +'<td class="w" style="max-width:34ch" title="'+e2(r.proje_adi)+'">'+e2(r.proje_adi)+'</td><td style="text-align:right">'+e2(r.adet)+'</td><td>'+fdate(r.aup)+'</td><td><b>'+fdate(hdHedef(r.proje_no))+'</b></td><td>'+fdate(r.mvt)+'</td></tr>').join("")
