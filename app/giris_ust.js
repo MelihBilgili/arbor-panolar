@@ -206,7 +206,7 @@ async function satis(o,elT,elG){
   const PRJ_S=[{ad:"Yurt İçi Alınan",pts:kS("so_a"),renk:"#e07b00"},{ad:"Yurt İçi Muhtemel",pts:kS("so_m"),renk:"#e07b00",kesik:true},
     {ad:"Yurt Dışı Alınan",pts:kS("yd_a"),renk:"#2e6da4"},{ad:"Yurt Dışı Muhtemel",pts:kS("yd_m"),renk:"#2e6da4",kesik:true},
     {ad:"Toplam Alınan",pts:kS("top_a"),renk:"#7b1e2b"},{ad:"Toplam Muhtemel",pts:kS("top_m"),renk:"#7b1e2b",kesik:true}];
-  elG.innerHTML=`<h3 class="gru-h">Satış ve Etüt DK1 — ${BAS} ve cari durum</h3>`
+  elG.innerHTML=`<h3 class="gru-h">${o.bolum==="ctp"?"Satış":"Satış ve Etüt DK1"} — ${BAS} ve cari durum</h3>` /* CTP-BASLIK-SATIS (02.12.2026, Melih) */
     +`<div class="gru-cards">${mkart("Prj (€) — Yurt İçi · Yurt Dışı · Toplam",PRJ_S,[c("so_a"),c("so_m"),c("yd_a"),c("yd_m"),c("top_a"),c("top_m")],v=>money(v)+" €",{hK:1.7} /* GIRIS-PRJ-YUKSEK (17.11.2026, Melih): y ekseni 1,7 kat */)}${dkS&&o.bolum!=="ctp"?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk"):""}</div>`
     +(o.bolum==="ctp"?"":iskH); /* CTP-GRAFIK-SOL (02.12.2026, Melih): CTP'de Etüt DK1 ve Baz İskonto grafikleri yok */
 }
