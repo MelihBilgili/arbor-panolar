@@ -65,7 +65,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
 <body>
 <!-- CTP-FAALIYET (16.10.2026, Melih): Giriş panosundaki Muhtemel > 500.000 tablosu (+ Not), Satış ve Etüt DK1 grafikleri ve Eğitim satırı.
      İçerik app/giris_ust.js'ten (kaynak kod/giris_ust.js, GRUST.render bolum:"ctp"). Rol ctp.form@arbor.com.tr, giriş kişisel kodla (CTP). -->
-<header style="position:relative;padding-right:230px">
+<header style="position:relative;padding-right:400px">
   <h1>CTP — Faaliyet Formu</h1>
   <div class="sub">Acil yüklemeler, alınan projeler (&gt; 75.000 €), satış ve Etüt DK1 göstergeleri, eğitim özeti. Takip notları ilgili satış formuna yazılır.</div>
   <div id="cso" style="position:absolute;right:16px;top:50%;transform:translateY(-50%);margin:0"></div><!-- CTP-CSO-BANT (02.12.2026, Melih): Cam Sipariş Onayı Ver düğmesi lacivert bandın üzerinde (sağda) · CTP-CAM-SIPARIS-ONAY -->
@@ -258,7 +258,7 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
     +"#csoPop .bb{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}#csoPop .bb button{border:0;border-radius:7px;padding:8px 16px;font:700 13px 'Segoe UI',system-ui,sans-serif;cursor:pointer;color:#fff}"
     +"#csoPop .bb .on{background:#2e7d54}#csoPop .bb .red{background:#c0392b}#csoPop .bb button:disabled{opacity:.5}#csoPop .s{font-size:12.5px;font-weight:600}";
   document.head.appendChild(st);
-  host.innerHTML='<button class="csob" id="csoBtn" disabled>Cam Sipariş Onayı Ver</button>';
+  host.innerHTML='<button class="csob" id="csoBtn" disabled>Cam Sipariş Onayı Ver</button> <button class="csob" id="csaBtn" title="Verilmiş cam sipariş kararları">Cam Onay Arşivi</button>';/* CTP-CAM-ONAY-ARSIV */
   const B=document.getElementById("csoBtn"); let L=[];
   async function yukle(){
     const {data,error}=await sb.from("cam_siparis_onay").select("*").eq("durum","bekliyor").order("id");
@@ -308,6 +308,46 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
     });
   }
   B.onclick=()=>{ if(L.length) ac(); };
+  /* CTP-CAM-ONAY-ARSIV (02.12.2026, Melih): verilmiş kararlar (onaylandi/reddedildi) arşivi, en yeni üstte; süzgeç + arama. */
+  const as=document.createElement("style");
+  as.textContent="#csaPop .k{width:min(1250px,100%)}#csaPop .f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #e3e9f0}"
+    +"#csaPop .f select,#csaPop .f input{font:inherit;font-size:13px;border:1px solid #cdd6df;border-radius:6px;padding:5px 8px}#csaPop .f input{min-width:240px}"
+    +"#csaPop .tw{overflow:auto;max-height:70vh;padding:0 14px 12px}#csaPop table.a{border-collapse:collapse;width:100%;display:table;font-size:12.5px;margin-top:8px}"
+    +"#csaPop table.a th{position:sticky;top:0;background:#eef3f8;color:#16324f;text-align:left;padding:6px 8px;border-bottom:1px solid #cfd9e4;white-space:nowrap}"
+    +"#csaPop table.a td{padding:5px 8px;border-bottom:1px solid #edf1f5;vertical-align:top}#csaPop td.nm{text-align:right;white-space:nowrap}#csaPop td.nw{white-space:nowrap}"
+    +"#csaPop .ok{color:#1f6b45}#csaPop .orta{color:#b25a00}#csaPop .kotu{color:#c0392b}#csaPop .dok{background:#dff3e7;color:#1f6b45}#csaPop .dred{background:#fbe1de;color:#c0392b}#csaPop .dr{border-radius:10px;padding:2px 8px;font-weight:600;white-space:nowrap}";
+  document.head.appendChild(as);
+  const KK={CTP:"Cenk Tolga Pınarbaşı",MB:"Melih Bilgili",BE:"Berat Erarslan"};
+  const DR={onaylandi:["Onaylandı","dok"],reddedildi:["Onaylanmadı","dred"]};
+  document.getElementById("csaBtn").onclick=async()=>{
+    let p=document.getElementById("csaPop"); if(p) p.remove();
+    p=document.createElement("div"); p.id="csaPop";
+    p.setAttribute("style","position:fixed;inset:0;background:rgba(10,25,40,.4);z-index:5000;display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto;font-family:'Segoe UI',system-ui,sans-serif");
+    p.innerHTML='<div class="k" style="background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.3)"><div class="h" style="display:flex;justify-content:space-between;align-items:center;background:#16324f;color:#fff;padding:10px 14px;border-radius:12px 12px 0 0"><b style="font-size:15px">Cam Onay Arşivi</b><button class="x" title="Kapat" style="background:none;border:0;color:#cfe0f0;font-size:20px;cursor:pointer">✕</button></div>'
+      +'<div class="f"><select id="csaD"><option value="">Tüm kararlar</option><option value="onaylandi">Onaylananlar</option><option value="reddedildi">Onaylanmayanlar</option></select><input id="csaQ" placeholder="Cam, tedarikçi, proje, not ara…"><span id="csaS" style="font-size:12px;color:#5a6b7d"></span></div>'
+      +'<div class="tw"><div style="padding:14px;color:#5a6b7d">Yükleniyor…</div></div></div>';
+    document.body.appendChild(p);
+    p.addEventListener("click",e=>{ if(e.target===p||e.target.closest(".x")) p.remove(); });
+    const {data,error}=await sb.from("cam_siparis_onay").select("id,created_at,kisi_ad,kisi_kod,komb,stok_kodu,tedarikci,proje,m2,adet,birim_eur,toplam_eur,model_alis,fark_yuzde,durum,karar_not,karar_kisi,karar_at").in("durum",["onaylandi","reddedildi"]).order("karar_at",{ascending:false,nullsFirst:false}).limit(2000);
+    const W=p.querySelector(".tw");
+    if(error){ W.innerHTML='<div style="padding:14px;color:#b40000">Okunamadı: '+es(error.message)+'</div>'; return; }
+    const A=data||[];
+    const ciz=()=>{
+      const d=p.querySelector("#csaD").value, q=p.querySelector("#csaQ").value.trim().toLocaleLowerCase("tr-TR");
+      const R=A.filter(o=>(!d||o.durum===d)&&(!q||[o.komb,o.stok_kodu,o.tedarikci,o.proje,o.karar_not,o.kisi_ad].join(" ").toLocaleLowerCase("tr-TR").includes(q)));
+      const top=R.reduce((t,o)=>t+(+o.toplam_eur||0),0);
+      p.querySelector("#csaS").textContent=R.length+" karar · toplam "+f2(top)+" €";
+      if(!R.length){ W.innerHTML='<div style="padding:14px;color:#5a6b7d">Kayıt yok.</div>'; return; }
+      W.innerHTML='<table class="a" data-noexcel><thead><tr><th>Karar</th><th>Karar tarihi</th><th>Karar veren</th><th>Cam</th><th>Tedarikçi</th><th>Proje</th><th>m²</th><th>Talep €/m²</th><th>Model €/m²</th><th>Fark</th><th>Toplam €</th><th>Talep eden · tarih</th><th>Not</th></tr></thead><tbody>'
+        +R.map(o=>{ const D=DR[o.durum]||[o.durum,""], f=o.fark_yuzde==null?null:+o.fark_yuzde;
+          return '<tr><td><span class="dr '+D[1]+'">'+D[0]+'</span></td><td class="nw">'+es(trT(o.karar_at))+'</td><td class="nw">'+es(KK[o.karar_kisi]||o.karar_kisi||"")+'</td>'
+            +'<td>'+es(o.komb)+(o.stok_kodu?' <span style="color:#5a6b7d">'+es(o.stok_kodu)+'</span>':'')+'</td><td>'+es(o.tedarikci)+'</td><td>'+es(o.proje||"")+'</td>'
+            +'<td class="nm">'+f2(o.m2)+'</td><td class="nm">'+f2(o.birim_eur)+'</td><td class="nm">'+f2(o.model_alis)+'</td>'
+            +'<td class="nm '+fs(f)+'">'+(f==null?'–':(f>0?'+':'')+f2(f,1)+' %')+'</td><td class="nm">'+f2(o.toplam_eur)+'</td>'
+            +'<td class="nw">'+es(o.kisi_ad||KK[o.kisi_kod]||o.kisi_kod||"")+'<br><span style="color:#5a6b7d">'+es(trT(o.created_at))+'</span></td><td>'+es(o.karar_not||"")+'</td></tr>'; }).join("")+'</tbody></table>';
+    };
+    p.querySelector("#csaD").onchange=ciz; p.querySelector("#csaQ").oninput=ciz; ciz();
+  };
   yukle(); setInterval(yukle,120000);
 })();
 </script>
