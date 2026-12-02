@@ -32,7 +32,10 @@
   table.l tr.ac td{background:#e6f2ea}
   table.l td.ad{font-weight:600;color:#16324f}
   table.l td.n{text-align:center;color:#5a6b7d}
-  /* PRJ-NO-KAYNAK */ table.l td.no{font-size:11.5px;color:#33475b;max-width:150px;word-break:break-word}
+  /* PRJ-NO-KAYNAK */ table.l td.no{font-size:11.5px;color:#33475b;max-width:110px}
+  /* PRJ-TEK-SATIR (02.12.2026, Melih): her proje tek satır yüksekliğinde, taşan kısım kesilir, tam metin hover'da */
+  table.l tbody td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+  table.l tbody td.ad{max-width:260px} table.l tbody td.no{max-width:110px} table.l tbody td.pl{max-width:420px}
   .pill{display:inline-block;border-radius:10px;padding:1px 8px;margin:1px 3px 1px 0;font-size:11.5px;font-weight:600;background:#eef4fb;color:#16324f;white-space:nowrap;text-decoration:none}
   a.pill:hover{background:#d3e0ee}
   .pill.erp{background:#fff3dc;color:#8a5a00}
@@ -279,7 +282,7 @@ function ciz(){
     const pills=g.kl.map(k=>{ const r=g.rows.find(x=>x.kaynak===k); const t=g.rows.filter(x=>x.kaynak===k).map(x=>x.durum).filter(Boolean);
       const tip=esc(k+(t.length?" — "+[...new Set(t)].join(", "):""));
       return r&&r.url?'<a class="pill '+cls(k)+'" href="../'+r.url+'" target="_blank" title="'+tip+'" onclick="event.stopPropagation()">'+esc(k)+'</a>':'<span class="pill '+cls(k)+'" title="'+tip+'">'+esc(k)+'</span>'; }).join("");
-    h.push('<tr class="ana" data-a="'+esc(g.a)+'">'+NC.map(c=>'<td class="no">'+esc(g.nt[c[0]])+'</td>').join("")+'<td class="ad">'+esc(g.ad)+'</td><td>'+esc(g.mus)+'</td><td class="n">'+g.k.size+'</td><td>'+pills+'</td></tr>');
+    h.push('<tr class="ana" data-a="'+esc(g.a)+'">'+NC.map(c=>'<td class="no" title="'+esc(g.nt[c[0]])+'">'+esc(g.nt[c[0]])+'</td>').join("")+'<td class="ad" title="'+esc(g.ad)+'">'+esc(g.ad)+'</td><td title="'+esc(g.mus)+'">'+esc(g.mus)+'</td><td class="n">'+g.k.size+'</td><td class="pl" title="'+esc(g.kl.join(", "))+'">'+pills+'</td></tr>' /* PRJ-TEK-SATIR */);
   });
   $("liste").innerHTML=h.join("")||'<tr><td colspan="'+(NC.length+4)+'">Kayıt yok.</td></tr>';
 }
