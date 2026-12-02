@@ -608,9 +608,25 @@ $("ay_btn").onclick=async()=>{
     if(f.error||!(f.data&&f.data.ok)) notlar.push("SEL-ARB hata: "+((f.error&&f.error.message)||(f.data&&f.data.error)||"bilinmiyor"));
     else notlar.push(f.data.note||("SEL-ARB güncellendi ("+f.data.tarih+")"));
   }catch(e){ notlar.push("SEL-ARB hata: "+e); }
+  /* SEVK-AG-KURTAR (02.12.2026): telefonda tarayıcı yanıtı kaybedip "Failed to send a request" verse de fonksiyon
+     sunucuda işini bitirebiliyor. Ağ hatasında 45 sn boyunca sevk_durumu_onur'un bu basıştan sonra yazılıp
+     yazılmadığına bakılır; yazıldıysa başarı sayılır (tekrar basıp özetleri ezmesin). */
+  const _sevkBas=new Date(Date.now()-5000).toISOString();
   try{
     const {data,error}=await sb.functions.invoke("sevk-degisim-ozet",{body:{}});
-    if(error||!(data&&data.ok)) notlar.push("Sevk özeti hata: "+((error&&error.message)||(data&&data.error)||"bilinmiyor"));
+    if(error||!(data&&data.ok)){
+      let _kurt=false;
+      if(error && !(data&&data.error) && /fetch|send a request|network|load failed/i.test(String(error.message||error))){
+        fmsg("ay_msg","Bağlantı koptu — sunucuda tamamlanıp tamamlanmadığı kontrol ediliyor…",true);
+        for(let _i=0;_i<15 && !_kurt;_i++){
+          await new Promise(z=>setTimeout(z,3000));
+          try{ const q=await sb.from("sevk_durumu_onur").select("updated_at").gte("updated_at",_sevkBas).limit(1);
+            if(!q.error && q.data && q.data.length) _kurt=true; }catch(_e){}
+        }
+      }
+      if(_kurt){ await new Promise(z=>setTimeout(z,8000)); notlar.push("Sevk özeti sunucuda tamamlandı (bağlantı kopmuştu)"); }
+      else notlar.push("Sevk özeti hata: "+((error&&error.message)||(data&&data.error)||"bilinmiyor"));
+    }
     else notlar.push(data.note||("Sevk özeti: "+data.updated+" kalem"));
   }catch(e){ notlar.push("Sevk özeti hata: "+e); }
   let hata=notlar.some(n=>n.indexOf("hata")>-1); /* GUNC-HATA-UYARI */
