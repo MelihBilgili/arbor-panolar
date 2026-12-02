@@ -146,6 +146,8 @@ async function satis(o,elT,elG){
     .sort((a,b)=>(Number(b.e)||0)-(Number(a.e)||0));
   if(o.bolum==="ctp") siki.length=0; /* CTP-FAALIYET: yalnız Muhtemel > 500.000 */
   /* CTP-ALINAN-75 (14.11.2026, Melih): CTP'de Muhtemel > 500.000 yerine Alınan > 75.000 € (YD Kazandık + Yurt İçi Alındı, EUR) */
+  const SO_ERP={}; /* SO-ADET-SUTUN (02.12.2026, Melih): Yurt İçi adet boşsa ERP'den (so_erp_esle → v_so_erp_adet, numune/detay/örnek daire hariç) */
+  if(o.bolum==="ctp"){ try{ const ev=await sb.from("v_so_erp_adet").select("so_proje,erp_adet"); ((ev&&ev.data)||[]).forEach(x=>{ if(x.erp_adet) SO_ERP[kn(x.so_proje)]=x.erp_adet; }); }catch(e){} }
   if(o.bolum==="ctp"){ muh.length=0; const AL=75000;
     ydR.filter(r=>(r.blok==='YD1'||r.blok==='YD2')&&r.durum==='Kazandık').forEach(r=>{ const e=netEur(r,k); if(e!=null&&e>AL) muh.push({e,r,t:"yd"}); });
     soR.filter(r=>/^al/i.test(r.statu||"")&&Number(r.net_eur)>AL).forEach(r=>muh.push({e:Number(r.net_eur),r,t:"so"}));
@@ -153,7 +155,7 @@ async function satis(o,elT,elG){
   /* CTP-ALINAN-SUTUN (14.11.2026, Melih): CTP Alınan tablosunda Müşteri…Görevli yerine YD satış formunun 8·9·10·15. sütunları (Adet · Ürün Tipi/Serisi · Kemer/Karolaj · Ağaç); Yurt İçi satırlarında bu alanlar yok (boş) */
   const ctpTH=`<thead><tr><th>Proje</th><th class="n">Adet</th><th>Ürün Tipi / Serisi</th><th>Kemer/Karolaj</th><th>Ağaç</th></tr></thead>`; /* CTP-NOT-YOK (02.12.2026, Melih): CTP Alınan > 75.000 €'da Takip Notu ve + Not sütunları yok */
   const ctpYd=r=>{ const l=tkSon(r); return `<tr><td class="w" title="${esc(r.proje)}">${esc(r.proje)}</td><td class="n">${esc(r.adet==null?"":r.adet)}</td><td>${esc(r.urun_tipi_serisi||"")}</td><td>${esc(r.kemer_karolaj||"")}</td><td>${esc(r.agac||"")}</td></tr>`; };
-  const ctpSo=r=>`<tr><td class="w" title="${esc(r.proje)}">${esc(r.proje)}</td><td></td><td></td><td></td><td></td></tr>`;
+  const ctpSo=r=>{ const ad=(r.adet!=null&&r.adet!=="")?r.adet:(SO_ERP[kn(r.proje)]||""); return `<tr><td class="w" title="${esc(r.proje)}">${esc(r.proje)}</td><td class="n">${esc(ad)}</td><td>${esc(r.urun_tipi_serisi||"")}</td><td>${esc(r.kemer_karolaj||"")}</td><td>${esc(r.agac||"")}</td></tr>`; }; /* SO-ADET-SUTUN */
   const body=o.bolum==="ctp"?muh.map(x=>x.t==="yd"?ctpYd(x.r):ctpSo(x.r)).join(""):siki.map(r=>ydS(r)).join("")+muh.map((x,i)=>{ const c=(i===0&&siki.length)?"gru-ayr":""; return x.t==="yd"?ydS(x.r,c):soS(x.r,c); }).join("");
   const by={yd:{},so:{}}; ydR.forEach(r=>by.yd[r.id]=r); soR.forEach(r=>by.so[r.id]=r);
   /* GIRIS-SIKI-BANT (24.11.2026, Melih): Giriş panosunda (o.grafik===true) Sıkı Takip + Muhtemel tablosu açılır bant (kapalı başlar, yeniden çizimde açık/kapalı korunur); MK/CTP'de değişmez */

@@ -955,6 +955,8 @@ async function saveRow(key,f,val,el){
      kısmi kopya elle "Teklif Teslim Edildi" yapılırsa Muhtemel'e geçer ve özgün satır "Revizyon İstendi" olur */
   if(f==='durum' && key!=="draft" && r.durum==="Muhtemel" && v==="Revizyon İstendi"){ el.value="Muhtemel"; await muhtemelRevKopya(r); render(); return; }
   if(f==='durum' && key!=="draft" && r.muhtemel_kaynak_id && v==="Teklif Teslim Edildi" && rangeFilled(r,1,6)){ if(await muhtemelRevTamam(r)){ render(); return; } }
+  if(f==='adet' && key!=="draft" && ["Kazandık","Üretimde"].indexOf(r.durum)>=0 && (v==null||String(v).trim()==="")){ if(el) el.value=(r.adet==null?"":r.adet); setMsg("Kazandık/Üretimde satırında Adet boş bırakılamaz.",false); return; } /* YD-KAZANDIK-ADET (02.12.2026, Melih) */
+  if(f==='durum' && v==="Kazandık" && (r.adet==null||String(r.adet).trim()==="")){ if(el) el.value=r.durum||""; setMsg("Adet boşken Kazandık'a geçilemez — önce Adet sütununu doldurun.",false); return; } /* YD-KAZANDIK-ADET */
   if(f==='durum' && v && v!=="İptal"){  /* YD-IPTAL: iptal için ön koşul yok */
     const tier=DURUM_SIRA[v];
     if(tier>=1 && tier<=4 && !rangeFilled(r,1,6)){ el.value=r.durum||""; setMsg("Bu durum için ilk 6 sütun (Proje, Müşteri, Müşteri Önem Sınıfı, Gelen Tarih, İstenen Tarih, İhale?) dolu olmalı.",false); return; }
@@ -1318,6 +1320,7 @@ function ctxNeden(r,v){
      Kaybettik ve İptal tıklanınca zorunlu neden notu kutusu (ctxNedenNotu) */
   if(v==="Muhtemel"){ const d=mhDiger(r); if(d.length) return "Bu projede zaten Muhtemel satır var (#"+d.map(x=>x.id).join(", #")+")"; } /* MUHTEMEL-TEK */
   if(v==="Muhtemel" && String(r.ihale||"")!=="Alındı") return "İhale? sütunu \"Alındı\" olmalı"; /* MUHTEMEL-IHALE (01.12.2026, Melih): Muhtemel yalnız İhale? = Alındı iken */
+  if(v==="Kazandık" && (r.adet==null||String(r.adet).trim()==="")) return "Adet boş — önce Adet sütununu doldurun"; /* YD-KAZANDIK-ADET */
   if(v==="Üretimde") return window.ARB_EM!==ARB_MB ? "Üretimde durumunu Claude verir (proje ERP PRJ raporunda görülünce)" : (r.durum==="Kazandık" ? "" : "Üretimde yalnız Kazandık satırda"); /* YD-URETIM-ERP (01.12.2026, Melih) */
   if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(r.durum)<0) return "Teklif teslim edilmeden seçilemez";
   if(v==="Müşteri İşi Alamadı" && String(r.ihale||"")!=="Alınmadı") return "İhale? sütunu \"Alınmadı\" olmalı";

@@ -31,6 +31,13 @@
   textarea.cell{min-height:34px;resize:vertical;min-width:200px}
   .del{color:#b40000;cursor:pointer;font-weight:700;border:0;background:none;font-size:16px;padding:0 4px}
   .colp{width:1%;white-space:nowrap}
+  /* SO-ADET-SUTUN (02.12.2026, Melih): Proje/Müşteri/Net %50 dar; Adet·Ürün Tipi/Serisi·Kemer/Karolaj·Ağaç sütunları; Durum tek satır */
+  th.so-pm,td.so-pm{width:213px;min-width:213px;max-width:213px}
+  td.so-net input.cell{width:58px!important;padding:5px 4px}
+  th.so-ad,td.so-ad{width:58px;min-width:58px} td.so-ad input{text-align:right}
+  th.so-ut,td.so-ut{width:110px;min-width:110px} th.so-kk,td.so-kk{width:120px;min-width:120px} th.so-ag,td.so-ag{width:135px;min-width:135px}
+  td.so-du input.cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:220px}
+  select.cell[data-f="statu"]{width:98px;min-width:98px} select.cell[data-f="statu"].so-bos{border-color:#d33;background:#fdecec}
   .hint{font-size:12px;color:#8a97a4;margin:10px 2px}
   .addrow{margin:10px 0}
   .dirty{color:#b8863a;font-weight:600}
@@ -195,7 +202,7 @@ async function load(){
      sahte cekim grubu acmaz (yoksa pano diff'i tum satirlari "eklenen" gosterir). */
   { const c={}; (data||[]).forEach(r=>{ if(r.cekim) c[r.cekim]=(c[r.cekim]||0)+1; });
     AKTIF_CEKIM = Object.keys(c).sort((a,b)=>(c[b]-c[a])||(a<b?1:-1))[0] || null; }
-  ROWS=d.map(r=>({id:r.id,statu:r.statu||"Muhtemel",proje:r.proje||"",musteri:r.musteri||"",net_eur:r.net_eur,durum:r.durum||""}));
+  ROWS=d.map(r=>({id:r.id,statu:r.statu||"",proje:r.proje||"",musteri:r.musteri||"",net_eur:r.net_eur,durum:r.durum||"",adet:r.adet==null?"":String(r.adet),urun_tipi_serisi:r.urun_tipi_serisi||"",kemer_karolaj:r.kemer_karolaj||"",agac:r.agac||""})); /* SO-ADET-SUTUN */
   dirty=false; render();
 }
 function setMsg(t,ok){ const m=document.getElementById("msg"); m.className="msg "+(ok?"ok":"err"); m.textContent=t; }
@@ -206,14 +213,19 @@ function sums(){
   document.getElementById("sum").innerHTML="Muhtemel <b>"+m.length+"</b> / "+money(s(m))+" € &nbsp;·&nbsp; Alınan <b>"+a.length+"</b> / "+money(s(a))+" €"+(dirty?' &nbsp;<span class="dirty">(kaydedilmedi)</span>':'');
 }
 function render(){
-  let h='<table><thead><tr><th class="colp">Statü</th><th>Proje</th><th>Müşteri</th><th class="colp">Net (€)</th><th>Durum</th><th class="colp"></th></tr></thead><tbody>';
+  const opt=(arr,v)=>'<option value=""></option>'+arr.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+(v&&arr.indexOf(v)<0?'<option selected>'+esc(v)+'</option>':''); /* SO-ADET-SUTUN */
+  let h='<table><thead><tr><th class="colp">Statü</th><th class="so-pm">Proje</th><th class="so-pm">Müşteri</th><th class="colp">Net (€)</th><th class="so-ad">Adet</th><th class="so-ut">Ürün Tipi / Serisi</th><th class="so-kk">Kemer/Karolaj</th><th class="so-ag">Ağaç</th><th>Durum</th><th class="colp"></th></tr></thead><tbody>';
   ROWS.forEach((r,i)=>{
     h+='<tr data-i="'+i+'">'
-      +'<td class="colp"><select class="cell" data-f="statu"><option'+(/^muht/i.test(r.statu)?" selected":"")+'>Muhtemel</option><option'+(/^al/i.test(r.statu)?" selected":"")+'>Alınan</option></select></td>'
-      +'<td><input class="cell" data-f="proje" value="'+esc(r.proje)+'"></td>'
-      +'<td><input class="cell" data-f="musteri" value="'+esc(r.musteri)+'"></td>'
-      +'<td class="colp net"><input class="cell" data-f="net_eur" style="width:120px" value="'+(r.net_eur==null?"":esc(r.net_eur))+'"></td>'
-      +'<td><textarea class="cell" data-f="durum">'+esc(r.durum)+'</textarea></td>'
+      +'<td class="colp"><select class="cell'+(r.statu?'':' so-bos')+'" data-f="statu">'+(r.statu?'':'<option value="" selected>— seçin —</option>')+'<option'+(/^muht/i.test(r.statu)?" selected":"")+'>Muhtemel</option><option'+(/^al/i.test(r.statu)?" selected":"")+'>Alınan</option></select></td>'
+      +'<td class="so-pm"><input class="cell" data-f="proje" value="'+esc(r.proje)+'" title="'+esc(r.proje)+'"></td>'
+      +'<td class="so-pm"><input class="cell" data-f="musteri" value="'+esc(r.musteri)+'" title="'+esc(r.musteri)+'"></td>'
+      +'<td class="colp net so-net"><input class="cell" data-f="net_eur" value="'+(r.net_eur==null?"":esc(r.net_eur))+'"></td>'
+      +'<td class="so-ad"><input class="cell" data-f="adet" inputmode="numeric" value="'+esc(r.adet)+'"></td>'
+      +'<td class="so-ut"><input class="cell" data-f="urun_tipi_serisi" value="'+esc(r.urun_tipi_serisi)+'"></td>'
+      +'<td class="so-kk"><select class="cell" data-f="kemer_karolaj">'+opt(SO_KK,r.kemer_karolaj)+'</select></td>'
+      +'<td class="so-ag"><select class="cell" data-f="agac">'+opt(SO_AGAC,r.agac)+'</select></td>'
+      +'<td class="so-du"><input class="cell" data-f="durum" value="'+esc(r.durum)+'" title="'+esc(r.durum)+'"></td>'
       +'<td class="colp"><button class="del" title="Satırı sil">✕</button></td>'
       +'</tr>';
   });
@@ -222,25 +234,36 @@ function render(){
   /* Her hücre değişikliği ANINDA Supabase'e yazılır (Güncelle'ye basılmasa da kalıcı). */
   list.querySelectorAll("[data-f]").forEach(el=>{
     const i=+el.closest("tr").dataset.i, f=el.dataset.f;
-    el.addEventListener("input",()=>{ ROWS[i][f]=el.value; sums(); });
-    el.addEventListener("change",()=>{ ROWS[i][f]=el.value; saveRow(i,f); });
+    el.addEventListener("input",()=>{ if(f==="statu") return; ROWS[i][f]=el.value; sums(); });
+    el.addEventListener("change",()=>{
+      if(f==="statu"){ const r=ROWS[i]; if(r.statu && el.value!==r.statu && !soAdetVar(r)){ el.value=r.statu; setMsg("Adet boşken statü değiştirilemez — önce Adet sütununu doldurun.",false); return; } } /* SO-ADET-SUTUN */
+      if(f==="adet" && el.value.trim() && !/^\d+$/.test(el.value.trim())){ el.value=ROWS[i].adet||""; setMsg("Adet tam sayı olmalı.",false); return; }
+      ROWS[i][f]=el.value; if(f==="durum") el.title=el.value; saveRow(i,f); });
   });
   list.querySelectorAll(".del").forEach(b=>b.onclick=()=>delRow(+b.closest("tr").dataset.i));
   sums();
 }
 const stat=r=>/^al/i.test(r.statu)?"Alınan":"Muhtemel";
+/* SO-ADET-SUTUN (02.12.2026, Melih): Statü seçilmeden kayıt açılmaz; Adet boşken statü değişmez; YD formuyla aynı seçenekler */
+const SO_KK=['Yalnız kemer','Yalnız karolaj','Hiçbiri','Hepsi'];
+const SO_AGAC=['ÇAM DKD','ÇAM KKK-20cm','ÇAM KKK-70cm','İROKO DKD','LAREKS DKD','MERANTİ DKD','MEŞE DKD','ACCOYA','OKALİPTUS DKD','OKALİPTUS KKK','SAPELLİ DKD'];
+const soAdetVar=r=>/^\d+$/.test(String(r.adet==null?"":r.adet).trim());
+const soAdet=v=>{ const t=String(v==null?"":v).trim(); return /^\d+$/.test(t)?parseInt(t,10):null; };
+const soTxt=v=>{ const t=String(v==null?"":v).trim(); return t||null; };
+const soEk=r=>({adet:soAdet(r.adet),urun_tipi_serisi:soTxt(r.urun_tipi_serisi),kemer_karolaj:soTxt(r.kemer_karolaj),agac:soTxt(r.agac)});
 async function saveRow(i,f){
   const r=ROWS[i]; if(!r) return;
   if(!r.id){
     if(!(r.proje||"").trim()) return;   /* proje yazılana kadar kayıt açılmaz */
+    if(!r.statu){ setMsg("Önce Statü seçilmeli (Muhtemel / Alınan).",false); return; } /* SO-ADET-SUTUN */
     const rec={grup:"Yurtiçi",kaynak:"SO",statu:stat(r),proje:(r.proje||"").trim(),musteri:(r.musteri||"").trim(),
-               net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:(AKTIF_CEKIM||new Date().toISOString().slice(0,10)),aktif:true};
+               net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:(AKTIF_CEKIM||new Date().toISOString().slice(0,10)),aktif:true,...soEk(r)};
     const {data,error}=await sb.from("satis_yorum").insert(rec).select();
     if(error){ setMsg("Kayıt hatası: "+error.message,false); return; }
     r.id=data[0].id; OLD_IDS.push(r.id); dirty=false; setMsg("Kaydedildi ✓",true); sums(); return;
   }
   const rec={};
-  rec[f]= f==="net_eur" ? parseNet(r.net_eur) : (f==="statu" ? stat(r) : String(r[f]||"").trim());
+  rec[f]= f==="net_eur" ? parseNet(r.net_eur) : (f==="statu" ? stat(r) : (f==="adet" ? soAdet(r.adet) : (["urun_tipi_serisi","kemer_karolaj","agac"].indexOf(f)>=0 ? soTxt(r[f]) : String(r[f]||"").trim())));
   const {error}=await sb.from("satis_yorum").update(rec).eq("id",r.id);
   if(error){ setMsg("Kayıt hatası: "+error.message,false); return; }
   dirty=false; setMsg("Kaydedildi ✓",true); sums();
@@ -255,13 +278,13 @@ async function delRow(i){
   }
   ROWS.splice(i,1); render(); setMsg("Silindi",true);
 }
-function addRow(statu){ ROWS.push({statu,proje:"",musteri:"",net_eur:null,durum:""}); render(); const inps=document.querySelectorAll('#list input[data-f="proje"]'); if(inps.length) inps[inps.length-1].focus(); }
+function addRow(statu){ ROWS.push({statu,proje:"",musteri:"",net_eur:null,durum:"",adet:"",urun_tipi_serisi:"",kemer_karolaj:"",agac:""}); render(); const inps=document.querySelectorAll('#list input[data-f="proje"]'); if(inps.length) inps[inps.length-1].focus(); }
 async function publish(){
   const clean=[];
   for(const r of ROWS){
     const proje=(r.proje||"").trim(); if(!proje) continue;
     const statu=/^al/i.test(r.statu)?"Alınan":"Muhtemel";
-    clean.push({grup:"Yurtiçi",kaynak:"SO",statu,proje,musteri:(r.musteri||"").trim(),net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:new Date().toISOString().slice(0,10),aktif:true});
+    clean.push({grup:"Yurtiçi",kaynak:"SO",statu,proje,musteri:(r.musteri||"").trim(),net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:new Date().toISOString().slice(0,10),aktif:true,...soEk(r)});
   }
   if(!clean.length){ setMsg("En az bir dolu (projesi olan) satır gerekli.",false); return false; }
   setMsg("Kaydediliyor…",true);
