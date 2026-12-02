@@ -315,6 +315,8 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
     +"#csaPop .tw{overflow:auto;max-height:70vh;padding:0 14px 12px}#csaPop table.a{border-collapse:collapse;width:100%;display:table;font-size:12.5px;margin-top:8px}"
     +"#csaPop table.a th{position:sticky;top:0;background:#eef3f8;color:#16324f;text-align:left;padding:6px 8px;border-bottom:1px solid #cfd9e4;white-space:nowrap}"
     +"#csaPop table.a td{padding:5px 8px;border-bottom:1px solid #edf1f5;vertical-align:top}#csaPop td.nm{text-align:right;white-space:nowrap}#csaPop td.nw{white-space:nowrap}"
+    +"#csaPop tbody tr.sr{cursor:pointer}#csaPop tbody tr.sr:hover td{background:#f4f8fc}#csaPop tr.sr.ac td{background:#e8f0f8}#csaPop tr.det td{background:#fbfdff;padding:10px 14px 12px 22px;border-bottom:2px solid #cfd9e4;font-size:13px;line-height:1.5;color:#1c2430}"
+    +"#csaPop .cdU{margin:2px 0 6px;padding-left:20px}#csaPop .cdF{padding-left:14px;color:#3a4a5b}#csaPop .cdB{margin-top:8px}"
     +"#csaPop .ok{color:#1f6b45}#csaPop .orta{color:#b25a00}#csaPop .kotu{color:#c0392b}#csaPop .dok{background:#dff3e7;color:#1f6b45}#csaPop .dred{background:#fbe1de;color:#c0392b}#csaPop .dr{border-radius:10px;padding:2px 8px;font-weight:600;white-space:nowrap}";
   document.head.appendChild(as);
   const KK={CTP:"Cenk Tolga Pınarbaşı",MB:"Melih Bilgili",BE:"Berat Erarslan"};
@@ -328,10 +330,44 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
       +'<div class="tw"><div style="padding:14px;color:#5a6b7d">Yükleniyor…</div></div></div>';
     document.body.appendChild(p);
     p.addEventListener("click",e=>{ if(e.target===p||e.target.closest(".x")) p.remove(); });
-    const {data,error}=await sb.from("cam_siparis_onay").select("id,created_at,kisi_ad,kisi_kod,komb,stok_kodu,tedarikci,proje,m2,adet,birim_eur,toplam_eur,model_alis,fark_yuzde,durum,karar_not,karar_kisi,karar_at").in("durum",["onaylandi","reddedildi"]).order("karar_at",{ascending:false,nullsFirst:false}).limit(2000);
+    const {data,error}=await sb.from("cam_siparis_onay").select("id,created_at,kisi_ad,kisi_kod,komb,stok_kodu,tedarikci,proje,m2,adet,birim_eur,toplam_eur,model_alis,fark_yuzde,durum,karar_not,karar_kisi,karar_at,fiyatlanan,hesap,yakin,liste_alis,liste_tarih,pencad_maliyet").in("durum",["onaylandi","reddedildi"]).order("karar_at",{ascending:false,nullsFirst:false}).limit(2000);
     const W=p.querySelector(".tw");
     if(error){ W.innerHTML='<div style="padding:14px;color:#b40000">Okunamadı: '+es(error.message)+'</div>'; return; }
     const A=data||[];
+    /* CTP-CAM-ARSIV-IRDELEME (02.12.2026, Melih): satıra tıklayınca irdeleme notu (Cam Fiyat Onayı CFO-SADE3 düzeni, alış bazlı) satırın altında açılır/kapanır */
+    const LE=t=>String(t==null?"":t).replace(/\blow-?e\b/gi,"Low-E"), n=x=>parseFloat(String(x).replace(/\./g,"").replace(",",".")), t2=v=>(+v).toFixed(2).replace(".",","), alt="₀₁₂₃₄₅₆₇₈₉", ai=i=>String(i).split("").map(d=>alt[+d]).join("");
+    const kalin=(P,M)=>{ const eq=w=>w.toLowerCase().replace(/akustik/g,"acoustic").replace(/^(temperli|tempered)$/,"temper").replace(/^satin$/,"satine").replace(/^(low-e|lowe)$/,"low-e"), MT=new Set(String(M).split(/[\s\/,()]+/).map(eq).filter(Boolean));
+      return String(P).split(/([\s\/,()]+)/).map(w=>{ if(!w||/^[\s\/,()]+$/.test(w)) return es(w); const e=eq(w); return (MT.has(e)||/^(ar|argon|arg|we|ar-we)$/.test(e))?es(w):"<b>"+es(w)+"</b>"; }).join("").replace(/<\/b>([\s\/]+)<b>/g,"$1"); };
+    const irdele=o=>{ const d=t=>'<div>'+t+'</div>', a=t=>'<div class="cdF">'+t+'</div>', ul=x=>'<ul class="cdU">'+x.map(t=>'<li>'+t+'</li>').join("")+'</ul>', out=[], f=o.fark_yuzde==null?null:+o.fark_yuzde;
+      out.push(d('<b class="'+fs(f)+'">Fark '+(f==null?'–':(f>0?'+':'')+'%'+f2(f,1))+'</b> · talep edilen alış '+f2(o.birim_eur)+' €/m², model alış '+(o.model_alis!=null?f2(o.model_alis)+' €/m²':'–')+'.'));
+      const pc=[]; if(o.pencad_maliyet!=null) pc.push("Pencad maliyet: "+f2(o.pencad_maliyet)+" €/m².");
+      if(o.liste_alis!=null) pc.push("Cam Listesi alış: "+f2(o.liste_alis)+" €/m²"+(o.liste_tarih?", liste "+new Date(o.liste_tarih).toLocaleDateString("tr-TR"):"")+".");
+      if(pc.length) out.push(d(pc.join(" ")));
+      const M=LE(String(o.fiyatlanan||o.komb||"").replace(/,?\s*U[gw]\s*=.*$/i,"").trim()), T=LE(String(o.komb||"").replace(/,?\s*U[gw]\s*=.*$/i,"").trim());
+      out.push(d("Kombinasyon:")+ul((T&&T.toLowerCase()!==M.toLowerCase()?["Talep «"+kalin(T,M)+"»"]:[]).concat(["Model «"+es(M)+"»"])));
+      const h=String(o.hesap||""), mm=h.match(/^Model hesabı:\s*(?:bileşenler\s*)?(.*?) = ([\d.,]+) €\/m²; × performans\/metraj katsayısı C ([\d,]+) \(etkisi %(\d+)\) = ([\d.,]+) €\/m²(?:; geçmiş teklif düzeltmesi \((.*?)\) ([+−-][\d.,]+ €|×[\d,]+))?.*?(?:→ alış|= alış|= birim) ([\d.,]+) €\/m²\.?$/);
+      if(mm){ const dz=mm[7];
+        out.push(d("Model hesabı: "+es(mm[8])+" €/m²."));
+        out.push(a("(Bileşenler "+es(mm[2])+" €/m² × performans/metraj katsayısı "+es(mm[3])+")"+(dz?(/^×/.test(dz)?" × Geçmiş Teklif Düzeltmesi "+es(dz):" + Geçmiş Teklif Düzeltmesi "+es(dz.replace(/^\+/,""))):"")));
+        out.push(ul(["Bileşenler: "+es(LE(mm[1])),"performans/metraj katsayısı: etkisi %"+es(mm[4])].concat(mm[6]?["geçmiş teklif düzeltmesi: "+es(mm[6])]:[]))); }
+      else if(h) out.push(d(es(LE(h))));
+      else out.push(d('<span class="kotu">Model fiyatı hesaplanamadı; kıyas yok.</span>'));
+      const YL=Array.isArray(o.yakin)?o.yakin.map(String):[];
+      if(YL.length){ const Y=[],ek=[]; let oz=null;
+        YL.forEach(l=>{ l=l.replace(/^–\s*/,""); const om=l.match(/^Eşit ağırlıklı ortalama: ([\d.,]+) €\/m² \((.*)\)$/); if(om){oz=om;return;}
+          const m=l.match(/^(.*?) · (.*) · (\d+) teklif(?: \/ \d+ proje)? · ort\. alış ([\d.,]+) €\/m² → ([\d.,]+) €\/m²/); if(m) Y.push(m); else ek.push(l); });
+        if(!Y.length){ out.push(d("Yakın teklifler:")+ul(YL.map(x=>es(LE(x))))); }
+        else{ out.push(d("Yakın teklifler: "+t2(Y.reduce((t,m)=>t+n(m[5]),0)/Y.length)+" €/m²."));/* kayıtlı "Eşit ağırlıklı ortalama" satış bazlı (×Satış/Alış) olabildiği için alış ortalaması satırlardan hesaplanır */
+          ek.forEach(x=>out.push(a(es(LE(x)))));
+          const nle=t=>(String(t).toLowerCase().match(/low-?e/g)||[]).length;
+          out.push(a((oz?es(oz[2])+". ":"")+"("+Y.map((m,i)=>{ const z=n(m[5])-n(m[4]); return "Teklif"+ai(i+1)+" "+es(m[4])+" €/m² + Düzeltme"+ai(i+1)+" "+(z<0?"−":"")+t2(Math.abs(z))+" €/m²"; }).join(" + ")+")/"+Y.length));
+          const li=[]; Y.forEach((m,i)=>{ const lb=m[1].replace(/:\s*[+−-][\d.,]+ €$/,""), z=n(m[5])-n(m[4]);
+            const ds=lb==="Aynı"?(Math.abs(z)<0.005?"yok":(nle(m[2])!==nle(M)?"Low-E farkı":"performans/metraj farkı")):lb;
+            li.push("Teklif"+ai(i+1)+": "+es(LE(m[2]))+" <span style=\"color:#5a6b7d\">("+es(m[3])+" teklif)</span>"); li.push("Düzeltme"+ai(i+1)+": "+es(LE(ds))); });
+          out.push(ul(li)); } }
+      const D=DR[o.durum]||[o.durum,""];
+      out.push('<div class="cdB"><b>Karar:</b> <span class="dr '+D[1]+'">'+D[0]+'</span> · '+es(KK[o.karar_kisi]||o.karar_kisi||"")+' · '+es(trT(o.karar_at))+(o.karar_not?'<br><b>Not:</b> '+es(o.karar_not):'')+'</div>');
+      return out.join(""); };
     const ciz=()=>{
       const d=p.querySelector("#csaD").value, q=p.querySelector("#csaQ").value.trim().toLocaleLowerCase("tr-TR");
       const R=A.filter(o=>(!d||o.durum===d)&&(!q||[o.komb,o.stok_kodu,o.tedarikci,o.proje,o.karar_not,o.kisi_ad].join(" ").toLocaleLowerCase("tr-TR").includes(q)));
@@ -340,12 +376,16 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
       if(!R.length){ W.innerHTML='<div style="padding:14px;color:#5a6b7d">Kayıt yok.</div>'; return; }
       W.innerHTML='<table class="a" data-noexcel><thead><tr><th>Karar</th><th>Karar tarihi</th><th>Karar veren</th><th>Cam</th><th>Tedarikçi</th><th>Proje</th><th>m²</th><th>Talep €/m²</th><th>Model €/m²</th><th>Fark</th><th>Toplam €</th><th>Talep eden · tarih</th><th>Not</th></tr></thead><tbody>'
         +R.map(o=>{ const D=DR[o.durum]||[o.durum,""], f=o.fark_yuzde==null?null:+o.fark_yuzde;
-          return '<tr><td><span class="dr '+D[1]+'">'+D[0]+'</span></td><td class="nw">'+es(trT(o.karar_at))+'</td><td class="nw">'+es(KK[o.karar_kisi]||o.karar_kisi||"")+'</td>'
+          return '<tr class="sr" data-id="'+o.id+'" title="İrdeleme notu için tıklayın"><td><span class="dr '+D[1]+'">'+D[0]+'</span></td><td class="nw">'+es(trT(o.karar_at))+'</td><td class="nw">'+es(KK[o.karar_kisi]||o.karar_kisi||"")+'</td>'
             +'<td>'+es(o.komb)+(o.stok_kodu?' <span style="color:#5a6b7d">'+es(o.stok_kodu)+'</span>':'')+'</td><td>'+es(o.tedarikci)+'</td><td>'+es(o.proje||"")+'</td>'
             +'<td class="nm">'+f2(o.m2)+'</td><td class="nm">'+f2(o.birim_eur)+'</td><td class="nm">'+f2(o.model_alis)+'</td>'
             +'<td class="nm '+fs(f)+'">'+(f==null?'–':(f>0?'+':'')+f2(f,1)+' %')+'</td><td class="nm">'+f2(o.toplam_eur)+'</td>'
             +'<td class="nw">'+es(o.kisi_ad||KK[o.kisi_kod]||o.kisi_kod||"")+'<br><span style="color:#5a6b7d">'+es(trT(o.created_at))+'</span></td><td>'+es(o.karar_not||"")+'</td></tr>'; }).join("")+'</tbody></table>';
     };
+    W.addEventListener("click",e=>{ const tr=e.target.closest("tr.sr"); if(!tr) return; const nx=tr.nextElementSibling;
+      if(nx&&nx.classList.contains("det")){ nx.remove(); tr.classList.remove("ac"); return; }
+      const o=A.find(x=>x.id===+tr.dataset.id); if(!o) return; tr.classList.add("ac");
+      tr.insertAdjacentHTML("afterend",'<tr class="det"><td colspan="13">'+irdele(o)+'</td></tr>'); });
     p.querySelector("#csaD").onchange=ciz; p.querySelector("#csaQ").oninput=ciz; ciz();
   };
   yukle(); setInterval(yukle,120000);
