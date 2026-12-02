@@ -490,8 +490,8 @@ async function loadAup(){
      AÜP ile Hedef Yükleme arasında 3 iş gününden fazla fark → tüm satır pembe. İş günü = Pzt–Cum (tatiller sayılmaz); hedef boşsa renk yok. */
   const isG=(a,b)=>{ if(!a||!b) return null; let x=new Date(String(a).slice(0,10)+"T00:00:00"), y=new Date(String(b).slice(0,10)+"T00:00:00"); if(isNaN(x)||isNaN(y)) return null;
     if(x>y){ const t=x; x=y; y=t; } let n=0; const d=new Date(x); while(d<y){ d.setDate(d.getDate()+1); const g=d.getDay(); if(g!==0&&g!==6) n++; } return n; };
-  const pstK=r=>{ const f=isG(r.gyt,hdHedef(r.proje_no)); return f!=null&&f>5?' pstk':''; };
-  const aupP=r=>{ if(/^8(\.1)?(\s|$)/.test(String(r.proje_durumu||"").trim())) return ''; const f=isG(r.aup,hdHedef(r.proje_no)); return f!=null&&f>3?' class="aupp"':''; };  /* EU-AUP-PEMBE-SHZ-YOK (25.11.2026, Melih): sevke hazır (8 / 8.1) satırlar pembe olmaz */
+  const pstK=r=>{ if(window.EU_GOMULU) return ''; /* EU-PST-YALNIZ-EU (02.12.2026, Melih): kırmızı PST kutusu yalnız EU formunda */ const f=isG(r.gyt,hdHedef(r.proje_no)); return f!=null&&f>5?' pstk':''; };
+  const aupP=r=>{ if(!window.EU_GOMULU) return ''; /* EU-PEMBE-YALNIZ-CTP (02.12.2026, Melih): pembe satır yalnız CTP formunda */ if(/^8(\.1)?(\s|$)/.test(String(r.proje_durumu||"").trim())) return ''; const f=isG(r.aup,hdHedef(r.proje_no)); return f!=null&&f>3?' class="aupp"':''; };  /* EU-AUP-PEMBE-SHZ-YOK (25.11.2026, Melih): sevke hazır (8 / 8.1) satırlar pembe olmaz */
   const rowH=r=>{
     const ga=r.gyt_aup, ky=r.kayma, ack=hdAck(r.proje_no);
     const pad=String(r.proje_adi||""), dur=String(r.proje_durumu||"");
@@ -540,7 +540,9 @@ async function loadAup(){
   const pct=(a,b)=>{ a=Number(a)||0; b=Number(b)||0; if(!b) return ""; const v=Math.round((a-b)/Math.abs(b)*100); return ' <span style="color:'+(v>=0?'#0a6b3f':'#b23a2e')+'">('+(v>=0?'+':'−')+Math.abs(v)+'%)</span>'; };
   const gk=Number(o0.global_kayma||0).toFixed(1).replace(".",",");
   const stamp='<div class="stamp">Son güncelleme: '+(st||"—")+' · Adet: '+money(o0.toplam_adet)+pct(o0.toplam_adet,o1.toplam_adet)+' · Tutar: '+money(o0.toplam_tutar)+' €'+pct(o0.toplam_tutar,o1.toplam_tutar)+' · Global kayma: '+gk+' gün</div>';
-  view.innerHTML=`${stamp}
+  /* EU-PST-DUZELT-UYARI (02.12.2026, Melih): EU formunda kırmızı PST kutusu varsa damganın altında kırmızı kalın uyarı */
+  const pstUyari=(!window.EU_GOMULU&&sdata.concat(gData,iData).some(r=>pstK(r)))?'<div class="pstuyari" style="color:#c62828;font-weight:700;font-size:13px;margin:2px 2px 6px">Kırmızıyla belirtilen PST tarihlerini düzeltiniz</div>':'';
+  view.innerHTML=`${stamp}${pstUyari}
     <style>
     #view table.aupmain td,#view table.aupmain th{white-space:nowrap;padding:2px 6px;line-height:16px}
     #view table.aupmain td.c>span{display:block;white-space:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
@@ -564,6 +566,7 @@ async function loadAup(){
     /* EU-PST-RENK */
     #view table.aupmain tr.aupp td{background:#fde4ec}
     #view table.aupmain td.pstk,#view table.aupmain tr.aupp td.pstk{background:#c62828;color:#fff;font-weight:600}
+    #one-al table.aupmain td,#one-al table.aupmain th{white-space:nowrap;padding:2px 6px;line-height:16px}#one-al table.aupmain{table-layout:fixed;width:1px}#one-al table.aupmain td.c>span{display:block;width:100%;overflow-x:auto;scrollbar-width:none}#one-al table.aupmain td.ctr,#one-al table.aupmain thead th.ctr{text-align:center}#one-al table.aupmain thead th.pstd{white-space:normal;line-height:11px} /* CTP-ONE-ALINACAK: tablo pembe değil, satırlar düz */
     </style>
     <div class="scroll aupwrap">
     <div class="eu2grid"><!-- EU-IKI-YANYANA (01.12.2026, Melih): tablolar ikişer yan yana --><div>
@@ -584,6 +587,13 @@ async function loadAup(){
     <div id="aup-pem"></div><div id="aup-pem-ur"></div>
 </div>`;
   aupFit();
+  { /* CTP-ONE-ALINACAK (02.12.2026, Melih): CTP'de pembe satırlar (AÜP–Hedef > 3 iş günü) Acil Yüklemeler'in sağında ayrı blokta */
+    const oa=window.EU_GOMULU&&document.getElementById("one-al");
+    if(oa){ const P=gData.concat(iData).filter(r=>aupP(r));
+      oa.innerHTML=P.length?'<div style="color:#c62828;font-weight:700;font-size:14px;margin:4px 0 6px">Öne alınması gereken üretimler <span style="font-weight:400;color:#5a6b7d;font-size:12px">· Proje: '+P.length+'</span></div>'
+        +'<div class="scroll"><table class="aup aupmain onal"><colgroup>'+AUP_COLW.map(w=>'<col style="width:'+w+'px">').join("")+'</colgroup>'
+        +'<thead><tr><th>NO</th><th>PROJE ADI</th><th>DURUM</th><th>Ad</th><th class="ctr">MVT</th><th class="ctr">AÜP</th><th class="ctr">PST</th><th class="ctr pstd">Hedef Yükleme</th></tr></thead><tbody>'+P.map(rowH).join("")+'</tbody></table></div>':''; }
+  }
   loadHazir(document.getElementById("aup-pem"));  /* PRJ-PEM-SEKME */
   { /* PRJ-PEM-TABLO-AD: Üretimdeki PEM'ler (ERP durumu < 3) — MY Faaliyet ile aynı kaynak (rpc my_faaliyet_liste, blok pem; yurt dışı) */
     const ue=document.getElementById("aup-pem-ur"), mrows=((mf&&mf.data&&mf.data.rows)||[]);
