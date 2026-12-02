@@ -31,6 +31,7 @@
   textarea.cell{min-height:34px;resize:vertical;min-width:200px}
   .del{color:#b40000;cursor:pointer;font-weight:700;border:0;background:none;font-size:16px;padding:0 4px}
   .colp{width:1%;white-space:nowrap}
+  /* SO-NO-SUTUN (02.12.2026, Melih): en solda kalıcı satır no */ td.sono{text-align:right;color:#5b6b7b;font-size:11.5px;padding-right:4px}
   /* SO-ADET-SUTUN (02.12.2026, Melih): Proje/Müşteri/Net %50 dar; Adet·Ürün Tipi/Serisi·Kemer/Karolaj·Ağaç sütunları; Durum tek satır */
   th.so-pm,td.so-pm{width:213px;min-width:213px;max-width:213px}
   td.so-net input.cell{width:58px!important;padding:5px 4px}
@@ -204,7 +205,7 @@ async function load(){
      sahte cekim grubu acmaz (yoksa pano diff'i tum satirlari "eklenen" gosterir). */
   { const c={}; (data||[]).forEach(r=>{ if(r.cekim) c[r.cekim]=(c[r.cekim]||0)+1; });
     AKTIF_CEKIM = Object.keys(c).sort((a,b)=>(c[b]-c[a])||(a<b?1:-1))[0] || null; }
-  ROWS=d.map(r=>({id:r.id,statu:r.statu||"",proje:r.proje||"",musteri:r.musteri||"",net_eur:r.net_eur,durum:r.durum||"",adet:r.adet==null?"":String(r.adet),urun_tipi_serisi:r.urun_tipi_serisi||"",kemer_karolaj:r.kemer_karolaj||"",agac:r.agac||""})); /* SO-ADET-SUTUN */
+  ROWS=d.map(r=>({id:r.id,no:r.no,statu:r.statu||"",proje:r.proje||"",musteri:r.musteri||"",net_eur:r.net_eur,durum:r.durum||"",adet:r.adet==null?"":String(r.adet),urun_tipi_serisi:r.urun_tipi_serisi||"",kemer_karolaj:r.kemer_karolaj||"",agac:r.agac||""})); /* SO-ADET-SUTUN */
   dirty=false; render();
 }
 function setMsg(t,ok){ const m=document.getElementById("msg"); m.className="msg "+(ok?"ok":"err"); m.textContent=t; }
@@ -216,9 +217,10 @@ function sums(){
 }
 function render(){
   const opt=(arr,v)=>'<option value=""></option>'+arr.map(o=>'<option'+(o===v?' selected':'')+'>'+esc(o)+'</option>').join('')+(v&&arr.indexOf(v)<0?'<option selected>'+esc(v)+'</option>':''); /* SO-ADET-SUTUN */
-  let h='<table><thead><tr><th class="colp">Statü</th><th class="so-pm">Proje</th><th class="so-pm">Müşteri</th><th class="colp">Net (€)</th><th class="so-ad">Adet</th><th class="so-ut">Ürün Tipi / Serisi</th><th class="so-kk">Kemer/Karolaj</th><th class="so-ag">Ağaç</th><th>Açıklama</th><th class="colp"></th></tr></thead><tbody>';
+  let h='<table><thead><tr><th class="colp">No</th><th class="colp">Statü</th><th class="so-pm">Proje</th><th class="so-pm">Müşteri</th><th class="colp">Net (€)</th><th class="so-ad">Adet</th><th class="so-ut">Ürün Tipi / Serisi</th><th class="so-kk">Kemer/Karolaj</th><th class="so-ag">Ağaç</th><th>Açıklama</th><th class="colp"></th></tr></thead><tbody>';
   ROWS.forEach((r,i)=>{
     h+='<tr data-i="'+i+'">'
+      +'<td class="colp sono">'+(r.no?'#'+r.no:'')+'</td>' /* SO-NO-SUTUN */
       +'<td class="colp"><select class="cell'+(r.statu?'':' so-bos')+'" data-f="statu">'+(r.statu?'':'<option value="" selected>— seçin —</option>')+'<option'+(/^muht/i.test(r.statu)?" selected":"")+'>Muhtemel</option><option'+(/^al/i.test(r.statu)?" selected":"")+'>Alınan</option></select></td>'
       +'<td class="so-pm"><input class="cell" data-f="proje" value="'+esc(r.proje)+'" title="'+esc(r.proje)+'"></td>'
       +'<td class="so-pm"><input class="cell" data-f="musteri" value="'+esc(r.musteri)+'" title="'+esc(r.musteri)+'"></td>'
@@ -269,7 +271,7 @@ async function saveRow(i,f){
                net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:(AKTIF_CEKIM||new Date().toISOString().slice(0,10)),aktif:true,...soEk(r)};
     const {data,error}=await sb.from("satis_yorum").insert(rec).select();
     if(error){ setMsg("Kayıt hatası: "+error.message,false); return; }
-    r.id=data[0].id; OLD_IDS.push(r.id); dirty=false; setMsg("Kaydedildi ✓",true); sums(); return;
+    r.id=data[0].id; r.no=data[0].no; { const c=document.querySelector('#list tr[data-i="'+i+'"] td.sono'); if(c) c.textContent=r.no?'#'+r.no:''; } OLD_IDS.push(r.id); dirty=false; setMsg("Kaydedildi ✓",true); sums(); return;
   }
   const rec={};
   rec[f]= f==="net_eur" ? parseNet(r.net_eur) : (f==="statu" ? stat(r) : (f==="adet" ? soAdet(r.adet) : (["urun_tipi_serisi","kemer_karolaj","agac"].indexOf(f)>=0 ? soTxt(r[f]) : String(r[f]||"").trim())));
@@ -293,7 +295,7 @@ async function publish(){
   for(const r of ROWS){
     const proje=(r.proje||"").trim(); if(!proje) continue;
     const statu=/^al/i.test(r.statu)?"Alınan":"Muhtemel";
-    clean.push({grup:"Yurtiçi",kaynak:"SO",statu,proje,musteri:(r.musteri||"").trim(),net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:new Date().toISOString().slice(0,10),aktif:true,...soEk(r)});
+    clean.push({grup:"Yurtiçi",kaynak:"SO",no:r.no||null,statu,proje,musteri:(r.musteri||"").trim(),net_eur:parseNet(r.net_eur),durum:(r.durum||"").trim(),ulke:"TR",cekim:new Date().toISOString().slice(0,10),aktif:true,...soEk(r)});
   }
   if(!clean.length){ setMsg("En az bir dolu (projesi olan) satır gerekli.",false); return false; }
   setMsg("Kaydediliyor…",true);
