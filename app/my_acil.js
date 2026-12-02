@@ -461,7 +461,7 @@
     m.querySelector("#ms_ok").onclick=async function(){
       var ist=m.querySelector("#ms_hd").value, sekil=m.querySelector("#ms_sk").value, aciklama=m.querySelector("#ms_ac").value.trim();
       if(!ist){ alert("Şantiyede istenen tarihi giriniz."); return; }
-      if(ist<bugunIso()){ alert("Şantiyede istenen tarih bugünden önce olamaz."); return; } /* ISTENEN-GECMIS-YASAK */
+      if(!(await hedefOk(sb,ist,r.no))) return; /* ISTENEN-GECMIS-YASAK · HEDEF-GECMIS-UYARI */
       var b=m.querySelector("#ms_ok"); b.disabled=true; b.textContent="Gönderiliyor…";
       var nh=await sb.rpc("nakliye_hedef",{p_istenen:ist,p_no:r.no,p_form:(typeof FORM_KODU!=="undefined"?FORM_KODU:null)});
       if(nh.error||!nh.data){ b.disabled=false; b.textContent="Talebi gönder"; alert("Hedef yükleme hesaplanamadı: "+((nh.error&&nh.error.message)||"")); return; }
@@ -523,7 +523,7 @@
     m.querySelector("#mg_ok").onclick=async function(){
       var ist=m.querySelector("#mg_ist").value, sb2=m.querySelector("#mg_sb").value.trim();
       if(!ist){ alert("Şantiyede istenen yeni tarihi giriniz."); return; }
-      if(ist<bugunIso()){ alert("Şantiyede istenen tarih bugünden önce olamaz."); return; }
+      if(!(await hedefOk(sb,ist,r.no))) return; /* HEDEF-GECMIS-UYARI */
       if(!sb2){ m.querySelector("#mg_sb").focus(); alert("Tarih değişikliğinin sebebini yazınız."); return; }
       var b=m.querySelector("#mg_ok"); b.disabled=true; b.textContent="Kaydediliyor…";
       var x=await sb.rpc("my_plan_yaz",{p_tur:r.tur||"PEM",p_no:r.no,p_tarih:null,p_proje:r.proje||null,p_istenen:ist,p_sebep:sb2});
@@ -558,13 +558,15 @@
       i.addEventListener("keydown",function(e){ if(e.key==="Escape"){ e.preventDefault(); geri(); } });
       i.addEventListener("blur",function(){ setTimeout(geri,150); });
       i.addEventListener("change",async function(){ if(bitti) return; bitti=true;
-        if(i.value && i.value<bugunIso()){ alert("Şantiyede istenen tarih bugünden önce olamaz."); td.className=cl; td.innerHTML=es; return; } /* ISTENEN-GECMIS-YASAK */
+        if(i.value && !(await hedefOk(sb,i.value,r.no))){ td.className=cl; td.innerHTML=es; return; } /* ISTENEN-GECMIS-YASAK · HEDEF-GECMIS-UYARI */
         var x=await sb.rpc("my_plan_yaz",{p_tur:"PEM",p_no:r.no,p_tarih:null,p_proje:r.proje||null,p_istenen:i.value||null});
         if(x.error){ alert("Kaydedilemedi: "+x.error.message); td.className=cl; td.innerHTML=es; return; }
         yiSevkPemBlok(el,o); });
     }); });
   }
-  window.MYACIL={gorevTd:gorevTd /* GIRIS-GECMIS-GOREV */,liste:liste,acilBlok:acilBlok,santiyeBlok:santiyeBlok,ayrinti:ayrinti,fd:fd,esc:esc,stil:stil,sevkPrjBlok:sevkPrjBlok,santiyeBirlestir:sBirlestir,SW:SW,yiSevkPemBlok:yiSevkPemBlok /* METIN-ISTENEN-YENI */,gecmisPencere:gecmisPencere,bugunIso:bugunIso};
+  /* HEDEF-GECMIS-UYARI (02.12.2026, Melih): hedef yükleme (şantiyede istenen − nakliye süresi) bugünden önceyse tarih işlenmez; uyarı + en erken tarih (rpc istenen_uyari) */
+  async function hedefOk(sb,ist,no){ try{ var x=await sb.rpc("istenen_uyari",{p_istenen:ist,p_no:String(no),p_form:(typeof FORM_KODU!=="undefined"?FORM_KODU:null),p_ulke:null}); if(x.error) return true; if(x.data){ alert(x.data); return false; } }catch(e){} return true; }
+  window.MYACIL={hedefOk:hedefOk,gorevTd:gorevTd /* GIRIS-GECMIS-GOREV */,liste:liste,acilBlok:acilBlok,santiyeBlok:santiyeBlok,ayrinti:ayrinti,fd:fd,esc:esc,stil:stil,sevkPrjBlok:sevkPrjBlok,santiyeBirlestir:sBirlestir,SW:SW,yiSevkPemBlok:yiSevkPemBlok /* METIN-ISTENEN-YENI */,gecmisPencere:gecmisPencere,bugunIso:bugunIso};
   /* Formlarda otomatik çizim */
   var t0=Date.now();
   async function oto(){

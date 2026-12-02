@@ -163,7 +163,7 @@ html,body{max-width:100vw;overflow-x:hidden}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../my_acil.js?v=261126m"></script><!-- MY-SANTIYE -->
+<script src="../my_acil.js?v=261202a"></script><!-- MY-SANTIYE -->
 <script src="../santiye_foto.js?v=261106"></script><!-- MY-SANTIYE-FOTO -->
 <script>
 /* ARB-AD-YAZIM (2026-09-22, Melih): proje / müşteri / firma adları her kelimenin yalnız baş harfi büyük,
@@ -352,7 +352,7 @@ async function yukle(){
   SV.forEach(r=>{ const pg=document.getElementById("pstg_"+r.id);
     const sEd=/^9(\.|\s|$)/.test(String(r.proje_durumu||"").trim()); /* SEVK-EDILDI-TARIH-SERBEST (01.12.2026): 9 / 9.1 satırına gerçek (geçmiş) teslim tarihi girilebilir */
     if(pg && !sEd) pg.min=ISTENEN_BG(); /* ISTENEN-GECMIS-YASAK (26.11.2026, Melih): geçmiş tarih girilemez (sunucu da reddeder) */
-    if(pg) pg.onchange=async()=>{ if(!sEd && pg.value && pg.value<ISTENEN_BG()){ pg.classList.add("miss"); alert("Şantiyede istenen tarih bugünden önce olamaz."); pg.value=r.santiye_istenen?String(r.santiye_istenen).slice(0,10):""; return; }
+    if(pg) pg.onchange=async()=>{ if(!sEd && pg.value && !(await hedefOk(r,pg.value))){ pg.classList.add("miss"); pg.value=r.santiye_istenen?String(r.santiye_istenen).slice(0,10):""; return; } /* HEDEF-GECMIS-UYARI */
       pg.classList.remove("miss"); r.santiye_istenen=pg.value||null; await kaydet(r.id,{santiye_istenen:r.santiye_istenen}); }; });
   SV.forEach(r=>{ const hu=document.getElementById("hus_"+r.id);
     if(hu) hu.onchange=async()=>{ r.onemli_hususlar=hu.value.trim()||null; await kaydet(r.id,{onemli_hususlar:r.onemli_hususlar}); }; });
@@ -492,6 +492,8 @@ function sevkTablo(rs){
 /* SANTIYE-TEK-SERIT (24.11.2026, Melih): Sevke Hazır Projeler ve Gelecek Ayın Sonuna Kadar Yüklenecek Projeler tek başlıklı tabloda grup satırı;
    sütunlar PEM tablosuyla hizalı: Proje No · Müşteri Onay Tarihi · Proje Adı (Yükleme Şekli + Ek Bilgi genişliği dahil) · Adet · AÜP · Şantiyede İstenen · Açıklama · Takip */
 let ONAY={};
+/* HEDEF-GECMIS-UYARI (02.12.2026, Melih): hedef yükleme (şantiyede istenen − nakliye süresi) bugünden önceyse tarih işlenmez; uyarı ve en erken tarih sunucudan (rpc istenen_uyari) */
+async function hedefOk(r,iso){ try{ const x=await sb.rpc("istenen_uyari",{p_istenen:iso,p_no:r.proje_no,p_form:FORM_KODU,p_ulke:r.ulke||null}); if(x.error) return true; if(x.data){ alert(x.data); return false; } }catch(e){} return true; }
 const ISTENEN_BG=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }; /* ISTENEN-GECMIS-YASAK */
 function prjTablo(SV,DG){
   if(!SV.length && !DG.length) return "";
@@ -592,7 +594,7 @@ function bagla(r){
   if(pb) pb.onchange=async()=>{
     const v=pb.value.trim(); const iso=v?isoTarih(v):null;
     if(v && !iso){ pb.classList.add("miss"); msg("Şantiyede istenen tarih GG/AA/YY biçiminde olmalı (ör. 15/11/26).",false); return; }
-    if(iso && iso<ISTENEN_BG()){ pb.classList.add("miss"); msg("Şantiyede istenen tarih bugünden önce olamaz.",false); alert("Şantiyede istenen tarih bugünden önce olamaz."); return; } /* ISTENEN-GECMIS-YASAK */
+    if(iso && !(await hedefOk(r,iso))){ pb.classList.add("miss"); msg("Şantiyede istenen tarih işlenemedi (nakliye süresine göre hedef yükleme geçmişte kalıyor).",false); return; } /* ISTENEN-GECMIS-YASAK · HEDEF-GECMIS-UYARI */
     pb.classList.remove("miss"); pb.value=trTarih(iso); r.santiye_istenen=iso;
     await kaydet(r.id,{santiye_istenen:iso}); boya(r); };
   ["mvt","pst"].forEach(alan=>{
