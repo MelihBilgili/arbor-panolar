@@ -541,8 +541,10 @@ async function loadAup(){
   const gk=Number(o0.global_kayma||0).toFixed(1).replace(".",",");
   const stamp='<div class="stamp">Son güncelleme: '+(st||"—")+' · Adet: '+money(o0.toplam_adet)+pct(o0.toplam_adet,o1.toplam_adet)+' · Tutar: '+money(o0.toplam_tutar)+' €'+pct(o0.toplam_tutar,o1.toplam_tutar)+' · Global kayma: '+gk+' gün</div>';
   /* EU-PST-DUZELT-UYARI (02.12.2026, Melih): EU formunda kırmızı PST kutusu varsa damganın altında kırmızı kalın uyarı */
-  const pstUyari=(!window.EU_GOMULU&&sdata.concat(gData,iData).some(r=>pstK(r)))?'<div class="pstuyari" style="color:#c62828;font-weight:700;font-size:13px;margin:2px 2px 6px">Kırmızıyla belirtilen PST tarihlerini düzeltiniz</div>':'';
-  view.innerHTML=`${stamp}${pstUyari}
+  /* EU-DAMGA-SADE (02.12.2026, Melih): EU formunda damgada Adet/Tutar/Global kayma yok; yerinde kırmızı kalın PST uyarısı (CTP'de damga aynen) */
+  const pstUyari='';
+  const stampEU='<div class="stamp">Son güncelleme: '+(st||"—")+(sdata.concat(gData,iData).some(r=>pstK(r))?' · <span class="pstuyari" style="color:#c62828;font-weight:700">Kırmızıyla belirtilen PST tarihlerini düzeltiniz</span>':'')+'</div>';
+  view.innerHTML=`${window.EU_GOMULU?stamp:stampEU}${pstUyari}
     <style>
     #view table.aupmain td,#view table.aupmain th{white-space:nowrap;padding:2px 6px;line-height:16px}
     #view table.aupmain td.c>span{display:block;white-space:nowrap;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
