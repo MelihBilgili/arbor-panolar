@@ -125,7 +125,7 @@
       <!-- URUN-KONFIG-SECIMLER (22.10.2026) -->
       <div><label for="f_yng">Yangın Dayanımı</label><select id="f_yng"><option value="">Fark etmez</option><option value="e30">E30 / EW30</option><option value="30">EI30</option><option value="60">EI60</option></select></div>
       <div><label for="f_guv">Güvenlik Sınıfı</label><select id="f_guv"><option value="">Fark etmez</option><option value="rc2n">RC2N</option><option value="rc2">CR2 / RC2</option><option value="rc3">CR 3 / RC3</option></select></div>
-      <div><label for="f_cgs" title="EN 356">Cam Güvenlik Sınıfı</label><select id="f_cgs"><option value="">Fark etmez</option><option value="p2a">P2A</option><option value="p4a">P4A</option><option value="p5a">P5A</option><option value="p6b">P6B</option></select></div><!-- URUN-KONFIG-CAM-GUV -->
+      <div><label for="f_cgs" title="EN 356">Cam Güvenlik Sınıfı</label><select id="f_cgs"><option value="">Fark etmez</option><option value="p2a">P2A</option><option value="p2a2" title="İç ve dış cam P2A lamine">P2A iç ve dış</option><!-- URUN-KONFIG-P2A-IKI --><option value="p4a">P4A</option><option value="p5a">P5A</option><option value="p6b">P6B</option></select></div><!-- URUN-KONFIG-CAM-GUV -->
       <div><label for="f_tmp">Temper</label><select id="f_tmp"><option value="">Fark etmez</option><option value="1">Var</option><option value="0">Yok</option></select></div>
       <div><label for="f_dog">Doğrama Tipi</label><select id="f_dog"><option value="pencere">Pencere</option><option value="kapi">Kapı</option><option value="cephe">Cephe</option></select></div>
     </div>
@@ -347,7 +347,8 @@ function ekUygun(r,ek){ const C=r.C, ad=String(C.komb||C.c||""), P=camKat(C);
   if(ek.yng==="60"&&!/EI\s*60/i.test(ad)) return false;
   if(ek.guv==="rc2"&&!(P&&P.some(p=>p.lam&&p.pvb>=1.52-1e-9))) return false; /* URUN-KONFIG-PSINIF (05.11.2026, Orhan Bulut): P4A = 1,52 mm (44.4) */ /* URUN-KONFIG-RC2-P4A (22.10.2026, Melih): CR2/RC2 → P4A, lamine ≥ 2,28 mm; RC2N kısıtsız */
   /* URUN-KONFIG-CAM-GUV (22.10.2026, Melih): EN 356 cam güvenlik sınıfı — P2A lamine ≥ 0,76 mm, P4A ≥ 2,28 mm, P5A ≥ 3,04 mm, P6B ≥ 3,04 mm ve o lamine camın her katı ≥ 6 mm */
-  if(ek.cgs){ const t={p2a:0.76,p4a:1.52,p5a:2.28,p6b:3.04}[ek.cgs]; /* URUN-KONFIG-PSINIF: P2A 44.2 (0,76) · P4A 44.4 (1,52) · P5A 44.6 (2,28) · P6B x.8 (3,04) */
+  if(ek.cgs==="p2a2"){ if(!(P&&P.length>1&&[P[0],P[P.length-1]].every(p=>p.lam&&p.pvb>=0.76-1e-9))) return false; } /* URUN-KONFIG-P2A-IKI (02.12.2026, Melih): P2A iç ve dış → ilk ve son cam ikisi de lamine ≥ 0,76 mm PVB */
+  else if(ek.cgs){ const t={p2a:0.76,p4a:1.52,p5a:2.28,p6b:3.04}[ek.cgs]; /* URUN-KONFIG-PSINIF: P2A 44.2 (0,76) · P4A 44.4 (1,52) · P5A 44.6 (2,28) · P6B x.8 (3,04) */
     if(!(P&&P.some(p=>p.lam&&p.pvb>=t-1e-9&&(ek.cgs!=="p6b"||p.kat>=6)))) return false; }
   if(ek.tmp==="1"&&!/temper/i.test(ad)) return false;
   if(ek.tmp==="0"&&/temper/i.test(ad)) return false;
