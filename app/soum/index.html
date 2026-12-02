@@ -980,10 +980,10 @@ function pozFiltreKur(el){ const tb=el.querySelector("table>tbody"), hr=el.query
   const fr=document.createElement("tr"); fr.setAttribute("data-pzf","1");
   for(let c=0;c<n;c++){ const th=document.createElement("th"); if(hr.cells[c].classList.contains("ekc")) th.className="ekc"; const s=document.createElement("select"); s.style.cssText="width:100%;min-width:6ch;font-size:11px;padding:1px"; s.title="Excel gibi başlık filtresi"; const k=ad(c);
     const doldur=()=>{ const V=[...new Set([...tb.querySelectorAll("tr[data-i]")].map(tr=>pzDeger(tr.cells[c])).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr",{numeric:true})), f=S.pzF[k]||"";
-      s.innerHTML='<option value="">(Tümü)</option>'+V.map(v=>'<option value="'+esc(v)+'"'+(v===f?' selected':'')+'>'+esc(v.slice(0,40))+'</option>').join("")+'<option value="\u0001"'+(f==="\u0001"?' selected':'')+'>(Boş)</option>'; s.style.background=f?"#fff3c4":""; };
-    doldur(); s.onfocus=doldur; s.onmousedown=doldur; s.onchange=()=>{ if(s.value) S.pzF[k]=s.value; else delete S.pzF[k]; s.style.background=s.value?"#fff3c4":""; pozFiltre(el); };
+      const h='<option value="">(Tümü)</option>'+V.map(v=>'<option value="'+esc(v)+'"'+(v===f?' selected':'')+'>'+esc(v.slice(0,40))+'</option>').join("")+'<option value="\u0001"'+(f==="\u0001"?' selected':'')+'>(Boş)</option>'; if(s._h!==h){ s.innerHTML=h; s._h=h; } s.style.background=f?"#fff3c4":""; }; /* SOUM-261202-MKB42-FILTRE: liste değişmediyse açılırken yeniden kurulmaz (açılan liste kapanıp seçim düşmesin) */
+    s._d=doldur; doldur(); s.onfocus=doldur; s.onmousedown=doldur; s.onchange=()=>{ if(s.value) S.pzF[k]=s.value; else delete S.pzF[k]; s.style.background=s.value?"#fff3c4":""; pozFiltre(el); };
     th.appendChild(s); fr.appendChild(th); }
-  hr.after(fr); const ust=()=>{ const h=hr.getBoundingClientRect().height; fr.querySelectorAll("th").forEach(t=>t.style.top=h+"px"); }; ust(); el.addEventListener("scroll",ust,{once:true}); pozFiltre(el); }
+  hr.after(fr); tb.addEventListener("change",e=>{ if(e.target&&e.target.closest&&e.target.closest("tr[data-pzf]")) return; fr.querySelectorAll("select").forEach(x=>{ try{ x._d&&x._d(); }catch(_){} }); }); /* SOUM-261202-MKB42-FILTRE: veri değişince filtre listeleri önceden yenilenir */ const ust=()=>{ const h=hr.getBoundingClientRect().height; fr.querySelectorAll("th").forEach(t=>t.style.top=h+"px"); }; ust(); el.addEventListener("scroll",ust,{once:true}); pozFiltre(el); }
 /* SOUM-261126-MKB10-BD (26.11.2026, Melike Başaran): Notes metinlerinde Excel benzeri bul / değiştir (büyük/küçük harf duyarlı, tüm pozlar) */
 function bulDegistir(){ const b=prompt("Notes'ta aranacak metin:"); if(b==null||b==="") return; const y=prompt("«"+b+"» yerine yazılacak metin (boş = sil):",""); if(y==null) return; let n=0, pz=0;
   S.poz.forEach(p=>{ const t=String(notMetin(p)||""); const c=t.split(b).length-1; if(!c) return; const yeni=t.split(b).join(y); if(xlYasakMi()){ try{ gerekceKaydet(p,{g:"Bul / Değiştir: «"+b+"» → «"+y+"»",eski:t},yeni); }catch(e){} } p.notElle=yeni; n+=c; pz++; });
@@ -2176,8 +2176,10 @@ function syFiltre(kutu){ const tb=kutu.querySelector("tbody"); if(!tb) return; [
   tr.style.display=Object.keys(S.syF).every(k=>{ const f=S.syF[k], v=String(r[k]||"").trim(); return !f||(f==="\u0001"?!v:v===f); })?"":"none"; }); }
 function syFiltreKur(kutu){ kutu.querySelectorAll("[data-syf]").forEach(s=>{ const k=s.dataset.syf;
   const doldur=()=>{ const V=[...new Set((S.sayim||[]).map(r=>String((r||{})[k]||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"tr",{numeric:true})), f=S.syF[k]||"";
-    s.innerHTML='<option value="">(Tümü)</option>'+V.map(v=>'<option value="'+esc(v)+'"'+(v===f?' selected':'')+'>'+esc(v)+'</option>').join("")+'<option value="\u0001"'+(f==="\u0001"?' selected':'')+'>(Boş)</option>'; s.style.background=f?"#fff3c4":""; };
-  doldur(); s.onfocus=doldur; s.onmousedown=doldur; s.onchange=()=>{ S.syF[k]=s.value; s.style.background=s.value?"#fff3c4":""; syFiltre(kutu); }; }); syFiltre(kutu); }
+    const h='<option value="">(Tümü)</option>'+V.map(v=>'<option value="'+esc(v)+'"'+(v===f?' selected':'')+'>'+esc(v)+'</option>').join("")+'<option value="\u0001"'+(f==="\u0001"?' selected':'')+'>(Boş)</option>'; if(s._h!==h){ s.innerHTML=h; s._h=h; } s.style.background=f?"#fff3c4":""; }; /* SOUM-261202-MKB42-FILTRE */
+  s._d=doldur; doldur(); s.onfocus=doldur; s.onmousedown=doldur; s.onchange=()=>{ S.syF[k]=s.value; s.style.background=s.value?"#fff3c4":""; syFiltre(kutu); }; });
+  const tb=kutu.querySelector("tbody"); if(tb&&!tb._syfD){ tb._syfD=1; tb.addEventListener("change",()=>kutu.querySelectorAll("[data-syf]").forEach(x=>{ try{ x._d&&x._d(); }catch(_){} })); } /* SOUM-261202-MKB42-FILTRE */
+  syFiltre(kutu); }
 function sayimTablo(){ const R=(S.sayim||[]).filter(sayimDolu); if(!R.length) return "";
   return '<h2>Sayım</h2><table><thead><tr>'+SAYIM.map(([k,t])=>'<th>'+esc(SY_DUZ.includes(k)?syAd(k,t):t)+'</th>').join("") /* SOUM-261120-MKB2-SY */+'</tr></thead><tbody>'+R.map(r=>'<tr>'+SAYIM.map(([k])=>'<td>'+esc(r[k]||"")+'</td>').join("")+'</tr>').join("")+'</tbody></table>'; }
 /* SOUM-261130-MKB22-SYPDF (30.11.2026, Melike Başaran; ONAY-MKB-OTO): Proje bilgileri / Sayım altında Kaydet yanında «Sayım PDF» — Sayım tablosu Arbor antetli PDF olarak iner.
