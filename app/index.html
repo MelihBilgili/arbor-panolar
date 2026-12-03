@@ -798,7 +798,7 @@ async function grGundem(){
       pem=pem.filter(r=>{ const n=Number(r.kod); return !(sv[n]||/sevk edildi/i.test(sd[n]||"") /* GIRIS-SEVK-EDILDI: "3 Sevke Hazır" gizlenmez */); }); } }catch(e){}
   const mbRows=mb.map(r=>`<tr data-id="${r.id}"><td class="kod ged" data-f="kod" data-type="text">${esc(r.kod)}</td><td class="ged" data-f="konu" data-type="text">${esc(r.konu)}</td><td><button class="del" title="Kapat (sil)" data-id="${r.id}">✕</button></td></tr>`).join("");
   el.innerHTML=`<div class="ag-wrap">`
-    +(`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">`+(`<div class="scroll"><table class="gnb"><thead><tr><th>Kod</th><th>Konu</th><th></th></tr></thead><tbody>${mbRows}${grAgAddRow("MB",false)}</tbody></table></div>`)+`<div style="display:flex;flex-direction:column;gap:16px;min-width:0">`+(primH||"")+`<div id="gr-situyk"></div></div></div>`)   /* SITU-YUKLEME · GIRIS-SITU-ALT (23.11.2026, Melih): Situ tablosu Prim şartını sağlayan tablosunun altında */
+    +(`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">`+(`<div class="scroll"><table class="gnb"><thead><tr><th>Kod</th><th>Konu</th><th></th></tr></thead><tbody>${mbRows}${grAgAddRow("MB",false)}</tbody></table></div>`)+`<div style="display:flex;flex-direction:column;gap:16px;min-width:0">`+(primH||"")+`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div id="gr-situyk"></div><div id="gr-uretk"></div></div></div></div>`) /* URETIM-TAKIP-KONTROL */   /* SITU-YUKLEME · GIRIS-SITU-ALT (23.11.2026, Melih): Situ tablosu Prim şartını sağlayan tablosunun altında */
     +`</div>`; /* GIRIS-ACIL-SAHSI: PEM tablosu Acil yüklemelere birleşti */
   grAcilSahsi(pem);
   el.querySelectorAll(".del").forEach(b=>b.onclick=()=>delGundem(b.dataset.id));
@@ -823,6 +823,44 @@ async function grGundem(){
       alert(J.L.length+" kişinin primi işlendi."); location.reload(); }; }
   grAgBagla(el); /* GIRIS-GUNDEM-BANT: MB ekleme satırı */
   try{ if(window.SITUYK) SITUYK.render(document.getElementById("gr-situyk"),{sb:sb,kim:()=>"MB"}); }catch(e){}   /* SITU-YUKLEME */
+  try{ grUretimTakipKontrol(); }catch(e){}   /* URETIM-TAKIP-KONTROL */
+}
+/* URETIM-TAKIP-KONTROL (03.12.2026, Melih): 07.12.2026 Pzt'den sonra ERP'de 4.1+ durumuna giren projeler Üretim takip uygulamasında
+   (Apps Script, URETIM_TAKIP_URL) siyah satırla görünmeli. Kontrol her gün 13:00 Claude zamanlanmış görevi (Melih'in Chrome'u) →
+   uretim_takip_kontrol (sonuc siyah/gri/yok) + uretim_takip_kontrol_durum (son deneme/başarı/hata, yeniden_dene_at).
+   Hedef listesi rpc uretim_takip_hedef(). Gri/yok satırlar ve erişim sorunu Giriş'te Situ Yapılmamış bloğunun sağında; «Yeniden dene» isteği saat başı işlenir. */
+async function grUretimTakipKontrol(){
+  const el=document.getElementById("gr-uretk"); if(!el) return;
+  const [d,h]=await Promise.all([sb.from("uretim_takip_kontrol_durum").select("*").eq("id",1).maybeSingle(), sb.rpc("uretim_takip_hedef")]);
+  const D=(d&&d.data)||{}, H=(h&&h.data)||[];
+  const tz=t=>t?new Date(t).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+  const ist=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"}));
+  const esik=new Date(ist); esik.setHours(13,0,0,0); if(ist.getHours()*60+ist.getMinutes()<13*60+45) esik.setDate(esik.getDate()-1); /* son beklenen kontrol */
+  const basla=new Date(2026,11,7,13,45);
+  const sonB=D.son_basarili_at?new Date(new Date(D.son_basarili_at).toLocaleString("en-US",{timeZone:"Europe/Istanbul"})):null;
+  const eski=ist>=basla && (!sonB || sonB<esik);
+  const hatali=D.basarili===false;
+  const bekl=D.yeniden_dene_at && (!D.son_deneme_at || new Date(D.yeniden_dene_at)>new Date(D.son_deneme_at));
+  const sor=H.filter(r=>r.sonuc==="gri"||r.sonuc==="yok");
+  let x="";
+  if(hatali||eski){
+    const neden=hatali?("Üretim takip sayfasına ulaşılamadı"+(D.hata?": "+esc(D.hata):"")+" ("+tz(D.son_deneme_at)+")"):("Günlük 13:00 kontrolü yapılamadı · son başarılı kontrol: "+tz(D.son_basarili_at));
+    x+=`<div class="syk-not" style="margin:0 0 6px">${neden}</div>`
+      +(bekl?`<div class="muted" style="font-size:11.5px">Yeniden deneme istendi (${tz(D.yeniden_dene_at)}); saat başı işlenir.</div>`
+            :`<button class="syk-btn" id="gr-uretk-dene">Yeniden dene</button>`);
+  }
+  if(sor.length){
+    x+=`<table style="margin-top:6px"><thead><tr><th>Proje</th><th>ERP No</th><th>ERP Durumu</th><th>4.1+</th><th>Üretim takipte</th></tr></thead><tbody>`
+      +sor.map(r=>`<tr class="syk-acik"><td title="${esc(r.not_||"")}">${esc(r.proje_adi||"")}</td><td>${esc(String(r.proje_no||"").replace(/^PRJ-/,""))}</td><td>${esc(r.proje_durumu||"")}</td><td>${r.ilk_41?esc(String(r.ilk_41).slice(0,10).split("-").reverse().join(".")):""}</td><td>${r.sonuc==="gri"?"Gri satır (uygulamada karşılığı yok)":"Hiç görünmüyor"}</td></tr>`).join("")
+      +`</tbody></table>`;
+  }
+  if(!x){ el.innerHTML=(D.son_basarili_at?`<div class="muted" style="font-size:11px">Üretim takip kontrolü: sorun yok · ${tz(D.son_basarili_at)}</div>`:""); return; }
+  el.innerHTML=`<div class="syk"><h3>Üretim Takip Kontrolü <span class="muted" style="font-weight:400;font-size:11px">(07.12 sonrası 4.1+ projeler · son kontrol ${tz(D.son_basarili_at)})</span></h3>${x}</div>`;
+  const bt=document.getElementById("gr-uretk-dene");
+  if(bt) bt.onclick=async()=>{ bt.disabled=true; bt.textContent="İstek gönderiliyor…";
+    const {error}=await sb.from("uretim_takip_kontrol_durum").update({yeniden_dene_at:new Date().toISOString()}).eq("id",1);
+    if(error){ alert("Hata: "+error.message); bt.disabled=false; bt.textContent="Yeniden dene"; return; }
+    grUretimTakipKontrol(); };
 }
 /* GIRIS-GUNDEM-BANT (18.11.2026, Melih): Gündem panosu (sekmesi) kaldırıldı. ARGE hariç tüm blokları — BAHÇE, PRJ, diğer İlgili grupları, SÖ —
    Giriş'te MB gündemin altında kapalı açılır bant (details); her bantta satır ekleme satırı (SÖ ERP-türevi, satır eklenmez). En altta "Yeni İlgili"
