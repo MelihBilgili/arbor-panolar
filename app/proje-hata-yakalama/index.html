@@ -53,6 +53,7 @@
   tfoot td{background:#e8edf3;border-top:2px solid #16324f;padding:3px 6px;font-size:11.5px}
   td.n{text-align:right}
   input.prm{font:inherit;text-align:right;border:1px solid #cdd6df;border-radius:4px;padding:1px 3px;background:#fffbe6}
+.dk-eski{margin-top:8px;font-size:12px}.dk-eski summary{cursor:pointer;color:#16324f;font-weight:600;padding:3px 0}.dk-eski table{opacity:.75} /* ETUT-HATA-DONEM */
 </style>
 </head>
 <body>
@@ -170,7 +171,15 @@ const num=v=>Number(v)||0;
 const D={hata:[],pers:[],yuk:[],mem:[],dk:[]}; const P={}; let KID={};  /* ETUT-KIDEM: etut_personel.id → kıdem (yıl), Personel panosu (maas_prim) */
 const kid=p=>KID[p.id];
 const TBL={hatalar:"etut_hata",etut:"etut_hata",icmal:"etut_personel",yuk:"etut_proje_yuk",mem:"etut_memnuniyet",dk:"etut_dk"};
-const rowsOf=id=>id==="hatalar"?D.hata.filter(r=>r.sayfa!=="etut"):id==="etut"?D.hata.filter(r=>r.sayfa==="proje") /* PROJE-HATA-YAKALAMA */:id==="icmal"?D.pers:D[id];
+const HD_TUM=()=>D.hata.filter(r=>r.sayfa==="proje");
+/* ETUT-HATA-DONEM (03.12.2026): hata satırları aya bağlı (etut_hata.donem YYYY-AA); güncel dönem = en yeni ay, yeni ay o ayın ilk satırı girilince başlar; önceki aylar blok altında kapalı ve salt okunur */
+const HD_SON=()=>D.hata.reduce((m,r)=>r.donem&&r.donem>m?r.donem:m,"");
+const hdG=r=>!r.donem||r.donem===HD_SON();
+function hataEskiHTML(){ const s=HD_SON(), E=HD_TUM().filter(r=>r.donem&&r.donem!==s).sort((a,b)=>String(b.donem).localeCompare(String(a.donem))||String(a.tarih||"").localeCompare(String(b.tarih||""))||a.id-b.id); if(!E.length) return "";
+  const K=[{k:"donem",h:"Dönem"},{k:"sayfa",h:"Kaynak"},{k:"pgd",h:"PGD"},{k:"part",h:"Part"},{k:"tarih",h:"Tarih",t:"d"},{k:"yapan",h:"Hatayı Yapan"},{k:"yakalayan",h:"Hatayı Yakalayan"},{k:"hata",h:"Hata"},{k:"aksetti",h:"Müşteriye ya da Üretime|Aksetti mi?"}];
+  const v=(c,r)=>c.k==="sayfa"?(r.sayfa==="proje"?"Proje":"Etüt"):c.t==="d"?fmtD(r[c.k]):c.t==="n"?fmtN(r[c.k],0):(r[c.k]==null?"":r[c.k]);
+  return `<details class="dk-eski"${window._hdEskiAcik?" open":""} ontoggle="window._hdEskiAcik=this.open"><summary>Önceki aylar · ${E.length} kayıt (salt okunur)</summary><div class="cl-wrap"><table><thead><tr>${K.map(c=>`<th${c.t==="n"?' class="n"':""}>${esc(c.h).replace("|","<br>")}</th>`).join("")}</tr></thead><tbody>${E.map(r=>"<tr>"+K.map(c=>`<td${c.t==="n"?' class="n"':""}${c.k==="hata"?' style="white-space:pre-wrap;min-width:40ch"':""}>${esc(String(v(c,r)))}</td>`).join("")+"</tr>").join("")}</tbody></table></div></details>`; }
+const rowsOf=id=>id==="hatalar"?D.hata.filter(r=>r.sayfa!=="etut"):id==="etut"?D.hata.filter(r=>(r.sayfa==="proje")&&hdG(r)) /* ETUT-HATA-DONEM */ /* PROJE-HATA-YAKALAMA */:id==="icmal"?D.pers:D[id];
 /* kişi eşleşmesi: ilk ad, metin içinde bağımsız kelime (Hatayı Yapan / Yakalayan serbest metin) */
 const ilk=p=>String(p.ad||"").trim().split(/\s+/)[0].toLocaleLowerCase("tr");
 const icerir=(txt,p)=>{ const f=ilk(p); if(!f) return false; const t=" "+String(txt||"").toLocaleLowerCase("tr")+" ";
@@ -205,7 +214,7 @@ const TABS=[
   baslik:"Etüt ve Proje birimlerinin ilgili dönem zarfında yaptığı tüm hatalar aşağıdaki tabloya kaydedilir.",
   not:`<b>Hata Puanı:</b><br>10 puanlık örnek hata: P522 numaralı pozda müşteri poz numarası hatalı girilmiştir. Kendi içimizde düzeltilmiştir.<br>
    100 puanlık örnek hata: HSP ölçüleri yanlıştır. Müşteri tarafından düzeltilmiştir.<br>Yapılan yeni hatalar yukarıdaki örneklerle mukayese edilerek puanlanır.`},
- {id:"etut",ad:"Hata Yakalama",req:"hata",fixed:{sayfa:"proje"},cols:()=>[/* ETUT-YAKALAMA-PUANSIZ (06.10.2026): Hata/Başarı Puanı Etüt-Proje Hataları'nda girilir */...HATA_COLS,/* ETUT-YAKALAMA-AKSETTI (13.10.2026) */{k:"aksetti",h:"Müşteriye ya da Üretime|Aksetti mi?",t:"s",w:18,o:AKS_OPTS}]},
+ {id:"etut",ad:"Hata Yakalama",alt:()=>hataEskiHTML(),req:"hata",fixed:{sayfa:"proje"},cols:()=>[/* ETUT-YAKALAMA-PUANSIZ (06.10.2026): Hata/Başarı Puanı Etüt-Proje Hataları'nda girilir */...HATA_COLS,/* ETUT-YAKALAMA-AKSETTI (13.10.2026) */{k:"aksetti",h:"Müşteriye ya da Üretime|Aksetti mi?",t:"s",w:18,o:AKS_OPTS}]},
  {id:"yuk",ad:"Proje Yükü",req:"proje",cols:()=>[{k:"proje",h:"PGD",t:"t",w:24,sap:1},{k:"part",h:"Part",t:"t",w:12},
    ...D.pers.filter(p=>p.kisa).map(p=>({k:"yuk."+p.kisa,h:p.kisa,t:"n",w:4,tt:p.ad})),{k:"zorluk",h:"Proje|Zorluğu",t:"n",w:5},
    ...D.pers.filter(p=>p.kisa).map(p=>({h:p.kisa,t:"c",d:0,z:1,tt:p.ad+" — zorluğa göre oranlanmış",f:r=>((r.yuk||{})[p.kisa]==null||(r.yuk||{})[p.kisa]==="")?null:zk(r)*num(r.yuk[p.kisa])}))],
@@ -266,7 +275,7 @@ function blokHTML(T){
   /* ETUT-BOS-SATIR: en altta daima boş satır; zorunlu alan girilince kaydedilir */
   const nw='<tr class="cl-new">'+C.map(c=>cell(c,null)).join("")+'<td></td></tr>';
   return `<section class="blk" data-blk="${T.id}"><h2>${esc(T.ad)} <span class="say">${R.length} kayıt</span></h2>${T.baslik?`<div class="bas">${esc(T.baslik)}</div>`:""}
-    <div class="cl-wrap"><table><thead>${head}</thead><tbody>${body}${nw}</tbody>${T.foot?"<tfoot>"+T.foot()+"</tfoot>":""}</table></div>${T.not?`<div class="puan">${T.not}</div>`:""}</section>`;
+    <div class="cl-wrap"><table><thead>${head}</thead><tbody>${body}${nw}</tbody>${T.foot?"<tfoot>"+T.foot()+"</tfoot>":""}</table></div>${T.not?`<div class="puan">${T.not}</div>`:""}${T.alt?T.alt():""}</section>`;
 }
 function render(){
   const ae=document.activeElement, odak=ae&&ae.dataset&&(ae.dataset.k||ae.dataset.param)?{k:ae.dataset.k,p:ae.dataset.param,id:ae.dataset.id,nw:ae.dataset.new,b:(ae.closest("[data-blk]")||{dataset:{}}).dataset.blk}:null;
