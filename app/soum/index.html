@@ -851,7 +851,7 @@ function dpEsle(pozlar,dpgf){
 }
 
 /* ---------------- oku ---------------- */
-async function oku(){
+async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
   const eskiPoz=(S.poz||[]).slice(), eskiEk=(S.ekstra||[]).slice(); /* SOUM-261127-MKB16-KORU */
   if(!(S.kaynak&&S.kaynak.pnSadece)) S.kaynak=null; /* SOUM-DUZENLEYEN */ /* SOUM-261130-MKB19: Pencad'siz kaydedilen Proje bilgileri formu Pencad okununca aynı kayıt olarak sürer */
   const d=r=>S.dosya.find(x=>x.rol===r);
@@ -1538,7 +1538,10 @@ async function klasorSec(){
   catch(e){ durum("Klasör okunamadı: "+esc(e.message||e),"hata"); } }
 /* SOUM-YD-SECIM (17.11.2026, Melike Başaran talebi, Melih onayı): yeni teklif öncesi YD1/YD2 "Teklif Bekleniyor" proje seçimi (RPC soum_yd_bekleyen);
    seçilen satır Proje ismi/Şirket/ilgili alanlarını doldurur ve arşive yd_satir_id olarak yazılır. Seçim tıklaması klasör seçiciyi de açar (kullanıcı hareketi korunur). */
-S.ydSec=null;
+S.ydSec=null; S.ydIdK=null;
+/* SOUM-261203-YDZORUNLU (03.12.2026, Melih): teklif sıfırdan oluşturulamaz; her kayıt/okuma/Excel bir YD1/YD2 satırına bağlı olmalı (seçim ya da arşivden açılan kaydın yd_satir_id'si). */
+function ydId(){ return (S.ydSec&&S.ydSec.id)||S.ydIdK||null; }
+function ydZorunlu(){ if(ydId()) return true; durum("Teklif yalnız YD Satış 1/2'deki bir proje satırı için hazırlanabilir. Açılan listeden projeyi seçiniz; listede yoksa önce YD Satış formunda proje satırını açtırınız.","hata"); ydSecAc(); return false; }
 /* SOUM-261118-NGKORU (18.11.2026, Melike Başaran): kayıtlı/devam eden formda (pozlar dolu) aynı proje yeniden seçilirse (ör. Pencad'i yeniden okumak için) not görselleri, Sayım ve Proje bilgileri silinmez;
    yalnız yeni ya da farklı proje seçiminde sıfırlanır. YD seçimi Formu kaydet JSON'una (ydSec) girer, Formu aç ile geri gelir. */
 function ydSifir(id){ const ayni=((S.poz&&S.poz.length)||(S.kaynak&&S.kaynak.pnSadece))&&(S.ydSec?String(S.ydSec.id)===String(id):true); /* SOUM-261130-MKB19 */ if(ayni) return; S.kf=null; S.sayim=[]; S.notGorsel={notlar:[],etut:[]}; S.camSecim=null; try{ csCiz(); }catch(e){} /* SOUM-261130-MKB20 */ }
@@ -1547,13 +1550,12 @@ async function ydSecAc(){
   const ov=document.createElement("div"); ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:10003";
   ov.innerHTML='<div style="background:#fff;border-radius:10px;padding:14px 16px;width:min(820px,95vw);max-height:85vh;display:flex;flex-direction:column"><div style="display:flex;align-items:center;margin-bottom:8px"><b>Teklif hazırlanacak proje (Teklif Bekleniyor)</b><span style="flex:1"></span><button type="button" data-x style="border:0;background:none;font-size:18px;cursor:pointer">✕</button></div>'
    +'<input data-q placeholder="Proje, müşteri…" style="padding:6px 8px;border:1px solid #cdd6df;border-radius:6px;margin-bottom:8px;font:inherit"><div data-l style="overflow:auto;flex:1"></div>'
-   +'<div style="margin-top:8px;display:flex;gap:8px"><button type="button" class="btn2" data-yok>Listede yok — devam et</button></div></div>';
+   +'<div class="mini" style="margin-top:8px">Proje listede yoksa önce YD Satış 1/2 formunda proje satırını açtırınız; teklif sıfırdan oluşturulamaz.</div></div>'; /* SOUM-261203-YDZORUNLU */
   document.body.appendChild(ov); const kap=()=>ov.remove(); ov.querySelector("[data-x]").onclick=kap;
   const q=ov.querySelector("[data-q]"), Lel=ov.querySelector("[data-l]");
   const ciz=()=>{ const w=nrmTxt(q.value).split(" ").filter(Boolean); const M=L.filter(r=>{ const t=nrmTxt([r.blok,r.proje,r.musteri].join(" ")); return w.every(k=>t.includes(k)); });
     Lel.innerHTML=M.length?'<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="text-align:left;background:#f2f5f8"><th style="padding:4px">Blok</th><th>Proje</th><th>Müşteri</th><th></th></tr></thead><tbody>'+M.map(r=>'<tr style="border-top:1px solid #e3e8ee"><td style="padding:4px">'+esc(r.blok)+'</td><td>'+esc(r.proje||"")+'</td><td>'+esc(r.musteri||"")+'</td><td style="text-align:right"><button type="button" class="btn2" data-s="'+r.id+'">Seç</button></td></tr>').join("")+'</tbody></table>':'<div class="mini">"Teklif Bekleniyor" durumunda proje yok.</div>';
-    Lel.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{ ydSifir(b.dataset.s); S.ydSec=L.find(r=>String(r.id)===b.dataset.s)||null; ngCiz(); kap(); kfAc(true); /* SOUM-261118-NGKORU */ /* SOUM-KESIF-FORM */ }); };
-  ov.querySelector("[data-yok]").onclick=()=>{ ydSifir(null); S.ydSec=null; ngCiz(); kap(); kfAc(true); }; /* SOUM-261118-NGKORU */ /* SOUM-KESIF-FORM */
+    Lel.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{ ydSifir(b.dataset.s); S.ydSec=L.find(r=>String(r.id)===b.dataset.s)||null; S.ydIdK=null; ngCiz(); kap(); kfAc(true); /* SOUM-261118-NGKORU */ /* SOUM-KESIF-FORM */ }); };
   q.oninput=ciz; ciz(); q.focus();
 }
 $("btnKlasor").onclick=ydSecAc; $("btnKlasorSec").onclick=()=>{ try{ if(S.pbYaz) S.pbYaz(); }catch(e){} klasorSec(); }; $("btnPbKaydet").onclick=async()=>{ if(S.pbKaydet) await S.pbKaydet(); else await formKaydet({pb:1}); }; /* SOUM-261202-MKB39 */
@@ -1568,7 +1570,7 @@ function pnKapi(f){ return function(){ if(S.poz.length){ const L=pnEksik(); if(L
   durum("İndirmeden önce 6 · Proje Notu'ndaki tüm alanlar doldurulmalı (uygulanmıyorsa \"-\" yazınız). Boş: "+ad.map(esc).join(", "),"hata");
   alert("İndirmeden önce 6 · Proje Notu'ndaki tüm alanlar doldurulmalı (uygulanmıyorsa \"-\" yazınız).\n\nBoş alanlar: "+ad.join(", "));
   L[0].scrollIntoView({block:"center"}); L[0].focus(); return; } } return f.apply(this,arguments); }; }
-$("btnOku").onclick=oku; $("btnExcel").onclick=pnKapi(iskKapi(excelYap)); /* SOUM-ISK-ONAY */
+$("btnOku").onclick=oku; { const xh=pnKapi(iskKapi(excelYap)); $("btnExcel").onclick=function(){ if(!ydZorunlu()) return; return xh.apply(this,arguments); }; } /* SOUM-261203-YDZORUNLU */ /* SOUM-ISK-ONAY */
 /* SOUM-XL-YETKI (17.11.2026, Melih onayı; Melike Başaran talebi 16.11): "Excel'i indir" ve arşivdeki "Excel" düğmesi AN Ayşe Nurçin, AYO Ayşenur Özdemir, OKA Okan Altun'da gizli (yalnız arayüz kısıtı). */
 var XL_YASAK=["AN","AYO","OKA"];
 function xlKisi(){ try{ return (typeof ARB_EMAIL!=="undefined"&&window.ARB_KISI_AL&&ARB_KISI_AL(ARB_EMAIL))||null; }catch(e){ return null; } }
@@ -1707,7 +1709,7 @@ async function iskTalepGonder(b){ const a=$("iskAcik"), t=String((a&&a.value)||"
   if(!S.poz.length||!H||H.X2==null){ durum("Önce Pencad raporunu okutunuz.","hata"); return; }
   if(b) b.disabled=true; durum("Onay talebi gönderiliyor…");
   const m=$("f_kat").dataset.elle||"", FL=fyListe();
-  const body={islem:"talep",kisi_kod:iskKod(),kisi_ad:(iskKisi()||{}).ad||"",proje:$("f_proje").value,firma:$("f_firma").value,ilgili:$("f_ilgili").value,ref:$("f_ref").value,yd_satir_id:(S.ydSec&&S.ydSec.id)||null,
+  const body={islem:"talep",kisi_kod:iskKod(),kisi_ad:(iskKisi()||{}).ad||"",proje:$("f_proje").value,firma:$("f_firma").value,ilgili:$("f_ilgili").value,ref:$("f_ref").value,yd_satir_id:ydId(),
     para_birimi:GBP()?"GBP":"EUR",kur:H.K,brut:n2(H.brut),hesaplanan:S.iskHes,talep:H.X2,toplam:n2(H.genel),aciklama:t,onceki_id:S.iskId||null,degisiklikler:FL};
   try{ const {data,error}=await SB.functions.invoke("soum-iskonto-onay",{body}); if(error||!data||!data.ok) throw new Error((data&&data.hata)||(error&&error.message)||"bilinmeyen hata");
     S.iskId=data.id; S.iskAcik=t; S.fyBek=FL.length?FL.join(" | "):null; $("iskPanel").dataset.acik=""; if(m==="1"||m==="bekliyor") $("f_kat").dataset.elle="bekliyor"; hesapla(); iskBantYenile();
@@ -1750,7 +1752,7 @@ async function arsivKaydet(ad,buf,tar){
     const k=(typeof ARB_EMAIL!=="undefined"&&window.ARB_KISI_AL&&ARB_KISI_AL(ARB_EMAIL))||null;
     const rec={...duzBilgi(),proje:$("f_proje").value,firma:$("f_firma").value,ilgili:$("f_ilgili").value,ref:$("f_ref").value,
       dil:DIL(),bolge:$("f_bolge").value,tarih:tar.toISOString().slice(0,10),par:$("f_par").value,hazirlayan:$("f_haz").value,revize:($("f_revize")||{}).value==="1",
-      poz_adet:S.poz.length,urun_adet:H.adet,m2:n2(H.m2),toplam:n2(H.toplam),para_birimi:GBP()?"GBP":"EUR",iskonto:H.X2,agac:arsivAgac(),net_montaj_haric:arsivNet(),yd_satir_id:(S.ydSec&&S.ydSec.id)||null,dosya_adi:ad,depo_yolu:yol};
+      poz_adet:S.poz.length,urun_adet:H.adet,m2:n2(H.m2),toplam:n2(H.toplam),para_birimi:GBP()?"GBP":"EUR",iskonto:H.X2,agac:arsivAgac(),net_montaj_haric:arsivNet(),yd_satir_id:ydId(),dosya_adi:ad,depo_yolu:yol};
     const r=await SB.from("soum_teklif").insert(rec); if(r.error) throw r.error;
     $("durum").insertAdjacentHTML("beforeend",' <span class="mini">· Teklif arşivine kaydedildi.</span>'); if($("arsivIc").style.display!=="none") arsivYukle();
   }catch(e){ console.warn("arşiv",e); $("durum").insertAdjacentHTML("beforeend",' <span class="mini" style="color:#b00020">· Arşive kaydedilemedi: '+esc(e.message||e)+'</span>'); } }
@@ -1838,7 +1840,7 @@ function arsivCiz(){ const ust=new Set(ARSIV.filter(x=>x.kaynak_id&&x.form_yolu)
    (form/YYYY/MM/…) ve Teklif arşivine satır (soum_teklif.form_yolu); arşivde "Formu aç" kaydedildiği hâliyle yükler. Her kayıt yeni satırdır (eski sürümler kalır). */
 const FORM_GRUP=["f_proto","f_temoin","f_vitro","f_k_den","f_k_pervaz","f_k_sove"];
 const dosyaTem=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/[^\w.\-]+/g,"_").slice(0,80);
-async function formKaydet(o){ o=o||{}; if(revEksik()) return; if(kayitKilitli()){ durum("Bu teklif müşteriye gönderildi (Tamamlanan Teklifler); revizyon açılmadan yeniden kaydedilemez. Değişiklik için arşivde <b>Revize</b> ile açınız.","uyari"); return; } /* SOUM-261130-MKB19 */ /* SOUM-REVIZE-ARSIV */ nkGonder(true); /* SOUM-261126-MKB9-NOT */
+async function formKaydet(o){ o=o||{}; if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */ if(revEksik()) return; if(kayitKilitli()){ durum("Bu teklif müşteriye gönderildi (Tamamlanan Teklifler); revizyon açılmadan yeniden kaydedilemez. Değişiklik için arşivde <b>Revize</b> ile açınız.","uyari"); return; } /* SOUM-261130-MKB19 */ /* SOUM-REVIZE-ARSIV */ nkGonder(true); /* SOUM-261126-MKB9-NOT */
   if(!S.poz.length&&!o.pb){ durum("Önce Pencad raporunu okuyunuz ya da arşivden bir form açınız.","hata"); return; }
   if(!S.poz.length){ const K=S.kf||{}, y=S.ydSec||{}; if(!$("f_proje").value) $("f_proje").value=K.pn_proje||String(y.proje||"").toUpperCase(); if(!$("f_firma").value) $("f_firma").value=K.pn_firma||y.musteri||""; if(!$("f_proje").value){ durum("Proje ismi boş; Proje bilgilerinde Proje ismini doldurunuz.","hata"); return; } } /* SOUM-261130-MKB19: Pencad'siz Proje bilgileri kaydı */
   hesapla(); /* SOUM-261126-ARSIV-DURUM: mükerrer kayıt engeli */ if(S.kaydKilit){ durum("Kayıt sürüyor, lütfen bekleyiniz…","uyari"); return; } const kSig=[$("f_proje").value,$("f_firma").value,$("f_ref").value,n2(H.toplam),arsivNet()].join("|"); if(S.sonKayit&&S.sonKayit.sig===kSig&&Date.now()-S.sonKayit.t<60000){ durum("Bu form az önce aynı içerikle kaydedildi (<b>F-"+S.sonKayit.no+"</b>); yeni kayıt açılmadı.","uyari"); return; } S.kaydKilit=1; { const bK=$("btnKaydet"); if(bK) bK.disabled=true; } durum("Form kaydediliyor…");
@@ -1857,14 +1859,14 @@ async function formKaydet(o){ o=o||{}; if(revEksik()) return; if(kayitKilitli())
     const k=(typeof ARB_EMAIL!=="undefined"&&window.ARB_KISI_AL&&ARB_KISI_AL(ARB_EMAIL))||null;
     const rec={...duzBilgi(),proje:$("f_proje").value,firma:$("f_firma").value,ilgili:$("f_ilgili").value,ref:$("f_ref").value,
       dil:DIL(),bolge:$("f_bolge").value,tarih:tar.toISOString().slice(0,10),par:$("f_par").value,hazirlayan:$("f_haz").value,revize:($("f_revize")||{}).value==="1",
-      poz_adet:S.poz.length,urun_adet:H.adet,m2:n2(H.m2),toplam:n2(H.toplam),para_birimi:GBP()?"GBP":"EUR",iskonto:H.X2,agac:arsivAgac(),net_montaj_haric:arsivNet(),yd_satir_id:(S.ydSec&&S.ydSec.id)||null,dosya_adi:ad,form_yolu:yol};
+      poz_adet:S.poz.length,urun_adet:H.adet,m2:n2(H.m2),toplam:n2(H.toplam),para_birimi:GBP()?"GBP":"EUR",iskonto:H.X2,agac:arsivAgac(),net_montaj_haric:arsivNet(),yd_satir_id:ydId(),dosya_adi:ad,form_yolu:yol};
     let K0=S.kaynak, uzr=!!(K0&&K0.id&&(String(K0.ref||"")===String(rec.ref||"")||K0.pnSadece)), otoUzr=false; /* SOUM-261130-MKB19 */ if(!uzr&&String(rec.ref||"").trim()){ try{ const q=await SB.from("soum_teklif").select("id,durum,durum_kisi,olusturan_kisi,ref,gecerli").eq("ref",rec.ref).eq("dil",rec.dil).not("form_yolu","is",null).order("id",{ascending:false}).limit(1); const d=q.data&&q.data[0]; if(d&&d.gecerli!==false&&(d.durum||"hazirlandi")==="hazirlandi"&&/düzeltme/i.test(d.durum_kisi||"")){ const a=ARSIV.find(y=>y.id===d.id); K0={id:d.id,formNo:a?formNo(a):d.id,ref:d.ref,durum:"hazirlandi",durumKisi:d.durum_kisi}; uzr=true; otoUzr=true; if(d.olusturan_kisi){ const okod=String(d.olusturan_kisi).split(/\s+[—-]\s+/)[0].trim().toUpperCase(), bkod=String(benAd()).split(/\s+[—-]\s+/)[0].trim().toUpperCase(); rec.olusturan_kisi=d.olusturan_kisi; rec.duzenleyen=okod&&okod!==bkod?benAd():null; } } }catch(e){ console.warn("dzOto",e); } } /* SOUM-261202-MKB38-DUZELTME-UZERINE (02.12.2026, Melike Başaran): düzeltmedeki (Teklif Bekleniyor · düzeltme) formla aynı Ref ve dilde kaydedilen form, arşivden açılmamış olsa da yeni form açmaz, düzeltme formunun üstüne kaydedilir (aynı Form No) */ if(uzr) rec.kaynak_id=K0.id; if(uzr&&K0.durum==="hazirlandi"&&/düzeltme/i.test(K0.durumKisi||"")) rec.durum_kisi=K0.durumKisi; /* SOUM-261202-MKB36-DUZELTME: düzeltme işareti yeni kayda taşınır, Kontrol İste ile kalkar */ /* SOUM-261123-UZERINE (23.11.2026, Melike Başaran): aynı form (aynı Ref) yeniden kaydedilince arşivde yeni satır görünmez, önceki kaydın yerine geçer (eski sürüm veritabanında kalır, listede gizlenir); başkası düzenlediyse Düzenleyen'de görünür */
     const r=await SB.from("soum_teklif").insert(rec).select("id").single(); if(r.error) throw r.error;
     if(rec.duzenleyen&&!otoUzr) duzBildir(rec,J); /* SOUM-DUZENLEYEN */ /* SOUM-261202-MKB38 */ S.kaynak={formNo:(uzr&&(K0.formNo||K0.id))||(r.data&&r.data.id),id:r.data&&r.data.id,olusturan:rec.olusturan_kisi,toplam:rec.toplam,iskonto:rec.iskonto,J,ref:rec.ref||""};
     S.kaynak.pnSadece=!S.poz.length; S.kaynak.durum=(K0&&uzr&&K0.durum)||""; S.kaynak.durumKisi=rec.durum_kisi||""; setTimeout(butonDurum,0); /* SOUM-261202-MKB36-DUZELTME */ kaydetTik(true); /* SOUM-261130-MKB19 */ S.pnotKayit=pnot; S.pcKayit=pencad; S.sonKayit={sig:kSig,t:Date.now(),no:S.kaynak.formNo}; if(!uzr&&r.data) gecerliSor(r.data.id,rec.proje); /* SOUM-261126-ARSIV-DURUM */ durum("Form Teklif arşivine kaydedildi (Form No <b>F-"+S.kaynak.formNo+"</b>): <b>"+esc(ad)+"</b> (arşivde <b>Formu aç</b> ile kaydedildiği hâliyle açılır)"+(uzr?"; önceki kaydın yerine geçti":"")+".","ok"); if($("arsivIc").style.display!=="none") arsivYukle();
   }catch(e){ console.error(e); const mk=/MUKERRER:(\d+)/.exec(String(e.message||e)); if(mk){ const kx=ARSIV.find(x=>String(x.id)===mk[1]); durum("Bu form az önce aynı içerikle kaydedildi (<b>F-"+(kx?formNo(kx):mk[1])+"</b>); yeni kayıt açılmadı.","uyari"); } else durum("Form kaydedilemedi: "+esc(e.message||e),"hata"); kaydetTik(false); } finally{ S.kaydKilit=0; const bK=$("btnKaydet"); if(bK) bK.disabled=false; } } /* SOUM-261126-ARSIV-DURUM */
 async function formAc(r){ if(!r||!r.form_yolu) return; durum("Kayıtlı form açılıyor…");
-  try{ const d=await SB.storage.from("soum-teklif").download(r.form_yolu); if(d.error) throw d.error; const jt=await d.data.text(); formYukle(JSON.parse(jt)); S.kaynak={formNo:formNo(r),id:r.id,olusturan:r.olusturan_kisi||"",toplam:r.toplam,iskonto:r.iskonto,J:JSON.parse(jt),ref:r.ref||"",durum:r.durum||"",durumKisi:r.durum_kisi||"" /* SOUM-261202-MKB36-DUZELTME */,pnSadece:!(+r.poz_adet>0),revize:!!r.revize}; setTimeout(butonDurum,0); /* SOUM-261130-MKB19 */ /* SOUM-DUZENLEYEN */ /* SOUM-261127-MKB14 durum */
+  try{ const d=await SB.storage.from("soum-teklif").download(r.form_yolu); if(d.error) throw d.error; const jt=await d.data.text(); formYukle(JSON.parse(jt)); S.kaynak={formNo:formNo(r),id:r.id,olusturan:r.olusturan_kisi||"",toplam:r.toplam,iskonto:r.iskonto,J:JSON.parse(jt),ref:r.ref||"",durum:r.durum||"",durumKisi:r.durum_kisi||"" /* SOUM-261202-MKB36-DUZELTME */,pnSadece:!(+r.poz_adet>0),revize:!!r.revize}; S.ydIdK=r.yd_satir_id||null; /* SOUM-261203-YDZORUNLU */ setTimeout(butonDurum,0); /* SOUM-261130-MKB19 */ /* SOUM-DUZENLEYEN */ /* SOUM-261127-MKB14 durum */
     durum("Kayıtlı form açıldı: <b>"+esc(r.proje||r.dosya_adi||"")+"</b> · "+esc(new Date(r.olusturma).toLocaleString("tr-TR"))+". Değişiklikten sonra yeniden <b>Formu kaydet</b>'e basınız (arşivdeki kaydın yerine geçer).","ok"); ((($("basGit")||{}).closest&&$("basGit").closest(".kart"))||$("sonuc")).scrollIntoView({behavior:"smooth",block:"start"}); /* SOUM-261202-MKB40-BASGIT (02.12.2026, Melike Başaran): arşivden açılan form «Başlıklara git»ten itibaren gösterilir */ return true; }
   catch(e){ console.error(e); durum("Form açılamadı: "+esc(e.message||e),"hata"); } }
 function formYukle(J){ const X=J.S||{};
