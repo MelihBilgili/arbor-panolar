@@ -394,6 +394,8 @@ load();
         if(o){ if(o.kay!=="Sel-Arb"){ const s=new Set((o.kay+"+"+(r.blok||"")).split("+").filter(Boolean)); o.kay=[...s].sort().join("+"); } if(!o.firma&&r.firma) o.firma=r.firma; return; }
         const n={proje:String(r.proje).trim(),firma:r.firma||"",kay:r.blok||"YD"}; g.set(k,n); out.push(n); });
     }
+    /* PROJE-ORTAK (03.12.2026, Melih): Projeler formundaki tüm projeler de seçilebilir (müşterisiyle) */
+    try{ if(window.ARB_PROJE){ (await window.ARB_PROJE.liste()).forEach(p=>{ const k=N(p.ad); if(!k) return; const o=g.get(k); if(o){ if(!o.firma&&p.mus) o.firma=p.mus; return; } const n={proje:p.ad,firma:p.mus||"",kay:"Projeler"}; g.set(k,n); out.push(n); }); } }catch(e){}
     out.sort((a,b)=>String(a.proje).localeCompare(String(b.proje),"tr"));
     return L[kay]=out;
   }
@@ -424,7 +426,7 @@ load();
         .filter(r=>!t||(String(r.proje)+" "+String(r.firma||"")).toLocaleLowerCase("tr").includes(t));
       ls.innerHTML=rows.length?rows.map(r=>'<label data-p="'+E(r.proje)+'" data-fr="'+E(r.firma||"")+'">'
         +(multi?'<input type="checkbox"'+(sec.has(r.proje)?' checked':'')+'>':'<input type="radio" name="psel"'+(sec.has(r.proje)?' checked':'')+'>')
-        +'<span>'+E(r.proje)+(r.yok?'<span class="yok">('+(kay==="yd"?'listede yok':'Sel-Arb’de yok')+' — eski kayıt)</span>':'<span class="fr">· '+E(r.firma||"")+(kay==="yd"&&r.kay?' · '+E(r.kay):'')+'</span>')+'</span></label>').join("")
+        +'<span>'+E(r.proje)+(r.yok?'<span class="yok">('+(kay==="yd"?'listede yok':'Sel-Arb’de yok')+' — eski kayıt)</span>':'<span class="fr">· '+E(r.firma||"")+((kay==="yd"||r.kay==="Projeler")&&r.kay?' · '+E(r.kay):'')+'</span>')+'</span></label>').join("")
         :'<div style="color:#8a97a4;padding:6px">Eşleşen proje yok.</div>';
       ls.querySelectorAll("label").forEach(lb=>{
         const c=lb.querySelector("input"), p=lb.getAttribute("data-p");
