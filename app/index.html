@@ -479,7 +479,7 @@ async function loadGiris(){
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
-    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
+    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
     <div id="gr-my"></div><!-- MY-FAALIYET / MY-ACIL-GUNDEM-UST: Acil yüklemeler MB gündemin hemen üstünde -->
     <div id="gr-gecmis"></div><!-- GIRIS-GECMIS-HAZIRSIZ -->
     <div id="gr-gundem"></div>
@@ -492,7 +492,7 @@ async function loadGiris(){
     <div id="gr-not" style="margin-top:16px"></div><!-- GIRIS-NOT -->
   </div>`;
   const kor=f=>Promise.resolve().then(f).catch(e=>{ try{ console.warn("Giriş:",e); }catch(_){} });
-  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grGundem),kor(grGecmisHazirsiz),kor(grAgBlok),kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
+  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grObNot),kor(grGundem),kor(grGecmisHazirsiz),kor(grAgBlok),kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
 }
 /* GIRIS-SATIS-BANT (19.11.2026, Melih): Satış panosunun ilk bloğu (Muhtemel/Alınan özeti + Değişim + proje listeleri, satisSummary)
    Giriş'te grafiklerin hemen altında kapalı açılır bantta; Satış sekmesi kaldırıldı. Hesap loadSatis ile birebir (KUR-DONDURMA, SATIS-AYBASLANGIC). */
@@ -1096,6 +1096,32 @@ async function isoAc(L){
     S.textContent=(bt.dataset.k==="onaylandi"?"Onaylandı":"Yeni iskonto belirlendi: "+ck(carpan))+(/^ok/.test(data.mail||"")?" · bilgi maili gönderildi":" · mail: "+(data.mail||"?"));
     L=L.filter(o=>o.id!==id);
     if(!L.length){ const g=grEl("gr-iso"); if(g){ g.disabled=true; g.classList.remove("gr-onc-var"); g.textContent="İskonto Onayı Ver"; } setTimeout(kapat,1500); } });
+}
+/* GIRIS-OB-NOT (03.12.2026, Melih): MB'nin ÖB performans notu (ob_prim_ay.mb_notu, dönem = kapanan ay) «İskonto Onayı Ver» gibi düğme.
+   Not girilmemişse kırmızı/etkin; tıklayınca 0–10 seçimi → upsert. Girilmişse pasif («ÖB Notu: n»). ÖB Faaliyet panosundaki seçim kutusu da durur. */
+async function grObNot(){
+  const b=grEl("gr-obn"); if(!b) return;
+  const AY=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+  const d=new Date(), y=d.getMonth()===0?d.getFullYear()-1:d.getFullYear(), m=d.getMonth()===0?12:d.getMonth(), don=y+"-"+String(m).padStart(2,"0"), ad=AY[m-1]+" "+y;
+  const {data,error}=await sb.from("ob_prim_ay").select("mb_notu").eq("donem",don).limit(1);
+  if(error){ b.disabled=true; b.title="Okunamadı: "+error.message; return; }
+  const n=data&&data[0]&&data[0].mb_notu!=null?Number(data[0].mb_notu):null;
+  b.disabled=n!=null; b.classList.toggle("gr-onc-var",n==null);
+  b.textContent=n==null?"ÖB Notu Ver":"ÖB Notu: "+n; b.title=n==null?ad+" için Özgül Bedestenci performans notu bekleniyor":ad+" notu verildi ("+n+" / 10)";
+  b.onclick=()=>{ if(n!=null) return;
+    let p=document.getElementById("obnPop"); if(p) p.remove();
+    p=document.createElement("div"); p.id="obnPop"; p.className="obnPop"; p.style.cssText="position:fixed;inset:0;background:rgba(10,25,40,.35);z-index:9999;display:flex;align-items:center;justify-content:center";
+    p.innerHTML='<div style="background:#fff;border-radius:12px;padding:14px 18px;max-width:520px;box-shadow:0 8px 30px rgba(0,0,0,.25)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><b>ÖB Performans Notu · '+ad+'</b><button class="obnX" style="border:0;background:none;font-size:16px;cursor:pointer">✕</button></div>'
+      +'<div style="font-size:13px;margin-bottom:10px">Geçtiğimiz ay boyunca Özgül Bedestenci\'nin performansına ilişkin notunuzu 0 ile 10 arası bir rakamla belirtiniz.</div>'
+      +'<div style="display:flex;flex-wrap:wrap;gap:6px">'+[0,1,2,3,4,5,6,7,8,9,10].map(i=>'<button data-n="'+i+'" style="font:inherit;font-weight:700;width:38px;padding:6px 0;border:1px solid #c9d6e3;border-radius:6px;background:#fff;cursor:pointer">'+i+'</button>').join("")+'</div><div class="obnS" style="font-size:12px;margin-top:8px;color:#0a6b3f"></div></div>';
+    document.body.appendChild(p);
+    const kapat=()=>{ p.remove(); grObNot(); };
+    p.addEventListener("click",async e=>{ if(e.target===p||e.target.closest(".obnX")) return kapat();
+      const bt=e.target.closest("button[data-n]"); if(!bt) return; const S=p.querySelector(".obnS");
+      p.querySelectorAll("button[data-n]").forEach(x=>x.disabled=true); S.textContent="Kaydediliyor…";
+      const {error:er}=await sb.from("ob_prim_ay").upsert({donem:don,mb_notu:Number(bt.dataset.n),updated_at:new Date().toISOString()},{onConflict:"donem"});
+      if(er){ S.style.color="#b40000"; S.textContent="KAYDEDİLEMEDİ: "+er.message; p.querySelectorAll("button[data-n]").forEach(x=>x.disabled=false); return; }
+      S.textContent="Kaydedildi: "+bt.dataset.n+" / 10"; setTimeout(kapat,800); }); };
 }
 /* ---------- ANA GÜNDEM (blok = kod_prefix; İlgili = kişi; kapat = sil) ---------- */
 async function loadGundem(){
@@ -3591,7 +3617,7 @@ async function loadObrapor(tgt){
   /* ===== OB-DPGF + OB-PRIM (2026-09-24, Melih; OB-PRIM2 güncel): DPGF's - Situations - Avenants bloğu (ob_dpgf/ob_situation/ob_avenant,
      tablolar alt alta) ve ÖB Performans Primi. Dönem = kapanan ay (afDon). Puan: Takipteki işler 50 (OB-AGIRLIK2: tamamlanan 3×ağırlık/100, ilerleyen 0,5×ağırlık/100, tavan 50)
      · Zamanında güncelleme 10 (ÖB Faaliyet ve Sel-Arb ayrı ayrı 11 − ayın kaçıncı iş günü; ortalama) · MK notu 10 · MB notu 10
-     · (OB-PRIM3: DPGF/Situation puandan çıktı; toplam tavan 80). Ek primler: DPGF 2 €/adet + €/20000 · Situation 1 €/adet + €/10000 (İptal hariç; OB-PRIM-ORAN10K 09.11.2026) · Tahsilat € × 1/10.000 (OB-TAHSILAT-PRIM) · Avenants € × 5/1000
+     · (OB-PRIM3: DPGF/Situation puandan çıktı; toplam tavan 80). Ek primler (OB-PRIM-261203): DPGF yeni 1 €/adet, tekrar 0,3 €/adet + €/20000 · Situation 0,75 €/adet + €/10000 (İptal hariç) · Tahsilat € × 1/10.000 (OB-TAHSILAT-PRIM) · TS 3 €/adet + € × 5/1000
      · Devlet destek iadesi ₺ × 1/100. ===== */
   const [dpq,stq,paq,ppq,pyq2,kurOB,avq,pvq]=await Promise.all([ /* OB-AVENANT */
     sb.from("ob_dpgf").select("*").order("tarih",{ascending:false,nullsFirst:true}).order("id",{ascending:false}),
@@ -3611,6 +3637,14 @@ async function loadObrapor(tgt){
   const dsTbl=(R,cols,kap)=>`<div class="scroll ob6"><table class="obod"><thead><tr>${cols.map(c=>`<th${c[2]?' class="num"':''}>${c[0]}</th>`).join("")}</tr></thead><tbody>`
     +(R.length?(kap?R.filter(r=>!dsEski(r)).concat(R.filter(dsEski)):R).map((r,i,A)=>(kap&&dsEski(r)&&(i===0||!dsEski(A[i-1]))?`<tr class="ts-ac"><td colspan="${cols.length}" style="cursor:pointer;color:#3d4a57;font-size:12px;background:#f3f6f9">${window._tsAcik?"▾":"▸"} ${esc(afAd)} öncesi tarihli ${R.filter(dsEski).length} kayıt</td></tr>`:"")+`<tr${inAy(r)?' style="background:#f3f8ff"':(kap&&dsEski(r)?' class="ts-eski"'+(window._tsAcik?'':' style="display:none"'):'')}>${cols.map(c=>`<td${c[2]?' class="num"':''}>${c[1](r)}</td>`).join("")}</tr>`).join(""):`<tr><td colspan="${cols.length}" class="muted">Kayıt yok.</td></tr>`)
     +`</tbody></table></div>`;
+  /* OB-PRIM-261203 (03.12.2026, Melih): DPGF yeni 1 €/adet, aynı projeden tekrar (2., 3. … hazırlık) 0,3 €/adet; Situation 0,75 €/adet; TS 3 €/adet.
+     Tekrar = Correspondence numarası 1'den büyük ya da «fin», veya aynı proje için daha önceki tarihli/id'li DPGF satırı var. Tutar bileşenleri aynen sürer. */
+  const dpKey=v=>String(v||"").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+  const dpSira=[...dpR].sort((a,b)=>String(a.tarih||"9999").localeCompare(String(b.tarih||"9999"))||(a.id-b.id));
+  const dpGor=new Set(), dpTek={};
+  dpSira.forEach(r=>{ const k=dpKey(r.proje), c=String(r.correspondence||"").toLowerCase(), m=c.match(/(\d+)/);
+    dpTek[r.id]=(k&&dpGor.has(k))||/fin/.test(c)||(m&&+m[1]>1); if(k) dpGor.add(k); });
+  const dpYeniN=R=>R.filter(r=>!dpTek[r.id]).length, dpTekN=R=>R.filter(r=>dpTek[r.id]).length;
   const dpAy=dpR.filter(inAy).reduce((t,r)=>t+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0); /* OB-PARA-BIRIMI */
   const stAy=stR.filter(r=>inAy(r)&&r.onay_durumu!=="İptal Edildi").reduce((t,r)=>t+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0); /* OB-PARA-BIRIMI */
   /* TS-EKSI-AYRI (21.10.2026, Melih): eksi tutarlı TS satırları aylık TS toplamına ve TS primine girmez; ayrı "Eksi TS Toplamı" gösterilir */
@@ -3625,7 +3659,7 @@ async function loadObrapor(tgt){
   const pvNCa=pvR.filter(inCa).length, pvCa=pvR.filter(inCa).reduce((t,r)=>t+(Number(r.tutar)||0),0);
   ib+=`<h3 class="sec">DPGF's  -  Situations  -  Avenants - PV's de Réception <span class="muted">(${esc(afAd)} satırları mavi)</span></h3>
     <div class="obaf" style="max-width:none">
-     <div data-m="OB-DS-YAN OB-DS-BOSLUK OB-PVR-YAN2" class="obds3" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;overflow-x:auto"><div style="margin-bottom:10px;flex:0 1 auto;min-width:0"><div class="obafh">DPGF · ${iki(nf(dpAy)+" €",nf(dpCa)+" €")}</div>${dsTbl(dpR,[["Tarih",r=>ddG(r.tarih)],["Proje",r=>esc(r.proje||"")],["Correspondence",r=>esc(r.correspondence||"")],["Tutar (€)",r=>r.tutar==null?"":nf(r.tutar),1]])}</div>
+     <div data-m="OB-DS-YAN OB-DS-BOSLUK OB-PVR-YAN2" class="obds3" style="display:flex;flex-wrap:nowrap;gap:8px;align-items:flex-start;overflow-x:auto"><div style="margin-bottom:10px;flex:0 1 auto;min-width:0"><div class="obafh">DPGF · ${iki(nf(dpAy)+" €",nf(dpCa)+" €")}</div>${dsTbl(dpR,[["Tarih",r=>ddG(r.tarih)],["Proje",r=>esc(r.proje||"")],["Correspondence",r=>esc(r.correspondence||"")],["Tür",r=>dpTek[r.id]?'<span class="muted" title="Aynı projeden tekrar hazırlanan DPGF: 0,3 €">Tekrar</span>':'<b title="Yeni DPGF: 1 €">Yeni</b>']/* OB-PRIM-261203 */,["Tutar (€)",r=>r.tutar==null?"":nf(r.tutar),1]])}</div>
      <div style="margin-bottom:10px;flex:0 1 auto;min-width:0"><div class="obafh">Situations · ${iki(nf(stAy)+" €",nf(stCa)+" €")} <span class="muted" style="font-weight:400">(İptal Edildi hariç)</span></div>${dsTbl(stR,[["Tarih",r=>ddG(r.tarih)],["Proje",r=>esc(r.proje||"")],["İlerleme No",r=>esc(r.ilerleme_no||"")],["Dönem",r=>esc(r.donem||"")],["Tutar (€)",r=>r.tutar==null?"":nf(r.tutar),1],["Onay Durumu",r=>esc(r.onay_durumu||"")]])}</div>
      <div style="margin-bottom:10px;flex:0 1 auto;min-width:0"><div class="obafh">PV's de Réception · ${iki(pvN+" adet · "+nf(pvAy)+" €",pvNCa+" adet · "+nf(pvCa)+" €")} <span class="muted" style="font-weight:400">(tutar = Sel-Arb kontrat)</span></div>${dsTbl(pvR,[["Tarih",r=>ddG(r.tarih)],["Proje",r=>esc(r.proje||"")],["Tutar (€)",r=>r.tutar==null?"":nf(r.tutar),1],["Açıklama",r=>esc(r.aciklama||"")]])}</div> <!-- OB-PVR --> <!-- OB-PVR-YAN -->
      </div><div><div class="obafh">TS · ${iki(nf(avAy)+" €",nf(avCa)+" €")}${(avEksi||avEksiCa)?` · <span style="color:#b23a2e">Eksi TS Toplamı — ${iki(nf(avEksi)+" €",nf(avEksiCa)+" €")}</span>`:""} <span class="muted" style="font-weight:400">(Avenant geldi · KDV hariç; eksi tutarlar toplama ve prime girmez; Excel aktarımından yalnız dönüş/avenant bekleyenler listelenir)</span></div>${dsTbl(avR.filter(r=>!r.aktarim||r.durum==="Müşteriden dönüş bekleniyor"||r.durum==="Mehmet Bey dönüşü bekleniyor"/* OB-TS-DURUM-261104 */||r.durum==="Onaylandı, avenant bekleniyor"/* TS-ONAY-AV */),[["Tarih",r=>ddG(r.tarih)],["No",r=>esc(r.no||"")],["Proje",r=>esc(r.proje||"")],["İçerik",r=>esc(r.icerik||"")],["Açıklama",r=>esc(r.aciklama||"")],["Tutar (€, KDV hariç)",r=>r.tutar==null?"":nf(r.tutar),1],["Durum",r=>esc(r.durum||"")]])}</div><!-- OB-TS-261006 --><!-- OB-TUM-AY: eski aylar kapalı değil, 6 satırlık pencerede -->
@@ -3667,7 +3701,9 @@ async function loadObrapor(tgt){
     ["MK notu",10,mkP,mkP==null?"MK formunda henüz girilmedi":`${mkP} / 10`],["MB notu",10,mbP,"mbsel"],
     ]; /* OB-PRIM3 (2026-09-28, Melih): DPGF/Situation puandan çıktı → ek prim; puan tavanı 80, perf = taban × puan/80 */
   const dpN=dpR.filter(inAy).length, stN=stR.filter(r=>inAy(r)&&r.onay_durumu!=="İptal Edildi").length;
-  const dpPrimE=2*dpN+dpAy/20000, stPrimE=stN+stAy/10000; /* OB-PRIM-ORAN10K */
+  const dpAyR=dpR.filter(inAy), dpYN=dpYeniN(dpAyR), dpTN=dpTekN(dpAyR);
+  const avN=avR.filter(r=>inAy(r)&&r.durum==="Avenant geldi"&&!r.aktarim&&(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0)>0).length; /* TS-EKSI-AYRI: eksi TS adet primine de girmez */
+  const dpPrimE=dpYN+0.3*dpTN+dpAy/20000, stPrimE=0.75*stN+stAy/10000; /* OB-PRIM-261203 (eski: DPGF 2 €/adet, Situation 1 €/adet; OB-PRIM-ORAN10K) */
   const puan=KAL.reduce((t,k)=>t+(k[2]||0),0), eksikK=KAL.filter(k=>k[2]==null).map(k=>k[0]);
   /* OB-PUAN-TK (09.10.2026, Melih): Performans primi puanının kırılımı Takipteki İşler tablosunda (iş bazında katkı + toplam) */
   { const tkDur={}; if(afR){ lstR(afR.tamamlanan).forEach(k=>{ tkDur[k]="t"; }); lstR(afR.gelisme).forEach(k=>{ if(!tkDur[k]) tkDur[k]="g"; }); lstR(afR.yerinde_sayan).forEach(k=>{ if(!tkDur[k]) tkDur[k]="y"; }); }
@@ -3687,11 +3723,12 @@ async function loadObrapor(tgt){
   const PTAVAN=KAL.reduce((t,k)=>t+k[1],0); /* tavan = kriter azamileri toplamı (80; OB-PRIM-TK-YOK ile Kasım 2026'dan itibaren 30) */
   const taban=PP.taban_prim, perfTL=taban>0?taban*puan/PTAVAN:null;
   const selPrimE=selEur/10000, ddPrimTL=ddAyTop*0.01, eurTL=kurOB&&kurOB.TL>0?kurOB.TL:null;
-  const avPrimE=avAy*0.005;
+  const avPrimE=3*avN+avAy*0.005; /* OB-PRIM-261203: TS 3 €/adet */
   const pvPrimE=2*pvN+pvAy/1000; /* OB-PVR: adet × 2 € + kontrat toplamı / 1000 */
   /* OB-PRIM-CARI (21.10.2026, Melih): ek primler cari ay için de; performans primi (puan) yalnız son ay */
   const dpNCa=dpR.filter(inCa).length, stNCa=stR.filter(r=>inCa(r)&&r.onay_durumu!=="İptal Edildi").length;
-  const cP={sel:selEurCa/10000,dp:2*dpNCa+dpCa/20000,st:stNCa+stCa/10000,av:avCa*0.005,pv:2*pvNCa+pvCa/1000,dd:ddCaTop*0.01};
+  const dpCaR=dpR.filter(inCa), dpYNCa=dpYeniN(dpCaR), dpTNCa=dpTekN(dpCaR), avNCa=avCaR.filter(r=>(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0)>0).length; /* OB-PRIM-261203 */
+  const cP={sel:selEurCa/10000,dp:dpYNCa+0.3*dpTNCa+dpCa/20000,st:0.75*stNCa+stCa/10000,av:3*avNCa+avCa*0.005,pv:2*pvNCa+pvCa/1000,dd:ddCaTop*0.01};
   const topCaTL=cP.dd+(eurTL?(cP.sel+cP.dp+cP.st+cP.av+cP.pv)*eurTL:0);
   const eC=v=>`${nf(v)} €${eurTL?` (${nf(v*eurTL)} ₺)`:""}`;
   const topTL=(perfTL||0)+ddPrimTL+(eurTL?(selPrimE+avPrimE+dpPrimE+stPrimE+pvPrimE)*eurTL:0);
@@ -3703,15 +3740,15 @@ async function loadObrapor(tgt){
     <div class="scroll"><table class="obod"><thead><tr><th>Kalem (son ay formülü)</th><th class="num">Son ay ${esc(afAd)}</th><th class="num">Cari ay ${esc(caAd)}</th></tr></thead><tbody>
      <tr><td>Performans primi = taban ${pin("ob-taban",taban,12)} ₺ × ${nf(puan)} / ${PTAVAN}</td><td class="num">${perfTL==null?"— (taban girilmedi)":nf(perfTL)+" ₺"}</td><td class="num muted" title="Puan ay kapanınca hesaplanır">—</td></tr>
      <tr><td>Tahsilat primi = ${nf(selEur)} € × 1/10.000</td><td class="num">${nf(selPrimE)} €${eurTL?` (${nf(selPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${nf(selEurCa)} € × 1/10.000">${eC(cP.sel)}</td></tr>
-     <tr><td>DPGF primi = ${dpN} adet × 2 € + ${nf(dpAy)} € / 20000</td><td class="num">${nf(dpPrimE)} €${eurTL?` (${nf(dpPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${dpNCa} adet × 2 € + ${nf(dpCa)} € / 20000">${eC(cP.dp)}</td></tr>
-     <tr><td>Situation primi = ${stN} adet × 1 € + ${nf(stAy)} € / 10000 <span class="muted">(İptal Edildi hariç)</span></td><td class="num">${nf(stPrimE)} €${eurTL?` (${nf(stPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${stNCa} adet × 1 € + ${nf(stCa)} € / 10000">${eC(cP.st)}</td></tr>
-     <tr><td>TS primi (Avenant geldi) = ${nf(avAy)} € × 5/1000</td><td class="num">${nf(avPrimE)} €${eurTL?` (${nf(avPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${nf(avCa)} € × 5/1000">${eC(cP.av)}</td></tr>
+     <tr><td>DPGF primi = ${dpYN} yeni × 1 € + ${dpTN} tekrar × 0,3 € + ${nf(dpAy)} € / 20000</td><td class="num">${nf(dpPrimE)} €${eurTL?` (${nf(dpPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${dpYNCa} yeni × 1 € + ${dpTNCa} tekrar × 0,3 € + ${nf(dpCa)} € / 20000">${eC(cP.dp)}</td></tr>
+     <tr><td>Situation primi = ${stN} adet × 0,75 € + ${nf(stAy)} € / 10000 <span class="muted">(İptal Edildi hariç)</span></td><td class="num">${nf(stPrimE)} €${eurTL?` (${nf(stPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${stNCa} adet × 0,75 € + ${nf(stCa)} € / 10000">${eC(cP.st)}</td></tr>
+     <tr><td>TS primi (Avenant geldi) = ${avN} adet × 3 € + ${nf(avAy)} € × 5/1000</td><td class="num">${nf(avPrimE)} €${eurTL?` (${nf(avPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${avNCa} adet × 3 € + ${nf(avCa)} € × 5/1000">${eC(cP.av)}</td></tr>
      <tr><td>PV's de Réception primi = ${pvN} adet × 2 € + ${nf(pvAy)} € / 1000</td><td class="num">${nf(pvPrimE)} €${eurTL?` (${nf(pvPrimE*eurTL)} ₺)`:""}</td><td class="num" title="${pvNCa} adet × 2 € + ${nf(pvCa)} € / 1000">${eC(cP.pv)}</td></tr>
      <tr><td>Devlet destek primi = ${nf(ddAyTop)} ₺ × 1/100</td><td class="num">${nf(ddPrimTL)} ₺</td><td class="num" title="${nf(ddCaTop)} ₺ × 1/100">${nf(cP.dd)} ₺</td></tr>
      <tr class="itot"><td>TOPLAM PRİM${eurTL?` <span class="muted" style="font-weight:400">(1 € = ${nf(eurTL)} ₺)</span>`:" (€ kısmı hariç — kur alınamadı)"}</td><td class="num">${nf(topTL)} ₺</td><td class="num" title="Performans primi hariç">${nf(topCaTL)} ₺</td></tr>
     </tbody></table></div></div><span class="msg" id="ob-prim-msg"></span></div></div>`; /* OB-PRIM-YAN OB-PRIM-CARI GIRIS-OB-PRIM-POP: blok sarıcısı */
   try{ sb.from("ob_prim_ay").upsert({donem:afDon,toplam_puan:Math.round(puan*100)/100,updated_at:new Date().toISOString(),
-    puan_detay:{kalemler:KAL.map(k=>({kriter:k[0],en_cok:k[1],puan:k[2]==null?null:Math.round(k[2]*100)/100})),dpgf_eur:dpAy,situation_eur:stAy,dpgf_adet:dpN,situation_adet:stN,dpgf_prim_eur:dpPrimE,situation_prim_eur:stPrimE,
+    puan_detay:{kalemler:KAL.map(k=>({kriter:k[0],en_cok:k[1],puan:k[2]==null?null:Math.round(k[2]*100)/100})),dpgf_eur:dpAy,situation_eur:stAy,dpgf_adet:dpN,dpgf_yeni_adet:dpYN,dpgf_tekrar_adet:dpTN,ts_adet:avN,situation_adet:stN,dpgf_prim_eur:dpPrimE,situation_prim_eur:stPrimE,
       selectron_eur:selEur,selectron_prim_eur:selPrimE,avenant_eur:avAy,avenant_prim_eur:avPrimE,pvr_adet:pvN,pvr_eur:pvAy,pvr_prim_eur:pvPrimE,iade_tl:ddAyTop,iade_prim_tl:ddPrimTL,taban_tl:taban,performans_prim_tl:perfTL,kur_eur_tl:eurTL,toplam_prim_tl:topTL}},
     {onConflict:"donem"}).then(()=>{},()=>{}); }catch(e){}
   window._obPrimTgt=tgt; window._obPrimDon=afDon;
