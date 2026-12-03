@@ -1889,6 +1889,7 @@ async function ydUrlAc(){ /* SOUM-YD-AC (26.11.2026, Melih): YD1/YD2 formunda sa
   const q=new URLSearchParams(location.search), tid=q.get("teklif"), yid=q.get("yd"); if(!tid&&!yid) return;
   try{ let r=null;
     if(tid){ const a=await SB.from("soum_teklif").select("*").eq("id",tid).maybeSingle(); if(a.error) throw a.error; r=a.data; }
+    if(!r&&yid){ const a=await SB.from("soum_teklif").select("*").eq("yd_satir_id",yid).neq("gecerli",false).not("form_yolu","is",null).order("olusturma",{ascending:false}).limit(1); if(a.error) throw a.error; r=(a.data||[])[0]||null; } /* SOUM-261203-YDAC-FORM (03.12.2026, Melih): YD satırından açılınca arşivde görünen kayıt (formu olan en son geçerli kayıt) gelir; Excel indirme kaydı (form_yolu boş) değil */
     if(!r&&yid){ const a=await SB.from("soum_teklif").select("*").eq("yd_satir_id",yid).order("olusturma",{ascending:false}).limit(1); if(a.error) throw a.error; r=(a.data||[])[0]||null; }
     if(!r){ durum("Bu satış satırına bağlı kayıtlı teklif bulunamadı (Teklif arşivinde yok).","uyari"); return; }
     if(r.form_yolu){ await arsivYukle(); if(await formAc(r)){ $("durum").insertAdjacentHTML("beforeend",' <span class="mini">· Satış formundan açıldı (F-'+esc(formNo(r)||r.id)+'). İndirmek için <b>Excel\'i indir</b> / <b>PDF oluştur</b>.</span>'); setTimeout(()=>{ const b=$("btnPdf"); if(b) b.scrollIntoView({behavior:"smooth",block:"center"}); },600); } return; }
