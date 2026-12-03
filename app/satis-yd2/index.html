@@ -180,7 +180,7 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
       <b>&#127908; Toplantı transkripti</b>
       <span class="ydm-alt">Teams toplantısının transkriptini (.docx / .vtt) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar, hazır olunca size bildirir.</span>
       <span class="ydm-durum" id="ytt-durum"></span>
-      <input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt,.pdf,.doc" style="display:none">
+      <input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt" style="display:none">
     </div>
     <div class="ydm-sor" id="ytt-sec" style="display:none;margin:6px 0 2px">
       <span id="ytt-ad" style="font-weight:600;color:#16324f"></span>
@@ -1524,7 +1524,7 @@ async function delRow(i){
   }
   function hazirla(f){
     const n=(f.name||"").toLowerCase();
-    if(!/\.(docx|doc|vtt|txt|pdf)$/.test(n)){ mesaj("Yalnız transkript dosyası (.docx / .vtt / .txt / .pdf) bırakılır; "+f.name+" alınmadı.","#a31515"); return; }
+    if(!/\.(docx|vtt|txt)$/.test(n)){ mesaj("Yalnız Teams transkripti (.docx / .vtt / .txt) bırakılır; "+f.name+" alınmadı.","#a31515"); return; }
     if(f.size>50*1024*1024){ mesaj("Dosya 50 MB'tan büyük.","#a31515"); return; }
     DOSYA=f; document.getElementById("ytt-ad").textContent=f.name;
     const rs=(typeof ROWS!=="undefined"?ROWS:[]).filter(r=>r&&r.id&&r.durum!=="İptal");
@@ -1543,10 +1543,12 @@ async function delRow(i){
     const up=await sb.storage.from("tutanak-transkript").upload(yol,DOSYA,{contentType:DOSYA.type||"application/octet-stream",upsert:false});
     if(up.error){ this.disabled=false; mesaj("Yüklenemedi: "+up.error.message,"#a31515"); return; }
     const ins=await sb.from("tutanak_transkript").insert({blok:BLOK,satir_id:row.id,tur:document.getElementById("ytt-tur").value,toplanti_tarihi:document.getElementById("ytt-tarih").value||null,
-      dosya_yolu:yol,dosya_adi:DOSYA.name,boyut:DOSYA.size,yukleyen_kod:ARB_EKLEYEN||null});
+      dosya_yolu:yol,dosya_adi:DOSYA.name,boyut:DOSYA.size,yukleyen_kod:ARB_EKLEYEN||null}).select("id").single();
     this.disabled=false;
     if(ins.error){ mesaj("Kaydedilemedi: "+ins.error.message,"#a31515"); return; }
-    DOSYA=null; sec.style.display="none"; mesaj("Alındı. Claude tutanağı hazırlayıp size bildirecek.","#1d6b40"); liste();
+    DOSYA=null; sec.style.display="none"; mesaj("Okunuyor…"); await liste();
+    let cv=null; try{ cv=(await sb.functions.invoke("tutanak-transkript-coz",{body:{id:ins.data.id}})).data; }catch(e){} /* TT-TRANSKRIPT-COZ */
+    if(cv&&cv.durum==="uyari") mesaj(cv.mesaj||"Transkript okunamadı.","#a31515"); else mesaj("Alındı. Claude tutanağı hazırlayıp size bildirecek.","#1d6b40"); liste();
   };
   alan.addEventListener("click",e=>{ if(e.target!==inp) inp.click(); });
   inp.addEventListener("change",()=>{ if(inp.files&&inp.files[0]) hazirla(inp.files[0]); inp.value=""; });
