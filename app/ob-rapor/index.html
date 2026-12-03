@@ -1110,6 +1110,8 @@ document.head.insertAdjacentHTML("beforeend","<style>.carit{display:inline-block
     if(error) throw error;
     const g=new Set(); L=[];
     (data||[]).forEach(r=>{ const k=String(r.proje).trim().toLocaleLowerCase("tr"); if(!g.has(k)){ g.add(k); L.push(r); } });
+    /* PROJE-ORTAK (03.12.2026, Melih): Projeler formundaki tüm projeler de seçilebilir (müşterisiyle) */
+    try{ if(window.ARB_PROJE){ (await window.ARB_PROJE.liste()).forEach(p=>{ const k=String(p.ad).trim().toLocaleLowerCase("tr"); if(!k||g.has(k)) return; g.add(k); L.push({sira:null,firma:p.mus||"",proje:p.ad,kay:"Projeler"}); }); } }catch(e){}
     L.sort((a,b)=>String(a.proje).localeCompare(String(b.proje),"tr"));
     return L;
   }
@@ -1141,7 +1143,7 @@ document.head.insertAdjacentHTML("beforeend","<style>.carit{display:inline-block
         .filter(r=>!t||(String(r.proje)+" "+String(r.firma||"")).toLocaleLowerCase("tr").includes(t));
       ls.innerHTML=rows.length?rows.map(r=>'<label data-p="'+E(r.proje)+'" data-fr="'+E(r.firma||"")+'">'
         +(multi?'<input type="checkbox"'+(sec.has(r.proje)?' checked':'')+'>':'<input type="radio" name="psel"'+(sec.has(r.proje)?' checked':'')+'>')
-        +'<span>'+E(r.proje)+(r.yok?'<span class="yok">(Sel-Arb’de yok — eski kayıt)</span>':r.ek?'<span class="fr">· proje dışı</span>':'<span class="fr">· '+E(r.firma||"")+'</span>')+'</span></label>').join("")
+        +'<span>'+E(r.proje)+(r.yok?'<span class="yok">(Sel-Arb’de yok — eski kayıt)</span>':r.ek?'<span class="fr">· proje dışı</span>':'<span class="fr">· '+E(r.firma||"")+(r.kay?' · '+E(r.kay):'')+'</span>')+'</span></label>').join("")
         :'<div style="color:#8a97a4;padding:6px">Eşleşen proje yok.</div>';
       ls.querySelectorAll("label").forEach(lb=>{
         const c=lb.querySelector("input"), p=lb.getAttribute("data-p");
