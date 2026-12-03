@@ -448,6 +448,13 @@ async function aylikGuncelle(){
   if(!onayKapi()) return;
   /* OB-TAKIP-AF-CIKAR: aylık yorum kapısı kaldırıldı */
   if(!(await ddKapi())) return; /* DEVLET-DESTEK */
+  /* OB-GUNC-SART (03.12.2026, Melih): Güncelle için Sel-Arb bu ay güncellenmiş, kapanan ayın MB ve MK notları girilmiş olmalı (rpc ob_guncelle_sart, yalnız evet/hayır) */
+  { const {data:_gs,error:_ge}=await sb.rpc("ob_guncelle_sart");
+    if(_ge||!_gs){ alert("Güncelleme yapılamadı.\n\nGüncelleme şartları okunamadı: "+((_ge&&_ge.message)||"bilinmiyor")); return; }
+    const _ek=[]; if(!_gs.sel_arb) _ek.push("• SEL-ARB formu bu ay henüz güncellenmedi — önce Sel-Arb formunda Güncelle'ye basınız.");
+    if(!_gs.mb_notu) _ek.push("• Melih Bilgili'nin "+afDonemAd()+" performans notu henüz girilmedi.");
+    if(!_gs.mk_notu) _ek.push("• MK'nın "+afDonemAd()+" performans notu henüz girilmedi.");
+    if(_ek.length){ alert("Güncelleme yapılamadı.\n\n"+_ek.join("\n")); return; } }
   const eksik=await selArbBosVar();
   const selArbOk=eksik.length===0;
   const selLine = selArbOk
