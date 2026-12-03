@@ -267,6 +267,10 @@ async function yukle(){
   const ks=[...new Set((data||[]).map(r=>r.kaynak))].sort((x,y)=>sr(x)-sr(y));
   $("f-kay").innerHTML='<option value="">Tüm pano ve formlar</option>'+ks.map(k=>'<option>'+esc(k)+'</option>').join("");
   ciz();
+  /* PROJE-ORTAK (03.12.2026): başka pano/formdaki ↗ bağlantısıyla ?proje= gelince projenin penceresi açılır */
+  if(!window.__prjQ){ window.__prjQ=1; const q=new URLSearchParams(location.search).get("proje");
+    if(q){ const a1=anah(partSil(q)), a2=anah(q); const g=P.find(x=>x.a===a1)||P.find(x=>x.a===a2)||P.find(x=>x.rows.some(r=>anah(r.proje)===a2));
+      if(g) pdAc(g.a); else { $("f-ara").value=q; ciz(); } } }
 }
 function ciz(){
   const q=anah($("f-ara").value), kf=$("f-kay").value, cok=$("f-cok").checked;
