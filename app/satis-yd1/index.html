@@ -175,6 +175,22 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
     </div>
     <table class="ydm-lst" id="ydm-lst"></table>
   </div>
+  <div id="ytt" class="card ydm"><!-- TT-TRANSKRIPT (03.12.2026, Melih): Teams toplantı transkripti bırakma → Claude tutanak hazırlar -->
+    <div class="ydm-alan" id="ytt-alan" title="Teams toplantısının transkript dosyasını bu alana sürükleyin">
+      <b>&#127908; Toplantı transkripti</b>
+      <span class="ydm-alt">Teams toplantısının transkriptini (.docx / .vtt) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar, hazır olunca size bildirir.</span>
+      <span class="ydm-durum" id="ytt-durum"></span>
+      <input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt,.pdf,.doc" style="display:none">
+    </div>
+    <div class="ydm-sor" id="ytt-sec" style="display:none;margin:6px 0 2px">
+      <span id="ytt-ad" style="font-weight:600;color:#16324f"></span>
+      <input type="text" id="ytt-proje" list="ytt-pl" placeholder="Proje seçiniz…" autocomplete="off" style="width:min(420px,100%)"><datalist id="ytt-pl"></datalist>
+      <select id="ytt-tur"><option value="teklif">Teklif toplantısı</option><option value="satis">Satış toplantısı</option></select>
+      <input type="date" id="ytt-tarih" style="width:auto" title="Toplantı tarihi">
+      <button type="button" id="ytt-gonder">Gönder</button><button type="button" id="ytt-vazgec">Vazgeç</button>
+    </div>
+    <table class="ydm-lst" id="ytt-lst"></table>
+  </div>
   <div id="list" class="card"><div class="load">Yükleniyor…</div></div>
 </div>
 <div class="msov" id="ms-ov">
@@ -1481,6 +1497,62 @@ async function delRow(i){
   /* sayfanın başka yerine bırakılan dosya tarayıcıda açılmasın */
   ["dragover","drop"].forEach(t=>document.addEventListener(t,e=>{ if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf("Files")>-1) e.preventDefault(); }));
   window.YDM_LISTE=liste;
+  liste();
+})();
+/* TT-TRANSKRIPT (03.12.2026, Melih): Teams transkripti bırakma — dosya tutanak-transkript kovasına, kayıt tutanak_transkript'e (durum bekliyor);
+   Claude mail işleyici kuyruğu işler: tutanağı toplantı dilinde + Türkçe yazar (TT-DIL-TUR), satıra bağlar, yükleyene bildirir. */
+(function(){
+  const alan=document.getElementById("ytt-alan"), inp=document.getElementById("ytt-dosya"), dur=document.getElementById("ytt-durum"), lst=document.getElementById("ytt-lst"),
+        sec=document.getElementById("ytt-sec"), pr=document.getElementById("ytt-proje"), pl=document.getElementById("ytt-pl");
+  if(!alan) return;
+  let DOSYA=null, TMR=null;
+  const DURUM_AD={bekliyor:"Claude hazırlıyor",islendi:"Tutanak hazır",uyari:"Uyarı"};
+  const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
+  const bugun=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  const etiket=r=>"#"+r.id+" · "+(r.proje||"")+(r.musteri?" — "+r.musteri:"");
+  const mesaj=(t,renk)=>{ dur.style.color=renk||"#16324f"; dur.textContent=t||""; };
+  async function liste(){
+    const {data,error}=await sb.from("tutanak_transkript").select("id,satir_id,tur,toplanti_tarihi,dosya_adi,durum,mesaj,tutanak_id,yukleyen_kod,created_at").eq("blok",BLOK).order("id",{ascending:false}).limit(8);
+    if(error){ lst.innerHTML='<tr><td>Liste alınamadı: '+esc(error.message)+'</td></tr>'; return; }
+    const rs=data||[];
+    lst.innerHTML=rs.map(r=>{ const s=r.satir_id&&typeof ROWS!=="undefined"?ROWS.find(x=>x.id===r.satir_id):null;
+      return '<tr class="'+(r.durum==="uyari"?"ydm-u":"")+'"><td style="white-space:nowrap">'+esc(tarih(r.created_at))+(r.yukleyen_kod?' · '+esc(r.yukleyen_kod):'')+'</td>'
+        +'<td><span class="ydm-cip ydm-'+(r.durum==="bekliyor"?"bekliyor":r.durum)+'">'+esc(DURUM_AD[r.durum]||r.durum)+'</span></td>'
+        +'<td>'+esc(r.dosya_adi||"")+' <span style="color:#5a6b7d">· '+(r.tur==="satis"?"Satış":"Teklif")+' toplantısı'+(r.toplanti_tarihi?' '+esc(r.toplanti_tarihi.split("-").reverse().join(".")):'')+'</span>'+(s?' <span style="color:#1d6b40">→ '+esc(s.proje||"")+'</span>':'')+'</td>'
+        +'<td>'+(r.tutanak_id?'<a href="../tutanak/?id='+r.tutanak_id+'" target="_blank">Tutanağı aç</a>':'')+(r.mesaj?' <span style="color:'+(r.durum==="uyari"?"#a31515":"#2c3542")+'">'+esc(r.mesaj)+'</span>':'')+'</td></tr>'; }).join("");
+    clearTimeout(TMR); if(rs.some(r=>r.durum==="bekliyor")) TMR=setTimeout(liste,120000);
+  }
+  function hazirla(f){
+    const n=(f.name||"").toLowerCase();
+    if(!/\.(docx|doc|vtt|txt|pdf)$/.test(n)){ mesaj("Yalnız transkript dosyası (.docx / .vtt / .txt / .pdf) bırakılır; "+f.name+" alınmadı.","#a31515"); return; }
+    if(f.size>50*1024*1024){ mesaj("Dosya 50 MB'tan büyük.","#a31515"); return; }
+    DOSYA=f; document.getElementById("ytt-ad").textContent=f.name;
+    const rs=(typeof ROWS!=="undefined"?ROWS:[]).filter(r=>r&&r.id&&r.durum!=="İptal");
+    pl.innerHTML=rs.map(r=>'<option value="'+esc(etiket(r))+'">').join("");
+    pr.value=""; document.getElementById("ytt-tarih").value=bugun();
+    sec.style.display="flex"; mesaj("Projeyi ve toplantı türünü seçip Gönder'e basınız."); setTimeout(()=>pr.focus(),30);
+  }
+  document.getElementById("ytt-vazgec").onclick=()=>{ DOSYA=null; sec.style.display="none"; mesaj(""); };
+  document.getElementById("ytt-gonder").onclick=async function(){
+    if(!DOSYA) return;
+    const m=/^#(\d+)/.exec(pr.value.trim()), row=m&&ROWS.find(x=>x.id===+m[1]);
+    if(!row){ mesaj("Listeden bir proje seçiniz.","#a31515"); pr.focus(); return; }
+    this.disabled=true; mesaj("Yükleniyor: "+DOSYA.name);
+    const uz=(DOSYA.name.match(/\.[a-z0-9]+$/i)||[".docx"])[0].toLowerCase();
+    const yol=BLOK+"/"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+uz;
+    const up=await sb.storage.from("tutanak-transkript").upload(yol,DOSYA,{contentType:DOSYA.type||"application/octet-stream",upsert:false});
+    if(up.error){ this.disabled=false; mesaj("Yüklenemedi: "+up.error.message,"#a31515"); return; }
+    const ins=await sb.from("tutanak_transkript").insert({blok:BLOK,satir_id:row.id,tur:document.getElementById("ytt-tur").value,toplanti_tarihi:document.getElementById("ytt-tarih").value||null,
+      dosya_yolu:yol,dosya_adi:DOSYA.name,boyut:DOSYA.size,yukleyen_kod:ARB_EKLEYEN||null});
+    this.disabled=false;
+    if(ins.error){ mesaj("Kaydedilemedi: "+ins.error.message,"#a31515"); return; }
+    DOSYA=null; sec.style.display="none"; mesaj("Alındı. Claude tutanağı hazırlayıp size bildirecek.","#1d6b40"); liste();
+  };
+  alan.addEventListener("click",e=>{ if(e.target!==inp) inp.click(); });
+  inp.addEventListener("change",()=>{ if(inp.files&&inp.files[0]) hazirla(inp.files[0]); inp.value=""; });
+  ["dragenter","dragover"].forEach(t=>alan.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); alan.classList.add("uzr"); }));
+  ["dragleave","drop"].forEach(t=>alan.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); alan.classList.remove("uzr"); }));
+  alan.addEventListener("drop",e=>{ const fs=e.dataTransfer&&e.dataTransfer.files; if(fs&&fs.length) hazirla(fs[0]); else mesaj("Bırakılan öğe dosya olarak gelmedi; dosyayı indirip bırakınız.","#a31515"); });
   liste();
 })();
 load();
