@@ -230,7 +230,8 @@ const num=s=>{ if(s==null) return null; let t=String(s).replace(/[^0-9,.\-]/g,""
   if(t.indexOf(",")>-1&&t.indexOf(".")>-1){t=t.replace(/\./g,"").replace(",",".");}else{t=t.replace(",",".");}
   const v=parseFloat(t); return isNaN(v)?null:v; };
 function fmsg(el,t,ok){ const m=$(el); m.className="msg "+(ok?"ok":"err"); m.textContent=t; if(ok) setTimeout(()=>{m.textContent="";},3000); }
-const PB=["EUR","TL","GBP","USD"];
+const PB=["EUR","TL","GBP","USD","Bedelsiz"]; /* OE-BEDELSIZ (03.12.2026, Melih): bedelsiz gönderim faturası ek para birimi gibi seçilir; € karşılığı 0, alacağa girmez */
+const PBK=PB.filter(p=>p!=="Bedelsiz");
 const YDB=["Arbor SAS","Arbor Windows Ltd."];
 const opts=(list,cur)=>['<option value=""></option>'].concat(list.map(o=>'<option'+(String(cur||"")===o?" selected":"")+'>'+esc(o)+'</option>')).join("");
 
@@ -242,15 +243,16 @@ async function rates(){
   /* arb-kur: EUR bazlı TL/USD/GBP (ECB). Tarayıcı dış kur API'sine erişemediği için sunucu tarafında alınır. */
   try{ const {data}=await sb.functions.invoke("arb-kur",{body:{}});
     if(data&&data.ok&&data.rates){ r=Object.assign(r,data.rates); tarih=data.tarih||null; } }catch(e){}
-  if(PB.some(p=>p!=="EUR"&&!(r[p]>0))){
+  if(PBK.some(p=>p!=="EUR"&&!(r[p]>0))){
     try{ const {data}=await sb.functions.invoke("ahsap-kur",{body:{}});
-      if(data&&data.ok&&data.rates){ PB.forEach(p=>{ if(!(r[p]>0)&&data.rates[p]>0) r[p]=data.rates[p]; }); if(!tarih) tarih=data.tarih||null; } }catch(e){}
+      if(data&&data.ok&&data.rates){ PBK.forEach(p=>{ if(!(r[p]>0)&&data.rates[p]>0) r[p]=data.rates[p]; }); if(!tarih) tarih=data.tarih||null; } }catch(e){}
   }
   _R={rates:r,tarih:tarih}; return _R;
 }
 async function eurOf(tutar,pb){
   if(tutar==null) return {tutar_eur:null,eur_kur:null,kur_tarihi:null};
   if(!pb||pb==="EUR") return {tutar_eur:tutar,eur_kur:1,kur_tarihi:null};
+  if(pb==="Bedelsiz") return {tutar_eur:0,eur_kur:null,kur_tarihi:null}; /* OE-BEDELSIZ */
   const k=await rates();
   if(!(k.rates[pb]>0)) throw new Error("kur yok: "+pb);
   return {tutar_eur:tutar/k.rates[pb],eur_kur:k.rates[pb],kur_tarihi:k.tarih};
