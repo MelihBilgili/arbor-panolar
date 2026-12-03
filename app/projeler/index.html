@@ -320,6 +320,14 @@ async function pdAc(a){
     const keys=[]; o.rows.forEach(v=>Object.keys(v).forEach(x=>{ if(!PD_GIZLI.has(x)&&!keys.includes(x)&&o.rows.some(w=>pdDeg(w[x])!=="")) keys.push(x); }));
     const bas='<h4>'+(o.url?'<a href="../'+o.url+'" target="_blank">'+esc(k)+'</a>':esc(k))+'<span class="say">'+o.rows.length+' kayıt</span></h4>';
     let tb;
+    /* TT-DIL-TUR (03.12.2026, Melih): tutanaklar özet tablo + indirme (orijinal dil ve Türkçe PDF) */
+    if(k==="Toplantı Tutanakları"){
+      const TUR={teklif:"Teklif",satis:"Satış"}, DK={tr:"TR",fr:"FR",en:"EN"};
+      const lk=(v,l)=>'<a href="../tutanak/?id='+encodeURIComponent(v.id)+'&yazdir='+l+'" target="_blank" style="font-weight:600;margin-right:8px">PDF '+DK[l]+'</a>';
+      tb='<table class="k"><thead><tr><th>Tarih</th><th>Tür</th><th>Dil</th><th>Başlık</th><th>Kararlar</th><th>Aksiyonlar</th><th>İndir</th></tr></thead><tbody>'
+        +o.rows.map(v=>{ const dl=v.dil||"tr"; return '<tr><td>'+esc(pdDeg(v.tarih))+'</td><td>'+esc(TUR[v.tur]||"")+'</td><td>'+esc(DK[dl]||"")+'</td><td><a href="../tutanak/?id='+encodeURIComponent(v.id)+'" target="_blank">'+esc(v.baslik||"")+(v.sira?' ('+v.sira+'. toplantı)':'')+'</a></td><td>'+((v.kararlar||[]).length)+'</td><td>'+((v.aksiyonlar||[]).length)+'</td><td style="white-space:nowrap">'+lk(v,dl)+(dl!=="tr"?lk(v,"tr"):'')+'</td></tr>'; }).join("")+'</tbody></table>';
+      h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>'); return;
+    }
     if(o.rows.length===1) tb='<table class="k kv"><tbody>'+keys.map(x=>'<tr><td class="e">'+esc(pdEt(x))+'</td><td>'+esc(pdDeg(o.rows[0][x]))+'</td></tr>').join("")+'</tbody></table>';
     else tb='<table class="k"><thead><tr>'+keys.map(x=>'<th>'+esc(pdEt(x))+'</th>').join("")+'</tr></thead><tbody>'+o.rows.map(v=>'<tr>'+keys.map(x=>'<td>'+esc(pdDeg(v[x]))+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
     h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>');
