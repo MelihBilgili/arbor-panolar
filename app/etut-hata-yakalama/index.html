@@ -213,7 +213,7 @@ const TABS=[
   baslik:"Etüt ve Proje birimlerinin ilgili dönem zarfında yaptığı tüm hatalar aşağıdaki tabloya kaydedilir.",
   not:`<b>Hata Puanı:</b><br>10 puanlık örnek hata: P522 numaralı pozda müşteri poz numarası hatalı girilmiştir. Kendi içimizde düzeltilmiştir.<br>
    100 puanlık örnek hata: HSP ölçüleri yanlıştır. Müşteri tarafından düzeltilmiştir.<br>Yapılan yeni hatalar yukarıdaki örneklerle mukayese edilerek puanlanır.`},
- {id:"etut",ad:"Hata Yakalama",alt:()=>hataEskiHTML(),req:"hata",fixed:{sayfa:"etut"},cols:()=>[/* ETUT-YAKALAMA-PUANSIZ (06.10.2026): Hata/Başarı Puanı Etüt-Proje Hataları'nda girilir */...HATA_COLS,/* ETUT-YAKALAMA-AKSETTI (13.10.2026) */{k:"aksetti",h:"Müşteriye ya da Üretime|Aksetti mi?",t:"s",w:18,o:AKS_OPTS}]},
+ {id:"etut",ad:"Hata Yakalama",alt:()=>hataEskiHTML(),req:"hata",fixed:{sayfa:"etut"},cols:()=>[/* ETUT-HATA-KAYNAK (03.12.2026): satırın Etüt mü Proje Hata Yakalama'dan mı geldiği */{h:"Kaynak",t:"ro",f:r=>r.sayfa==="proje"?"Proje":"Etüt"},/* ETUT-YAKALAMA-PUANSIZ (06.10.2026): Hata/Başarı Puanı Etüt-Proje Hataları'nda girilir */...HATA_COLS,/* ETUT-YAKALAMA-AKSETTI (13.10.2026) */{k:"aksetti",h:"Müşteriye ya da Üretime|Aksetti mi?",t:"s",w:18,o:AKS_OPTS}]},
  {id:"yuk",ad:"Proje Yükü",req:"proje",cols:()=>[{k:"proje",h:"PGD",t:"t",w:24,sap:1},{k:"part",h:"Part",t:"t",w:12},
    ...D.pers.filter(p=>p.kisa).map(p=>({k:"yuk."+p.kisa,h:p.kisa,t:"n",w:4,tt:p.ad})),{k:"zorluk",h:"Proje|Zorluğu",t:"n",w:5},
    ...D.pers.filter(p=>p.kisa).map(p=>({h:p.kisa,t:"c",d:0,z:1,tt:p.ad+" — zorluğa göre oranlanmış",f:r=>((r.yuk||{})[p.kisa]==null||(r.yuk||{})[p.kisa]==="")?null:zk(r)*num(r.yuk[p.kisa])}))],
@@ -255,6 +255,7 @@ const blk=id=>TABS.find(t=>t.id===id);
 const gv=(r,k)=>{ const i=k.indexOf("."); return i<0?r[k]:((r[k.slice(0,i)]||{})[k.slice(i+1)]); };
 const grow=t=>{ t.style.height="auto"; t.style.height=(t.scrollHeight+2)+"px"; };
 function cell(c,r){
+  if(c.t==="ro") return `<td style="color:#16324f;font-weight:600">${r?esc(String(c.f(r))):""}</td>`; /* ETUT-HATA-KAYNAK (03.12.2026): salt okunur metin sütunu */
   if(c.t==="c"){ const v=r?c.f(r):null; return `<td class="n c${c.z?" z":""}">${r?fmtN(v,c.d):""}</td>`; }
   const v=r?gv(r,c.k):null, shown=c.t==="n"?fmtN(v,c.d):c.t==="d"?fmtD(v):(v==null?"":v);
   const a=`data-k="${c.k}"${r?` data-id="${r.id}"`:' data-new="1"'}${c.sap?' data-sap="1" readonly':''}${c.sapk?` data-sap-kaynak="${c.sapk}"`:''}${c.kp?` data-kp="${c.kp}" autocomplete="off"`:""} style="width:${c.w+1}ch"`; /* PSEL-260930 sap · PGD-YD-261001 sapk */
