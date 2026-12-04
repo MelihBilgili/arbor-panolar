@@ -5,11 +5,14 @@
 <meta name="robots" content="noindex">
 <title>TK PDF görüntüleyici</title>
 <!-- TK-PDF-GORUNTU (04.12.2026): Teklif otomasyonu — tk-arsiv'deki müşteri PDF'lerini sayfa sayfa tuvale çizer (Claude'un okuması için).
-     Kullanım: ?f=<imzalı URL (encodeURIComponent)>&p=<sayfa, boşsa hepsi>&s=<ölçek, varsayılan 1.5> -->
+     Kullanım: ?f=<imzalı URL (encodeURIComponent)>&p=<sayfa, boşsa hepsi>&s=<ölçek, varsayılan 1.5>&g=1 (ızgara) -->
 <style>
  body{margin:0;background:#666;font:13px sans-serif;color:#fff}
  .sayfa{margin:10px auto;background:#fff;display:block}
  .bas{padding:4px 10px;background:#222}
+ .izgara #kap{display:flex;flex-wrap:wrap;gap:4px}
+ .izgara #kap .bas{display:none}
+ .izgara .sayfa{margin:0}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
@@ -19,7 +22,7 @@
 <script>
 (async () => {
   const q = new URLSearchParams(location.search);
-  const f = q.get('f'); const tekP = parseInt(q.get('p') || '0', 10); const s = parseFloat(q.get('s') || '1.5');
+  const f = q.get('f'); if (q.get('g')) document.body.classList.add('izgara'); const tekP = parseInt(q.get('p') || '0', 10); const s = parseFloat(q.get('s') || '1.5');
   const bas = document.getElementById('bas');
   if (!f) { bas.textContent = 'f parametresi yok'; return; }
   pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
