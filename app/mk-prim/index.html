@@ -115,11 +115,19 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
     <span class="msg" id="obNotMsg"></span>
    </div>
 
+   <!-- MK-SELARB-REVIZE (04.12.2026, Melih): son 12 ayda fatura/situation kesilen Sel-Arb projeleri, güncel alacak + şantiye sorumlusu (salt-okur) + revize kutuları; Onaylıyorum → revizeler MB onayına (Giriş › Sel-Arb Revize Onayı Ver) -->
+   <div class="card" id="mkSaCard">
+    <div class="chd"><h2 id="mkSaH2">Sel-Arb — Son 12 Ayda Fatura / Situation Kesilen Projeler <span class="cnt" id="mkSaCnt"></span></h2></div>
+    <div style="font-size:12px;color:#5a6b7d;margin:0 0 6px">Güncel alacak ve şantiye sorumlusu burada düzenlenmez. Yanlış ya da boş olan satırda <b>Revize</b> kutularına doğru bilgiyi girin; «Onaylıyorum» düğmesine basınca revizeler Melih Bey'in onayına gider. Onaylanınca Sel-Arb formundaki güncel alacak ve şantiye sorumlusu (ERP yerine) revize edilir. Düğmeye basılmadan formu güncelleyemezsiniz.</div>
+    <span class="msg" id="mkSaMsg"></span>
+    <div id="mkSa" class="scroll"><div class="hint">Yükleniyor…</div></div>
+   </div>
+
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../giris_ust.js?v=261123f"></script><!-- GIRIS-UST-ORTAK · GIRIS-ALACAK-GRAFIK-YOK -->
+<script src="../giris_ust.js?v=261204s"></script><!-- GIRIS-UST-ORTAK · GIRIS-ALACAK-GRAFIK-YOK -->
 <script src="../my_acil.js?v=261202a"></script><!-- MY-FAALIYET -->
 <script src="../santiye_foto.js?v=261203"></script><!-- MY-SANTIYE-FOTO -->
 <script src="../situ_yukleme.js?v=261110"></script><!-- SITU-YUKLEME -->
@@ -274,7 +282,7 @@ const PRIM={
 };
 const BLOCKS=[
  {tur:"memnuniyet",cls:"b1",ad:"1 · Müşteri Memnuniyeti",formula:"Prim = Memnuniyet Oranı % × %0,75 × (Kontrat HT ÷ 12)",
-  cols:[["firma","Firma","text"],["proje","Proje","text"],["memnuniyet_kriterleri","Memnuniyet Kriterleri","ta"],["memnuniyet_orani","Memnuniyet Oranı %","num"],["kontrat_tutari","Kontrat Tutarı HT (€)","num"]]},
+  cols:[["cekim","Anket Geliş Tarihi","date"] /* MK-MEMNUN-YD (04.12.2026, Melih): ilk sütun anket geliş (yanıt) tarihi */,["firma","Firma","text"],["proje","Proje","text"],["memnuniyet_kriterleri","Memnuniyet Kriterleri","ta"],["memnuniyet_orani","Memnuniyet Oranı %","num"],["kontrat_tutari","Kontrat Tutarı HT (€)","num"]]},
  {tur:"ts",cls:"b2",ad:"2 · TS Ekstra İşlerin Kabul Ettirilmesi",formula:"Prim = %0,2 × TS Tutarı",
   cols:[["firma","Firma","text"],["proje","Proje","text"],["ts_notlari","TS Notları","ta"],["ts_tutari","TS Tutarı (€)","num"]]},
  {tur:"fr",cls:"b3",ad:"3 · FR (Fransa) Satış",formula:"Prim = %0,05 × Kontrat HT",
@@ -284,7 +292,7 @@ const BLOCKS=[
 ];
 const DATA={memnuniyet:[],ts:[],fr:[],diger:[]};
 /* MK-OTO (27.11.2026, Melih): dört prim bloğu kaynak formlardan otomatik (mk_oto_senkron); MK yalnız not alanlarını düzenler */
-const OTO_KAYNAK={memnuniyet:"Müşteri Memnuniyeti formu (yanıtlanan anket; kriterler ve yorum anketten, oran = puan ÷ 4) · Kontrat: Sel-Arb",ts:"ÖB Faaliyet › TS (müşterinin onayladığı TS: Onaylandı / Avenant geldi)",fr:"Yurt Dışı Satış 1 formu (Kazandık / Üretimde)",diger:"Yurt Dışı Satış 2 formu (Kazandık / Üretimde)"};
+const OTO_KAYNAK={memnuniyet:"Müşteri Memnuniyeti formu — yalnız yurt dışı projeler (yanıtlanan anket; kriterler ve yorum anketten, oran = puan ÷ 4) · Kontrat: Sel-Arb",ts:"ÖB Faaliyet › TS (müşterinin onayladığı TS: Onaylandı / Avenant geldi)",fr:"Yurt Dışı Satış 1 formu (Kazandık / Üretimde)",diger:"Yurt Dışı Satış 2 formu (Kazandık / Üretimde)"};
 const OTO_NOT={ts_notlari:1}; /* MK-OTO-KRITER: Memnuniyet Kriterleri anketten, kilitli */
 function blankRow(b){ const o={}; b.cols.forEach(c=>o[c[0]]=""); return o; }
 
@@ -309,7 +317,28 @@ const ONC_ACIK={};
 const BU_AY=new Date().toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"}).slice(0,7);
 function oncekiAy(r){ const t=String(r.cekim||r.created_at||"").slice(0,7); return !!t && t<BU_AY; }
 document.head.insertAdjacentHTML("beforeend","<style>/* MK-ONCEKI-AY */tr.mk-oncbas td{background:#eef2f6;color:#16324f;font-weight:700;font-size:12px;letter-spacing:.3px;cursor:pointer;padding:6px 10px;user-select:none}table.onc-kapali tr.mk-onc{display:none}</style>");
+/* MK-MEMNUN-AY (04.12.2026, Melih): Müşteri Memnuniyeti satırları anket geliş ayına göre gruplanır; cari ay açık, önceki aylar ayrı ayrı açılır/kapanır (ONC_ACIK["mem|YYYY-AA"]) */
+const AYAD_MK=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function renderMemnun(b){
+  const head=b.cols.map(c=>'<th>'+esc(c[1])+'</th>').join("")+'<th class="num">Prim (€)</th><th class="colp"></th>', nc=b.cols.length+2, D=DATA[b.tur];
+  const ayOf=r=>String(r.cekim||r.created_at||"").slice(0,7)||BU_AY, G={};
+  D.forEach((r,i)=>{ const a=ayOf(r); (G[a]=G[a]||[]).push(i); });
+  const aylar=Object.keys(G).sort().reverse(); let body="";
+  aylar.forEach(a=>{ const cari=a>=BU_AY, ac=cari||!!ONC_ACIK["mem|"+a], ad=AYAD_MK[+a.slice(5,7)-1]+" "+a.slice(0,4);
+    const top=G[a].reduce((t,i)=>t+rowPrim(b.tur,D[i]),0);
+    body+='<tr class="'+(cari?'mk-aycari':'mk-aybas')+'" data-ay="'+a+'"'+(cari?'':' title="Aç / kapat"')+'><td colspan="'+nc+'">'+(cari?'':'<span class="mk-ok">'+(ac?'▾':'▸')+'</span> ')+esc(ad.toLocaleUpperCase("tr"))+(cari?' · CARİ AY':'')+' ('+G[a].length+' · '+eur(top)+')</td></tr>';
+    G[a].sort((x,y)=>String(D[y].cekim||"").localeCompare(String(D[x].cekim||""))).forEach(i=>{ const r=D[i];
+      body+='<tr data-i="'+i+'" data-ay="'+a+'"'+(ac?'':' style="display:none"')+'>'+b.cols.map(c=>renderCell(b,i,c)).join("")+'<td class="prim" data-prim>'+eur(rowPrim(b.tur,r))+'</td><td class="colp"></td></tr>'; }); });
+  if(!D.length) body='<tr><td colspan="'+nc+'" style="color:#8a97a4;padding:12px 10px">Bu dönem için kaynak formda kayıt yok.</td></tr>';
+  return '<div class="blk '+b.cls+'" data-tur="'+b.tur+'">'
+    +'<h2>'+esc(b.ad)+' <span class="formula">— '+esc(b.formula)+'</span></h2>'
+    +'<div class="otokay">⟳ Otomatik: '+esc(OTO_KAYNAK[b.tur]||"")+'</div>'
+    +'<div class="tblwrap"><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'
+    +'<div class="blkfoot"><span class="subt">Blok primi: <b data-bt>'+eur(blockTotal(b.tur))+'</b> · <span data-bc>'+D.length+'</span> satır</span></div></div>';
+}
+document.head.insertAdjacentHTML("beforeend","<style>/* MK-MEMNUN-AY */tr.mk-aybas td,tr.mk-aycari td{background:#eef2f6;color:#16324f;font-weight:700;font-size:12px;letter-spacing:.3px;padding:6px 10px;user-select:none}tr.mk-aybas td{cursor:pointer}tr.mk-aycari td{background:#e3f1ea;color:#0a5745}</style>");
 function renderBlock(b){
+  if(b.tur==="memnuniyet") return renderMemnun(b); /* MK-MEMNUN-AY */
   const head=b.cols.map(c=>'<th>'+esc(c[1])+'</th>').join("")+'<th class="num">Prim (€)</th><th class="colp"></th>';
   let body="", onc="", nOnc=0;
   DATA[b.tur].forEach((r,i)=>{
@@ -344,6 +373,7 @@ function render(){
         if(error){ setMsg("Silinemedi: "+error.message,false); return; } }
       DATA[tur].splice(i,1); render(); setMsg("Satır silindi.",true);
     });
+    blk.querySelectorAll("tr.mk-aybas").forEach(g=>g.addEventListener("click",()=>{ const a=g.dataset.ay, k="mem|"+a; ONC_ACIK[k]=!ONC_ACIK[k]; blk.querySelectorAll('tr[data-i][data-ay="'+a+'"]').forEach(t=>t.style.display=ONC_ACIK[k]?"":"none"); const ok=g.querySelector(".mk-ok"); if(ok) ok.textContent=ONC_ACIK[k]?"▾":"▸"; })); /* MK-MEMNUN-AY */
     blk.querySelectorAll("tr.mk-oncbas").forEach(g=>g.addEventListener("click",()=>{ ONC_ACIK[tur]=!ONC_ACIK[tur]; const tb=g.closest("table"); if(tb) tb.classList.toggle("onc-kapali",!ONC_ACIK[tur]); const ok=g.querySelector(".mk-ok"); if(ok) ok.textContent=ONC_ACIK[tur]?"▾":"▸"; })); /* MK-ONCEKI-AY */
     /* MK-OTO: satır ekleme yok */
   });
@@ -425,8 +455,80 @@ function onaySifirla(){ Object.keys(ONAYLAR).forEach(id=>{ try{ localStorage.rem
 onayKur("sanH2","santiye","Tıkanmış Projelere İlişkin Aşağıdaki Bilgilerin Güncel Olduğunu Onaylıyorum");
 onayKur("a1","alacak","Yurt Dışı Alacaklara İlişkin Aşağıdaki Bilgilerin Güncel Olduğunu Onaylıyorum");
 /* MK-SELARB-ONAY (01.12.2026, Melih): Sel-Arb formunda kırmızı (manuel/maktu) güncel alacak rakamlarını MK kontrol edip onaylar; onaysız Güncelle çalışmaz (onayKapi) */
-onayKur("mk-linkler","selarb","Sel-Arb Tablosundaki Güncel Alacakların Doğruluğunu Onaylıyorum");
-(function(){ const b=document.getElementById("onay_selarb"); if(b){ b.style.margin="0 0 14px"; b.title="Sel-Arb formunda güncel alacak tutarı kırmızı yazılmış (manuel) projelerin rakamlarını kontrol edin; sorun yoksa basın. Basılmadan formu güncelleyemezsiniz."; } })();
+/* MK-SELARB-REVIZE (04.12.2026, Melih): onay düğmesi formun en altındaki Sel-Arb tablosunun üstünde; basınca eksik kontrolü + revizeler MB onayına */
+onayKur("mkSaH2","selarb2","Burada Yazan Bilgilerin Doğruluğunu Onaylıyorum");
+function onayYaz(id,v){ try{ v?localStorage.setItem(onayKey(id),"1"):localStorage.removeItem(onayKey(id)); }catch(e){} const o=ONAYLAR[id]; if(o){ o.el.classList.toggle("ok",v); o.el.textContent=(v?"✓ ":"")+o.ad; } }
+let MKSA=null, MKSA_SEC=[]; const MKSA_REV={};
+const mkSaNum=v=>{ const t=String(v==null?"":v).trim(); return t===""?null:parseNum(t); };
+const mkSaEur=v=>v==null?"":(Math.round(Number(v)*100)/100).toLocaleString("tr-TR",{maximumFractionDigits:2});
+const mkSaD=d=>{ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d||"")); return m?m[3]+"."+m[2]+"."+m[1].slice(2):""; };
+function mkSaMsg(t,ok){ const m=document.getElementById("mkSaMsg"); if(!m) return; m.className="msg "+(ok?"ok":"err"); m.textContent=t||""; }
+async function mkSaYukle(){
+  const el=document.getElementById("mkSa"); if(!el) return;
+  const [L,S]=await Promise.all([sb.rpc("mk_selarb_liste"),sb.rpc("mk_selarb_sorumlu_secenek")]);
+  if(L.error){ el.innerHTML='<div class="hint">Okunamadı: '+esc(L.error.message)+'</div>'; MKSA=null; return; }
+  MKSA=L.data||[]; MKSA_SEC=(S&&S.data||[]).map(x=>typeof x==="string"?x:(x.mk_selarb_sorumlu_secenek||Object.values(x)[0])).filter(Boolean);
+  mkSaCiz();
+}
+function mkSaCiz(){
+  const el=document.getElementById("mkSa"); if(!el||!MKSA) return;
+  const c=document.getElementById("mkSaCnt"); if(c) c.textContent="("+MKSA.length+")";
+  const opt=v=>'<option value=""></option>'+MKSA_SEC.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join("");
+  el.innerHTML='<table><thead><tr><th>Proje</th><th>Firma</th><th>Son Situ / Fatura</th><th class="num">Güncel Alacak (€)</th><th>Şantiye Sorumlusu</th><th>Revize Güncel Alacak (€)</th><th>Revize Şantiye Sorumlusu</th><th>Onay Durumu</th></tr></thead><tbody>'
+    +MKSA.map(r=>{ const v=MKSA_REV[r.sira]||{}, bos=!r.sorumlu, abos=r.alacak==null;
+      const bek=r.bek_id?('MB onayı bekliyor'+(r.bek_alacak!=null?' · '+mkSaEur(r.bek_alacak)+' €':'')+(r.bek_sorumlu?' · '+esc(r.bek_sorumlu):'')):'';
+      return '<tr data-sira="'+r.sira+'"><td title="'+esc(r.proje)+'">'+esc(r.proje)+'</td><td title="'+esc(r.firma)+'">'+esc(r.firma||"")+'</td><td>'+mkSaD(r.son_islem)+'</td>'
+        +'<td class="num"'+(abos?' style="background:#fde4e4"':'')+(r.alacak_kaynak==="manuel"?' title="Manuel (maktu) girilmiş"':'')+'>'+mkSaEur(r.alacak)+'</td>'
+        +'<td'+(bos?' style="background:#fde4e4;color:#b40000"':'')+' title="'+(r.onayli_sorumlu?'MK revizesi (MB onaylı)'+(r.erp_sorumlu?' · ERP: '+esc(r.erp_sorumlu):''):(r.erp_sorumlu?'ERP':'ERP\'de bulunamadı'))+'">'+(bos?'— (revize girin)':esc(r.sorumlu)+(r.onayli_sorumlu?' <span style="color:#0a6b57;font-size:11px">(revize)</span>':''))+'</td>'
+        +'<td><input class="num mksa-a" inputmode="decimal" style="width:120px" value="'+esc(v.a||"")+'"></td>'
+        +'<td><select class="mksa-s" style="min-width:150px">'+opt(v.s||"")+'</select></td>'
+        +'<td style="font-size:11.5px;color:#9a6a00">'+bek+'</td></tr>'; }).join("")
+    +'</tbody></table>';
+  el.querySelectorAll("tr[data-sira]").forEach(tr=>{ const s=+tr.dataset.sira, ia=tr.querySelector(".mksa-a"), is=tr.querySelector(".mksa-s");
+    const deg=()=>{ MKSA_REV[s]={a:ia.value,s:is.value}; if(onayVar("selarb2")){ onayYaz("selarb2",false); mkSaMsg("Revize değişti — onayı yeniden verin.",false); } };
+    ia.addEventListener("input",deg); is.addEventListener("change",deg); });
+}
+function mkSaEksik(){
+  if(!MKSA) return ["Sel-Arb tablosu yüklenemedi; sayfayı yenileyin."];
+  const E=[];
+  MKSA.forEach(r=>{ const v=MKSA_REV[r.sira]||{};
+    if(r.alacak==null&&mkSaNum(v.a)==null&&r.bek_alacak==null) E.push(r.proje+": Güncel Alacak boş");
+    if(!r.sorumlu&&!String(v.s||"").trim()&&!r.bek_sorumlu) E.push(r.proje+": Şantiye Sorumlusu boş");
+    if(String(v.a||"").trim()!==""&&mkSaNum(v.a)==null) E.push(r.proje+": Revize Güncel Alacak sayı değil"); });
+  return E;
+}
+(function(){ const b=ONAYLAR.selarb2&&ONAYLAR.selarb2.el; if(!b) return; b.style.marginLeft="auto";
+  b.title="Tablodaki güncel alacak ve şantiye sorumlusu bilgilerini kontrol edin; yanlışsa Revize kutularını doldurun. Basınca revizeler Melih Bey'in onayına gider. Basılmadan formu güncelleyemezsiniz.";
+  b.onclick=async()=>{
+    if(onayVar("selarb2")){ onayYaz("selarb2",false); return; }
+    const E=mkSaEksik(); if(E.length){ alert("Onay verilemedi.\n\nAşağıdaki satırlarda bilgi eksik; Revize kutularını doldurun:\n\n• "+E.join("\n• ")); return; }
+    const rev=[]; MKSA.forEach(r=>{ const v=MKSA_REV[r.sira]; if(!v) return; let a=mkSaNum(v.a), s=String(v.s||"").trim();
+      if(a!=null&&r.alacak!=null&&Math.abs(a-Number(r.alacak))<0.005) a=null; if(s&&s===r.sorumlu) s="";
+      if(a!=null||s) rev.push({sira:r.sira,yeni_alacak:a,yeni_sorumlu:s||null}); });
+    if(rev.length){
+      if(!confirm(rev.length+" satırdaki revize Melih Bey'in onayına gönderilecek:\n\n"+rev.map(x=>{ const r=MKSA.find(y=>y.sira===x.sira); return "• "+r.proje+(x.yeni_alacak!=null?" · alacak "+mkSaEur(r.alacak)+" → "+mkSaEur(x.yeni_alacak)+" €":"")+(x.yeni_sorumlu?" · sorumlu "+(r.sorumlu||"—")+" → "+x.yeni_sorumlu:""); }).join("\n")+"\n\nOnaylıyor musunuz?")) return;
+      b.disabled=true; const g=await sb.rpc("mk_selarb_revize_gonder",{p_satirlar:rev,p_kisi:((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||"MK")}); b.disabled=false;
+      if(g.error){ alert("Revizeler gönderilemedi: "+g.error.message); return; }
+      rev.forEach(x=>delete MKSA_REV[x.sira]); await mkSaYukle(); mkSaMsg(rev.length+" revize Melih Bey'in onayına gönderildi.",true);
+    }
+    onayYaz("selarb2",true);
+  }; })();
+mkSaYukle();
+/* MK-EKSIK-GUNC (04.12.2026, Melih): Güncelle, tablolardaki veri alanları (açıklama/not hariç) dolu ve Sıkı Takip satırlarında son 5 iş günü içinde takip notu varsa çalışır; eksikler listelenir */
+let MK_SIKI=null;
+function mkIsGunuOnce(n){ const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"})); d.setHours(12,0,0,0); let k=0; while(k<n){ d.setDate(d.getDate()-1); const g=d.getDay(); if(g!==0&&g!==6) k++; } return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+const MK_KAYNAK_KISA={memnuniyet:"Müşteri Memnuniyeti anketi / Sel-Arb",ts:"ÖB Faaliyet",fr:"YD1 Satış",diger:"YD2 Satış"};
+async function mkEksik(){
+  const E=[]; let bas=null; try{ const q=await sb.rpc("mk_oto_baslangic"); if(!q.error&&q.data) bas=String(q.data).slice(0,10); }catch(e){}
+  BLOCKS.forEach(b=>DATA[b.tur].forEach(r=>{ const c=String(r.cekim||"").slice(0,10); if(bas?(c&&c<bas):oncekiAy(r)) return;
+    const bos=b.cols.filter(k=>k[2]!=="ta"&&String(r[k[0]]==null?"":r[k[0]]).trim()==="").map(k=>k[1]);
+    if(bos.length) E.push(b.ad.replace(/^\d+ · /,"")+" › "+(r.proje||"(proje yok)")+": "+bos.join(", ")+" boş (kaynak: "+MK_KAYNAK_KISA[b.tur]+")"); }));
+  document.querySelectorAll("#mk-sevk-prj td.mksp-tg").forEach(td=>{ const tr=td.closest("tr"); E.push("Sevke Hazır Projeler › "+((tr&&tr.children[2]&&tr.children[2].textContent)||"")+": Hedef Yükleme Tarihi boş"); });
+  if(MK_SIKI===null) E.push("Sıkı Takip Edilecekler tablosu henüz yüklenmedi; birkaç saniye sonra tekrar deneyin.");
+  else { const s=mkIsGunuOnce(5); MK_SIKI.forEach(r=>{ const t=String(r.t||"").slice(0,10); if(!t||t<s) E.push("Sıkı Takip Edilecekler › "+(r.proje||"")+": son 5 iş günü içinde takip notu yok"+(t?" (son not "+mkSaD(t)+")":"")); }); }
+  mkSaEksik().forEach(x=>E.push("Sel-Arb (en alttaki tablo) › "+x));
+  return E;
+}
 
 /* ===== OB-PRIM: MK'nın ÖB performans notu (ob_prim_ay.mk_notu, dönem = geçen ay) ===== */
 const AYLAR_OBN=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
@@ -451,6 +553,7 @@ const DONEM=AYLAR[new Date().getMonth()]+" "+new Date().getFullYear();
 document.getElementById("ayBtn").onclick=async()=>{
   const m=document.getElementById("ayMsg"), btn=document.getElementById("ayBtn");
   if(!onayKapi()) return;
+  { const E=await mkEksik(); if(E.length){ alert("Güncelleme yapılamadı.\n\nAşağıdaki bilgiler eksik:\n\n• "+E.slice(0,40).join("\n• ")+(E.length>40?"\n• … ve "+(E.length-40)+" madde daha":"")); return; } } /* MK-EKSIK-GUNC */
   if(!(await obNotVar())){ alert("Güncelleme yapılamadı.\n\nÖnce Özgül Bedestenci için geçen ayın performans notunu (0-10) seçmelisiniz."); document.getElementById("obNot").scrollIntoView({block:"center"}); return; } /* OB-PRIM */
   /* MK-AY-AYRI (23.11.2026, Melih): atlanmış aylar ayrı ayrı işaretlenir (rpc mk_ay_guncelle) — her dönemin primi o ayın satırlarından,
      gecikme kesintisi (%1/iş günü) o dönemin son tarihinden (ayın ilk iş günü) hesaplanır. */
@@ -671,7 +774,7 @@ try{ sb.from("form_erisim").select("yol,ad,sira,kisiler,herkes").order("sira").t
   el.innerHTML=L.map(function(f){ return '<a href="../'+esc(f.yol)+'" target="_blank" class="mkl">'+esc(f.ad)+'</a>'; }).join('');
 }); }catch(e){}
 /* GIRIS-UST-ORTAK: üst blok (Giriş ile aynı) — not ekleyen = giriş kodunun kişisi, yoksa MK (MB oturumunda MB) */
-try{ if(window.GRUST) GRUST.render(document.getElementById("gr-ust"),{sb:sb,grafik:"mk",ustKap:document.getElementById("gr-ust-graf"),ekleyen:()=>((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||(ARB_ACTIVE===ARB_MB_SB?"MB":"MK"))}); }catch(e){}
+try{ if(window.GRUST) GRUST.render(document.getElementById("gr-ust"),{sb:sb,grafik:"mk",sikiCb:L=>{ MK_SIKI=L; } /* MK-SIKI-5IS */,ustKap:document.getElementById("gr-ust-graf"),ekleyen:()=>((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||(ARB_ACTIVE===ARB_MB_SB?"MB":"MK"))}); }catch(e){}
 try{ if(window.SITUYK) SITUYK.render(document.getElementById("situ-yk"),{sb:sb,kim:()=>((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||(ARB_ACTIVE===ARB_MB_SB?"MB":"MK"))}); }catch(e){}   /* SITU-YUKLEME */
 </script>
 

@@ -479,7 +479,7 @@ async function loadGiris(){
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
-    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
+    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --><button id="gr-sar" class="gr-onc gr-cfo" disabled>Sel-Arb Revize Onayı Ver</button><!-- GIRIS-SELARB-REVIZE --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
     <div id="gr-my"></div><!-- MY-FAALIYET / MY-ACIL-GUNDEM-UST: Acil yüklemeler MB gündemin hemen üstünde -->
     <div id="gr-gecmis"></div><!-- GIRIS-GECMIS-HAZIRSIZ -->
     <div id="gr-gundem"></div>
@@ -492,7 +492,7 @@ async function loadGiris(){
     <div id="gr-not" style="margin-top:16px"></div><!-- GIRIS-NOT -->
   </div>`;
   const kor=f=>Promise.resolve().then(f).catch(e=>{ try{ console.warn("Giriş:",e); }catch(_){} });
-  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grObNot),kor(grGundem),kor(grGecmisHazirsiz),kor(grAgBlok),kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
+  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grObNot),kor(grSaRev),kor(grGundem),kor(grGecmisHazirsiz),kor(grAgBlok),kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
 }
 /* GIRIS-SATIS-BANT (19.11.2026, Melih): Satış panosunun ilk bloğu (Muhtemel/Alınan özeti + Değişim + proje listeleri, satisSummary)
    Giriş'te grafiklerin hemen altında kapalı açılır bantta; Satış sekmesi kaldırıldı. Hesap loadSatis ile birebir (KUR-DONDURMA, SATIS-AYBASLANGIC). */
@@ -1134,6 +1134,37 @@ async function isoAc(L){
     S.textContent=(bt.dataset.k==="onaylandi"?"Onaylandı":"Yeni iskonto belirlendi: "+ck(carpan))+(/^ok/.test(data.mail||"")?" · bilgi maili gönderildi":" · mail: "+(data.mail||"?"));
     L=L.filter(o=>o.id!==id);
     if(!L.length){ const g=grEl("gr-iso"); if(g){ g.disabled=true; g.classList.remove("gr-onc-var"); g.textContent="İskonto Onayı Ver"; } setTimeout(kapat,1500); } });
+}
+/* GIRIS-SELARB-REVIZE (04.12.2026, Melih): MK Faaliyet formunun en altındaki Sel-Arb tablosunda MK'nin girdiği revizeler (güncel alacak / şantiye sorumlusu)
+   «Cam Fiyat Onayı Ver» gibi düğme. Bekleyen yoksa pasif. Onayla → rpc mk_selarb_revize_karar: Sel-Arb güncel alacağı manuel olarak yeni tutar, şantiye sorumlusu
+   ERP yerine selarb_santiye_sorumlu'dan; Reddet → değişiklik yok. */
+async function grSaRev(){
+  const b=grEl("gr-sar"); if(!b) return;
+  const {data,error}=await sb.rpc("mk_selarb_revize_bekleyen");
+  let L=error?[]:(data||[]);
+  b.disabled=!L.length; b.classList.toggle("gr-onc-var",L.length>0);
+  b.textContent="Sel-Arb Revize Onayı Ver"+(L.length>1?" ("+L.length+")":"");
+  b.title=L.length?(L.length+" Sel-Arb revizesi (MK) onay bekliyor"):"Onay bekleyen Sel-Arb revizesi yok";
+  b.onclick=()=>{ if(!L.length) return;
+    const es=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const eu=v=>v==null?"–":(+v).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+    let p=document.getElementById("isoPop"); if(p) p.remove();
+    p=document.createElement("div"); p.id="isoPop";
+    p.innerHTML='<div class="cfoK"><div class="cfoH"><b>Sel-Arb Revize Onayı (MK Faaliyet)</b><button class="cfoX" title="Kapat">✕</button></div>'
+      +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><div><b>'+es(o.proje)+'</b> · '+es(o.firma||"")+' <span style="color:#cfe0f0;font-size:12px">· '+es(o.kisi||"MK")+' · '+new Date(o.created_at).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"})+'</span></div>'
+        +(o.yeni_alacak!=null?'<div>Güncel alacak: '+eu(o.eski_alacak)+' → <b>'+eu(o.yeni_alacak)+'</b></div>':'')
+        +(o.yeni_sorumlu?'<div>Şantiye sorumlusu: '+es(o.eski_sorumlu||"—")+' → <b>'+es(o.yeni_sorumlu)+'</b></div>':'')
+        +'<div class="cfoB"><button data-k="onaylandi">Onayla</button><button data-k="reddedildi" style="background:#b23a2e">Reddet</button><span class="cfoS"></span></div></div>').join("")+'</div>';
+    document.body.appendChild(p);
+    const kapat=()=>{ p.remove(); grSaRev(); };
+    p.addEventListener("click",async e=>{ if(e.target===p||e.target.closest(".cfoX")) return kapat();
+      const bt=e.target.closest("button[data-k]"); if(!bt) return; const R=bt.closest(".cfoR"), id=+R.dataset.id, S=R.querySelector(".cfoS");
+      R.querySelectorAll("button").forEach(x=>x.disabled=true); S.textContent="Kaydediliyor…";
+      const {error:er}=await sb.rpc("mk_selarb_revize_karar",{p_id:id,p_karar:bt.dataset.k});
+      if(er){ S.textContent="KAYDEDİLEMEDİ: "+er.message; R.querySelectorAll("button").forEach(x=>x.disabled=false); return; }
+      S.textContent=bt.dataset.k==="onaylandi"?"Onaylandı — Sel-Arb revize edildi":"Reddedildi";
+      L=L.filter(x=>x.id!==id); if(!L.length) setTimeout(kapat,1200); });
+  };
 }
 /* GIRIS-OB-NOT (03.12.2026, Melih): MB'nin ÖB performans notu (ob_prim_ay.mb_notu, dönem = kapanan ay) «İskonto Onayı Ver» gibi düğme.
    Not girilmemişse kırmızı/etkin; tıklayınca 0–10 seçimi → upsert. Girilmişse pasif («ÖB Notu: n»). ÖB Faaliyet panosundaki seçim kutusu da durur. */

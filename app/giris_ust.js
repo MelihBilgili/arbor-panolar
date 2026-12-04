@@ -149,6 +149,7 @@ async function satis(o,elT,elG){
     .concat(soR.filter(r=>/^muht/i.test(r.statu||"")&&Number(r.net_eur)>SINIR).map(r=>({e:Number(r.net_eur),r,t:"so"})))
     .sort((a,b)=>(Number(b.e)||0)-(Number(a.e)||0));
   if(o.bolum==="ctp") siki.length=0; /* CTP-FAALIYET: yalnız Muhtemel > 500.000 */
+  if(typeof o.sikiCb==="function"&&o.bolum!=="ctp"){ try{ o.sikiCb(siki.map(r=>{ const l=tkSon(r); return {id:r.id,proje:r.proje,musteri:r.musteri,blok:r.blok,t:l.t||"",n:l.n||""}; })); }catch(_){} } /* MK-SIKI-5IS (04.12.2026, Melih): MK formu Güncelle şartı — her Sıkı Takip satırında son 5 iş günü içinde takip notu */
   /* CTP-ALINAN-75 (14.11.2026, Melih): CTP'de Muhtemel > 500.000 yerine Alınan > 75.000 € (YD Kazandık + Yurt İçi Alındı, EUR) */
   const SO_ERP={}; /* SO-ADET-SUTUN (02.12.2026, Melih): Yurt İçi adet boşsa ERP'den (so_erp_esle → v_so_erp_adet, numune/detay/örnek daire hariç) */
   if(o.bolum==="ctp"){ try{ const ev=await sb.from("v_so_erp_adet").select("so_proje,erp_adet"); ((ev&&ev.data)||[]).forEach(x=>{ if(x.erp_adet) SO_ERP[kn(x.so_proje)]=x.erp_adet; }); }catch(e){} }
