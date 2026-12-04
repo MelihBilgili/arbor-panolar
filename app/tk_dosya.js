@@ -103,7 +103,7 @@
         } else {
           var r2 = await c.storage.from("tk-arsiv").upload(yol, f, { upsert: false, contentType: f.type || "application/octet-stream" }); if (r2.error) throw r2.error;
         }
-        var k2 = await c.rpc("tk_dosya_kaydet", { p_satir: AKTIF.satir, p_ad: f.name, p_yol: yol, p_boyut: f.size, p_parca: parca, p_yukleyen: kisi() });
+        var k2 = await c.rpc("tk_dosya_kaydet", { p_satir: AKTIF.satir, p_ad: f.name, p_yol: yol, p_boyut: f.size, p_parca: parca, p_yukleyen: kisi() || ((await c.auth.getUser()).data.user || {}).email || "" });
         if (k2.error) throw k2.error;
       } catch (e) { alert(f.name + " yüklenemedi: " + (e.message || e)); }
     }
