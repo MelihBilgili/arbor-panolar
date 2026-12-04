@@ -297,7 +297,11 @@ const OTO_NOT={ts_notlari:1}; /* MK-OTO-KRITER: Memnuniyet Kriterleri anketten, 
 function blankRow(b){ const o={}; b.cols.forEach(c=>o[c[0]]=""); return o; }
 
 function rowPrim(tur,r){ return PRIM[tur](r); }
-function blockTotal(tur){ return DATA[tur].reduce((a,r)=>a+rowPrim(tur,r),0); }
+/* MK-AY-PRIM (04.12.2026, Melih): blok altında tüm satırların toplamı yerine prim ayının (bir önceki takvim ayı, ör. Aralık'ta Kasım) primi; ay = cekim */
+const PRIM_AY=(function(){ const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"})); d.setDate(1); d.setMonth(d.getMonth()-1); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); })();
+const PRIM_AY_AD=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"][+PRIM_AY.slice(5,7)-1];
+const primAyMi=r=>String(r.cekim||"").slice(0,7)===PRIM_AY;
+function blockTotal(tur){ return DATA[tur].filter(primAyMi).reduce((a,r)=>a+rowPrim(tur,r),0); }
 function grandTotal(){ return BLOCKS.reduce((a,b)=>a+blockTotal(b.tur),0); }
 function renderCell(b,i,c){
   const [f,lbl,ty]=c, r=DATA[b.tur][i], v=r[f];
@@ -334,7 +338,7 @@ function renderMemnun(b){
     +'<h2>'+esc(b.ad)+' <span class="formula">— '+esc(b.formula)+'</span></h2>'
     +'<div class="otokay">⟳ Otomatik: '+esc(OTO_KAYNAK[b.tur]||"")+'</div>'
     +'<div class="tblwrap"><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'
-    +'<div class="blkfoot"><span class="subt">Blok primi: <b data-bt>'+eur(blockTotal(b.tur))+'</b> · <span data-bc>'+D.length+'</span> satır</span></div></div>';
+    +'<div class="blkfoot"><span class="subt">'+PRIM_AY_AD+' ayı primi: <b data-bt>'+eur(blockTotal(b.tur))+'</b> · <span data-bc>'+D.filter(primAyMi).length+'</span> satır</span></div></div>'; /* MK-AY-PRIM */
 }
 document.head.insertAdjacentHTML("beforeend","<style>/* MK-MEMNUN-AY */tr.mk-aybas td,tr.mk-aycari td{background:#eef2f6;color:#16324f;font-weight:700;font-size:12px;letter-spacing:.3px;padding:6px 10px;user-select:none}tr.mk-aybas td{cursor:pointer}tr.mk-aycari td{background:#e3f1ea;color:#0a5745}</style>");
 function renderBlock(b){
@@ -355,7 +359,7 @@ function renderBlock(b){
     +'<div class="otokay">⟳ Otomatik: '+esc(OTO_KAYNAK[b.tur]||"")+'</div>'
     +'<div class="tblwrap"><table'+(ONC_ACIK[b.tur]?'':' class="onc-kapali"')+'><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>'
     +'<div class="blkfoot">'
-    +'<span class="subt">Blok primi: <b data-bt>'+eur(blockTotal(b.tur))+'</b> · <span data-bc>'+DATA[b.tur].length+'</span> satır</span></div></div>';
+    +'<span class="subt">'+PRIM_AY_AD+' ayı primi: <b data-bt>'+eur(blockTotal(b.tur))+'</b> · <span data-bc>'+DATA[b.tur].filter(primAyMi).length+'</span> satır</span></div></div>'; /* MK-AY-PRIM */
 }
 function render(){
   document.getElementById("blocks").innerHTML=BLOCKS.map(renderBlock).join("");
