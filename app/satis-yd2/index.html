@@ -85,6 +85,8 @@
   .tkClick,.ntClick{cursor:pointer!important;border:1px dashed #b9c6d3;border-radius:6px;padding:0 6px;box-sizing:border-box;width:100%}
   .tkClick:hover,.ntClick:hover{background:#eef3f8;border-color:#16324f}
   .tkClick:empty::before,.ntClick span:empty::before{content:'+ not';color:#9aa7b4}
+  /* TAKIP-GECMIS-DUZENLE */ .tkHistBtn{flex:none;height:22px;padding:0 4px;border:1px solid #cdd6df;border-radius:6px;background:#fff;color:#16324f;font-size:10.5px;cursor:pointer;white-space:nowrap} .tkHistBtn:hover{background:#eef3f8;border-color:#16324f}
+  .tkg-ov{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999} .tkg-box{background:#fff;border-radius:10px;padding:16px 18px;width:min(760px,94vw);max-height:84vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:13px;color:#1f2d3d} .tkg-box h4{margin:0 0 4px;font-size:14.5px;color:#16324f} .tkg-sub{color:#5b6b7b;font-size:12px;margin-bottom:10px} .tkg-t{width:100%;border-collapse:collapse} .tkg-t th{text-align:left;font-size:11.5px;color:#5b6b7b;font-weight:600;border-bottom:2px solid #16324f;padding:5px 6px;white-space:nowrap} .tkg-t td{border-bottom:1px solid #e3e8ee;padding:6px;vertical-align:top} .tkg-t tr.son td{background:#f3f8fc} .tkg-t td.tkg-n{white-space:pre-wrap;word-break:break-word;width:100%} .tkg-t td.tkg-a{white-space:nowrap} .tkg-t .bos{color:#b42318;font-style:italic} .tkg-t .duz{color:#8a97a4;font-size:11px} .tkg-t textarea{width:100%;box-sizing:border-box;min-height:52px;font:inherit;padding:5px;border:1px solid #9fb3c8;border-radius:6px} .tkg-b{border:1px solid #cdd6df;background:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;cursor:pointer;margin-left:3px} .tkg-b.k{background:#16324f;color:#fff;border-color:#16324f} .tkg-b.s{color:#b42318} .tkg-msg{min-height:16px;font-size:12px;margin-top:8px} .tkg-msg.err{color:#b42318} .tkg-msg.ok{color:#1a7f37}
   .legend{display:flex;flex-wrap:wrap;gap:14px;padding:10px 6px 4px;font-size:12px;color:#5a6b7d}
   .lg-item{display:inline-flex;align-items:center;gap:6px}
   .lg-sw{width:14px;height:14px;border-radius:3px;border:1px solid #cdd6df;display:inline-block}
@@ -443,7 +445,7 @@ function daysAgo(iso){ if(!iso) return null; const s=String(iso).slice(0,10); co
 /* ===== TAKIP-LOG (fy_form/arbor_app deseninin aynısı) ===== */
 function tkParseLog(raw,dcol){
   if(raw==null||raw==="") return [];
-  try{ const v=JSON.parse(raw); if(Array.isArray(v)) return v.map(x=>({t:(x&&x.t)||"",e:(x&&x.e)||"",n:(x&&x.n)||"",g:(x&&x.g)||""})); }catch(e){}
+  try{ const v=JSON.parse(raw); if(Array.isArray(v)) return v.map(x=>Object.assign({},x||{},{t:(x&&x.t)||"",e:(x&&x.e)||"",n:(x&&x.n)||"",g:(x&&x.g)||""})); }catch(e){} /* TAKIP-GECMIS-DUZENLE: u (düzenlenme) gibi ek alanlar korunur */
   return [{t:dcol||"",e:"",n:String(raw)}];
 }
 function tkLatest(log){ return log[0]||{t:"",e:"",n:"",g:""}; }
@@ -454,7 +456,7 @@ let GOREVLI_YETKILI=null;
 function GOREVLI_YEDEK(){ return BLOK==="YD1"?["MN","OBL","MK","KS"]:["MKB","OBL","MK","AK"]; }
 function GOREVLI_OPTS(){ const k=(GOREVLI_YETKILI||GOREVLI_YEDEK()).slice(); if(k.indexOf("MB")<0) k.unshift("MB"); return k.concat(["Hiç Kimse","Herkes"]); }
 function tkNotYaz(x){ const n=x.n||""; if(!x.e||!n) return n; return n.indexOf(x.e+":")===0?n:x.e+": "+n; }
-function tkHist(log){ return log.length? log.map(x=>(x.t?fmtDate(x.t)+" — ":"")+tkNotYaz(x)).join("\n") : ""; } /* TK-HIST-GOREVLISIZ (2026-10-01, Melih): geçmişte [Görevli: X] yazılmaz */
+function tkHist(log){ return log.length? log.map(x=>(x.t?fmtDate(x.t):"—")+"  ·  "+(x.e||"?")+(x.g&&x.g!=="Hiç Kimse"?" → "+x.g:"")+"\n    "+(tkNotGovde(x)||"(boş not)")).join("\n")+"\n\n(Geçmiş ve düzenleme için 🕘 düğmesi)" : ""; } /* TAKIP-GECMIS-DUZENLE */ /* TK-HIST-GOREVLISIZ (2026-10-01, Melih): geçmişte [Görevli: X] yazılmaz */
 /* TAKIP-GOREV (06.10.2026, Melih): bekleyen takip görevi = son takip kaydının Görevli'si (Hiç Kimse hariç), satır kapanmamış.
    Giriş yapanın görevi (kendi kısaltması veya Herkes) Görevli + Takip Notları hücrelerinde pembe; sayısı Müşteriler düğmesinin sağında.
    Aynı tanım panoda TAKIP-GOREV-PANO (arbor_app.html ydTakipG) — biri değişirse diğeri de. */
@@ -739,12 +741,13 @@ function pairCells(r,i,bg){
   const noteCell = noteEmpty
     ? '<textarea class="cell tknote-input" data-row="'+i+'" rows="1" placeholder="Not yazın…"></textarea>'
     : '<div class="tklatest tkClick" data-row="'+i+'" title="'+esc(hist)+'">'+esc(last.n?tkNotYaz(last):"")+'</div>';  /* YD-EKLE-TIKLA */
+  const histBtn = (r.id&&log.length) ? '<button type="button" class="tkHistBtn" data-row="'+i+'" title="Takip geçmişi — görüntüle / düzenle">🕘'+log.length+'</button>' : ''; /* TAKIP-GECMIS-DUZENLE */
   const dateDisp = noteEmpty ? "—" : (last.t?fmtDate(last.t):"—");
   const ekleyenDisp = noteEmpty ? "—" : gDisp(last.g); /* YD-GOREVLI: sütun artık Görevli */
   const gbg=(tkBenim(r)&&!tutarDolu(r))?'#ffd9d9':bgv; /* TAKIP-GOREV: kendi görevim pembe */ /* TUTAR-PEMBE-SADE */
   return '<td class="pairA gs" style="background:'+bgv+'"><div class="tklatest" title="'+esc(histDates)+'">'+esc(dateDisp)+'</div></td>'
     +'<td class="pairA" style="background:'+gbg+'"><div class="tklatest" title="'+esc(histEkleyen)+'">'+esc(ekleyenDisp)+'</div></td>'
-    +'<td class="pairA tknotes" style="background:'+gbg+'">'+noteCell+'</td>';
+    +'<td class="pairA tknotes" style="background:'+gbg+'">'+noteCell+histBtn+'</td>';
 }
 /* TERMIN-UYARI (2026-09-18): müşterinin İstenen Tarih'i, teklifin Teklif Teslim Tarihi'nden
    önceyse termin kaçmış demektir — Teklif Teslim Tarihi hücresi kırmızı-kalın yazılır.
@@ -865,6 +868,7 @@ function render(){
   });
   list.querySelectorAll("tr.kar-kilit input, tr.kar-kilit select, tr.kar-kilit textarea").forEach(e=>{ e.disabled=true; }); /* YD1-KAROLAJ-KILIT */
   list.querySelectorAll(".tkClick").forEach(b=>b.onclick=()=>tkStartEntry(b.dataset.row));  /* YD-EKLE-TIKLA */
+  list.querySelectorAll(".tkHistBtn").forEach(b=>b.onclick=e=>{ e.stopPropagation(); tkGecmisAc(b.dataset.row); }); /* TAKIP-GECMIS-DUZENLE */
   list.querySelectorAll(".arsClick").forEach(b=>b.onclick=()=>arsAc(b.dataset.row)); /* YD-ARSIV-SECIM */
   list.querySelectorAll(".ntClick").forEach(b=>b.onclick=()=>ntAc(b.dataset.row,b.dataset.nf));  /* YD-NOT-EKLE */
   list.querySelectorAll("td.mus").forEach(td=>{ td.addEventListener("mouseenter",()=>ilgAc(td,false)); td.addEventListener("mouseleave",()=>{ if(!ILG.pin) ilgKapatGec(); }); td.addEventListener("click",()=>ilgAc(td,true)); }); /* YD-ILGILI */
@@ -1300,6 +1304,62 @@ async function tkCommitEntry(key){
   delete PENDING_TK[key];
   render();
   m.className="msg ok"; m.textContent="Kaydedildi ✓";
+}
+/* TAKIP-GECMIS-DUZENLE (04.12.2026, Melih): Takip notları geçmişi tablo olarak (Tarih · Yazan · Görevli · Not) açılır;
+   notu yazan kişi (ve MB) kendi notunu düzeltebilir/silebilir — aynı notu yeniden girmeye gerek kalmaz.
+   Boş not kaydedilemez (düzenlemede de); düzeltilen kayda u = düzenleme tarihi yazılır. Kayıt tarihi değişmez. */
+function tkYetkili(x){ const me=ARB_EKLEYEN||""; return !!me && (me==="MB" || (!!x.e && x.e===me)); }
+function tkNotGovde(x){ const n=String(x.n||""); return (x.e && n.indexOf(x.e+":")===0) ? n.slice(x.e.length+1).trim() : n.trim(); }
+function tkGecmisAc(key){
+  const r=getRow(key); if(!r||!r.id) return;
+  const ov=document.createElement("div"); ov.className="tkg-ov";
+  let duz=-1;
+  const ciz=()=>{
+    const log=tkParseLog(r.son_takip_notlari,r.son_takip_tarihi);
+    const gD=g=>(g==="Hiç Kimse"?"—":(g||"—"));
+    const satir=(x,k)=>{ const bos=!tkNotGovde(x); const yz=tkYetkili(x)&&!tkYasak(r);
+      const not = (k===duz) ? '<textarea class="tkg-ta">'+esc(tkNotGovde(x))+'</textarea>'
+        : (bos?'<span class="bos">(boş not)</span>':esc(tkNotGovde(x)))+(x.u?' <span class="duz">(düzeltildi '+esc(fmtDate(x.u))+')</span>':'');
+      const islem = (k===duz) ? '<button class="tkg-b k" data-a="kaydet" data-k="'+k+'">Kaydet</button><button class="tkg-b" data-a="vazgec">Vazgeç</button>'
+        : (yz ? '<button class="tkg-b" data-a="duzelt" data-k="'+k+'">Düzelt</button><button class="tkg-b s" data-a="sil" data-k="'+k+'">Sil</button>' : '');
+      return '<tr'+(k===0?' class="son"':'')+'><td class="tkg-a">'+esc(x.t?fmtDate(x.t):"—")+'</td><td class="tkg-a">'+esc(x.e||"—")+'</td><td class="tkg-a">'+esc(gD(x.g))+'</td><td class="tkg-n">'+not+'</td><td class="tkg-a">'+islem+'</td></tr>'; };
+    ov.innerHTML='<div class="tkg-box"><h4>Takip geçmişi — '+esc(r.proje||"")+(r.musteri?' · '+esc(r.musteri):'')+'</h4>'
+      +'<div class="tkg-sub">En yeni üstte. Kendi notunuzu “Düzelt” ile değiştirebilir, “Sil” ile kaldırabilirsiniz.</div>'
+      +'<table class="tkg-t"><thead><tr><th>Tarih</th><th>Yazan</th><th>Görevli</th><th>Not</th><th></th></tr></thead><tbody>'
+      +(log.length?log.map(satir).join(''):'<tr><td colspan="5" style="color:#8a97a4">Not yok</td></tr>')+'</tbody></table>'
+      +'<div class="tkg-msg"></div><div style="text-align:right;margin-top:8px"><button class="tkg-b" data-a="kapat">Kapat</button></div></div>';
+    const ta=ov.querySelector(".tkg-ta"); if(ta){ ta.focus(); ta.setSelectionRange(ta.value.length,ta.value.length); }
+  };
+  const msg=(t,ok)=>{ const m=ov.querySelector(".tkg-msg"); m.className="tkg-msg "+(ok?"ok":"err"); m.textContent=t; };
+  const yaz=async(log,ok)=>{
+    const payload={ son_takip_notlari: log.length?JSON.stringify(log):null, son_takip_tarihi: log.length?(log[0].t||r.son_takip_tarihi):null };
+    const {error}=await sb.from("satis_yd_akis").update(payload).eq("id",r.id);
+    if(error){ msg(error.message,false); return false; }
+    r.son_takip_notlari=payload.son_takip_notlari; r.son_takip_tarihi=payload.son_takip_tarihi; render(); return true;
+  };
+  ov.addEventListener("click",async e=>{
+    if(e.target===ov){ ov.remove(); return; }
+    const b=e.target.closest("button[data-a]"); if(!b) return; const a=b.dataset.a, k=+b.dataset.k;
+    if(a==="kapat"){ ov.remove(); return; }
+    if(a==="vazgec"){ duz=-1; ciz(); return; }
+    if(a==="duzelt"){ duz=k; ciz(); return; }
+    const log=tkParseLog(r.son_takip_notlari,r.son_takip_tarihi); const x=log[k]; if(!x||!tkYetkili(x)||tkYasak(r)) return;
+    if(a==="kaydet"){
+      const v=(ov.querySelector(".tkg-ta").value||"").trim();
+      if(!v){ msg("Boş not kaydedilemez. Notu kaldırmak için “Sil”i kullanın.",false); return; }
+      x.n=x.e? x.e+": "+v : v; x.u=todayISO(); b.disabled=true;
+      if(await yaz(log)){ duz=-1; ciz(); msg("Not düzeltildi ✓",true); } else b.disabled=false;
+      return;
+    }
+    if(a==="sil"){
+      if(!confirm("Bu takip notu silinsin mi?\n\n"+(x.t?fmtDate(x.t)+" — ":"")+(tkNotGovde(x)||"(boş not)"))) return;
+      log.splice(k,1); b.disabled=true;
+      if(await yaz(log)){ duz=-1; ciz(); msg("Not silindi ✓",true); }
+    }
+  });
+  const esck=e=>{ if(e.key==="Escape"){ ov.remove(); document.removeEventListener("keydown",esck); } };
+  document.addEventListener("keydown",esck);
+  ciz(); document.body.appendChild(ov);
 }
 async function tkSaveNote(key,val){
   const r=getRow(key); if(!r) return; const m=document.getElementById("msg");
