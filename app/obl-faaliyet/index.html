@@ -16,6 +16,17 @@
   .blk>h2{font-size:14px;margin:0;padding:10px 14px;color:#fff}
   .blk .formula{font-size:11.5px;color:#eaf1f8;font-weight:400}
   .b1>h2{background:#16324f}.b2>h2{background:#0a6b57}.b3>h2{background:#7a3d8f}.b4>h2{background:#b5651d}
+  /* OBL-TEKLIF-ONAY (04.12.2026, Melih): Teklif Onayları bloğu Performans Puanlaması'nın sağında */
+  .wrap{max-width:1800px!important}
+  .yan{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .yan>.blk{margin-bottom:16px}
+  .yan>.b1{flex:1 1 760px;min-width:0}
+  .yan>.b5{flex:1.3 1 540px;min-width:0}
+  .b5>h2{background:#2a6db5}
+  table.ton{min-width:0}
+  table.ton td{vertical-align:middle}
+  table.ton select.cell,table.ton input.cell{font:inherit;font-size:12.5px;border:1px solid #cdd6df;border-radius:6px;padding:4px 6px;background:#fff;width:100%}
+  table.ton td.ad{text-align:right;font-weight:700;color:#16324f;white-space:nowrap}
   .tblwrap{overflow:auto}
   table{border-collapse:collapse;width:100%;font-size:13px;min-width:640px}
   thead th{background:#eef4fb;color:#16324f;font-weight:600;font-size:11.5px;padding:7px 9px;text-align:left;white-space:nowrap;border-bottom:2px solid #d3e0ee}
@@ -220,6 +231,26 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
   const ALAN=[["kidem","Kıdem Yılı"],["k1","1. Kriter"],["k2","2. Kriter"],["k2x","2. Kriter × Kıdem"],["k3","3. Kriter"],["k4","4. Kriter"],["proje_yuku","Proje Yükü"],["hata","Hata"],["hatax","Hata × Kıdem"],["top","Toplam"]];
   const HES={k2x:1,hatax:1,top:1};
   let AD={}, R=[], DONEMLER=[], D=null;
+  /* OBL-TEKLIF-ONAY (04.12.2026, Melih): ay içinde verilen teklif onayları — tarih, proje · müşteri (Teklif arşivinden), teklifteki ürün adedi (o proje-müşterinin teklifleri; varsayılan son teklif). Tablo obl_teklif_onay. */
+  let O=[], TK=[], CIFT=new Map();
+  const ckey=(p,f)=>String(p||"").trim()+" — "+String(f||"").trim();
+  const tSec=t=>"#"+t.id+(t.ref?" · "+t.ref:"")+(t.tarih?" · "+String(t.tarih).split("-").reverse().join("."):"")+" · "+(t.urun_adet!=null?t.urun_adet+" adet":"adet yok")+(t.revize?" · rev.":"");
+  const bugunD=()=>{ const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"})); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  function onayHTML(){
+    if(!D) return "";
+    const dl='<datalist id="ton-dl">'+[...CIFT.keys()].map(k=>'<option value="'+es(k)+'">').join("")+'</datalist>';
+    const satir=o=>{ const k=o.proje||o.musteri?ckey(o.proje,o.musteri):""; const L=CIFT.get(k)||[];
+      const sec=L.length?L.map(t=>'<option value="'+t.id+'"'+(t.id===o.soum_teklif_id?" selected":"")+'>'+es(tSec(t))+'</option>').join(""):'<option value="">— önce proje seçiniz —</option>';
+      return '<tr data-o="'+o.id+'"><td style="width:128px"><input class="cell" type="date" data-ot="tarih" value="'+es(o.tarih||"")+'"></td>'
+        +'<td><input class="cell" list="ton-dl" data-ot="pm" placeholder="Proje — müşteri seçiniz…" autocomplete="off" value="'+es(k)+'"></td>'
+        +'<td><select class="cell" data-ot="tk">'+sec+'</select></td>'
+        +'<td class="ad">'+(o.urun_adet!=null?o.urun_adet:"")+'</td>'
+        +'<td><button class="del" title="Onayı sil" data-odel="'+o.id+'">×</button></td></tr>'; };
+    const top=O.reduce((s,o)=>s+(o.urun_adet||0),0);
+    return '<div class="blk b5"><h2>Teklif Onayları — '+dAd(D)+'</h2><div class="tblwrap"><table class="ton"><thead><tr><th>Tarih</th><th>Proje · Müşteri</th><th>Teklif</th><th class="n">Ürün adedi</th><th></th></tr></thead><tbody>'
+      +(O.length?O.map(satir).join(""):'<tr><td colspan="5" style="color:#8a97a4">Bu ay için onay girilmedi.</td></tr>')+'</tbody></table></div>'+dl
+      +'<div class="blkfoot"><button class="btn sec" id="ton-ekle" type="button">+ Onay ekle</button><span class="subt">'+O.length+' onay · Toplam ürün adedi: <b>'+top.toLocaleString("tr-TR")+'</b></span></div></div>';
+  }
   const carp=r=>1+0.1*(num(r.kidem)||0), carpH=r=>1+0.2*(num(r.kidem)||0); /* Excel'den: 2. Kriter ×(1+0,1×Kıdem), Hata ×(1+0,2×Kıdem) */
   const yuv=x=>Math.sign(x)*Math.round(Math.abs(x)); /* Excel gibi: yarım sıfırdan uzağa */
   function hesap(r){
@@ -237,6 +268,11 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
     DONEMLER=[...new Set((b.data||[]).map(x=>x.donem))];
     D=sec&&DONEMLER.includes(sec)?sec:(DONEMLER[0]||null);
     if(D){ const r=await sb.from("obl_faaliyet").select("*").eq("donem",D).order("sira").order("id"); R=r.data||[]; } else R=[];
+    /* OBL-TEKLIF-ONAY: onaylar + Teklif arşivi (proje · firma çiftleri, en yeni teklif önce) */
+    if(D){ const [o,t]=await Promise.all([sb.from("obl_teklif_onay").select("*").eq("donem",D).order("tarih").order("id"),
+        sb.from("soum_teklif").select("id,proje,firma,ref,tarih,urun_adet,revize,olusturma").order("olusturma",{ascending:false}).limit(2000)]);
+      O=o.data||[]; TK=t.data||[]; CIFT=new Map(); TK.forEach(x=>{ if(!x.proje) return; const k=ckey(x.proje,x.firma); if(!CIFT.has(k)) CIFT.set(k,[]); CIFT.get(k).push(x); }); }
+    else { O=[]; TK=[]; CIFT=new Map(); }
     ciz();
   }
   function ciz(){
@@ -245,7 +281,7 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
     let h=`<div class="aybar"><b>Dönem</b> <select id="of-don" class="cell" style="width:auto">${ops}</select>
       <button class="btn sec" id="of-yeni" type="button">${D?dAd(sonraki(D)):"Yeni"} dönemini aç</button>
       <span class="msg" id="of-msg"></span></div>
-    <div class="blk b1"><h2>Teklif Departmanı Performans Puanlaması${D?" — "+dAd(D):""}</h2><div class="tblwrap"><table id="of-t"><thead><tr><th>İsim Soyisim</th>`
+    <div class="yan"><div class="blk b1"><h2>Teklif Departmanı Performans Puanlaması${D?" — "+dAd(D):""}</h2><div class="tblwrap"><table id="of-t"><thead><tr><th>İsim Soyisim</th>`
       +ALAN.map(([k,t])=>`<th class="n"${HES[k]?' style="background:#e6f2ec;color:#0a5745"':""}>${t}</th>`).join("")+`<th></th></tr></thead><tbody>`;
     R.forEach(r=>{
       const c=hesap(r);
@@ -256,6 +292,7 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
     });
     h+=`</tbody></table></div><div class="blkfoot"><select id="of-kisi" class="cell" style="width:auto"><option value="">— Kişi ekle —</option>${kod.map(k=>`<option value="${es(k)}">${es(AD[k]||k)}</option>`).join("")}</select>
       <span class="subt">Toplam: <b id="of-gt">${fmt(R.reduce((s,r)=>s+(hesap(r).top||0),0))}</b></span></div></div>
+    ${onayHTML()}</div>
     <div class="blk b2"><h2>Açıklamalar</h2><div style="padding:10px 14px;font-size:13px;line-height:1.6">
       <b>Teklif departmanı puanlaması için dikkate alınan kriterler:</b><br>
       (+) 1. Kriter: Verilen yönergelere uyum<br>
@@ -271,6 +308,21 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
   }
   const msg=(t,ok)=>{ const m=document.getElementById("of-msg"); if(m){ m.textContent=t; m.className="msg "+(ok?"ok":"err"); } };
   function bagla(){
+    /* OBL-TEKLIF-ONAY */
+    const tonEkle=document.getElementById("ton-ekle");
+    if(tonEkle) tonEkle.onclick=async()=>{ const b=bugunD(); const t=b.slice(0,7)===D?b:D+"-01";
+      const {data,error}=await sb.from("obl_teklif_onay").insert({donem:D,tarih:t}).select("*").single();
+      if(error){ msg("Eklenemedi: "+error.message); return; } O.push(data); ciz(); const i=V.querySelector('tr[data-o="'+data.id+'"] input[data-ot="pm"]'); if(i) i.focus(); };
+    const oKaydet=async(o,deg)=>{ const {error}=await sb.from("obl_teklif_onay").update(deg).eq("id",o.id); if(error){ msg("Kaydedilemedi: "+error.message); return false; } Object.assign(o,deg); msg("Kaydedildi.",true); return true; };
+    V.querySelectorAll("tr[data-o]").forEach(tr=>{ const o=O.find(x=>x.id==tr.dataset.o); if(!o) return;
+      tr.querySelector('[data-ot="tarih"]').onchange=async e=>{ const v=e.target.value; if(v&&v.slice(0,7)!==D){ msg("Tarih "+dAd(D)+" içinde olmalı."); e.target.value=o.tarih||""; return; } await oKaydet(o,{tarih:v||null}); };
+      tr.querySelector('[data-ot="pm"]').onchange=async e=>{ const k=e.target.value.trim(), L=CIFT.get(k);
+        if(!L){ msg("Listeden bir proje — müşteri seçiniz."); e.target.value=o.proje?ckey(o.proje,o.musteri):""; return; }
+        const t=L[0]; if(await oKaydet(o,{proje:t.proje,musteri:t.firma||null,soum_teklif_id:t.id,urun_adet:t.urun_adet})) ciz(); };
+      tr.querySelector('[data-ot="tk"]').onchange=async e=>{ const t=TK.find(x=>x.id==e.target.value); if(!t) return; if(await oKaydet(o,{soum_teklif_id:t.id,urun_adet:t.urun_adet})) ciz(); };
+    });
+    V.querySelectorAll("[data-odel]").forEach(b=>b.onclick=async()=>{ const o=O.find(x=>x.id==b.dataset.odel); if(!o||!confirm("Bu onay satırı silinsin mi?")) return;
+      const {error}=await sb.from("obl_teklif_onay").delete().eq("id",o.id); if(error){ msg("Silinemedi: "+error.message); return; } O=O.filter(x=>x!==o); ciz(); });
     document.getElementById("of-don").onchange=e=>yukle(e.target.value);
     document.getElementById("of-yeni").onclick=async()=>{
       const yeni=D?sonraki(D):(new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0"));
