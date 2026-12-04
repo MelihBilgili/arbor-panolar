@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>TK PDF görüntüleyici</title>
+<!-- TK-PDF-GORUNTU (04.12.2026): Teklif otomasyonu — tk-arsiv'deki müşteri PDF'lerini sayfa sayfa tuvale çizer (Claude'un okuması için).
+     Kullanım: ?f=<imzalı URL (encodeURIComponent)>&p=<sayfa, boşsa hepsi>&s=<ölçek, varsayılan 1.5> -->
+<style>
+ body{margin:0;background:#666;font:13px sans-serif;color:#fff}
+ .sayfa{margin:10px auto;background:#fff;display:block}
+ .bas{padding:4px 10px;background:#222}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<div class="bas" id="bas">Yükleniyor…</div>
+<div id="kap"></div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const f = q.get('f'); const tekP = parseInt(q.get('p') || '0', 10); const s = parseFloat(q.get('s') || '1.5');
+  const bas = document.getElementById('bas');
+  if (!f) { bas.textContent = 'f parametresi yok'; return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  try {
+    const pdf = await pdfjsLib.getDocument({ url: f }).promise;
+    bas.textContent = 'Sayfa sayısı: ' + pdf.numPages + (tekP ? ' · gösterilen: ' + tekP : '');
+    const lst = tekP ? [tekP] : Array.from({ length: pdf.numPages }, (_, i) => i + 1);
+    for (const n of lst) {
+      const pg = await pdf.getPage(n);
+      const vp = pg.getViewport({ scale: s });
+      const c = document.createElement('canvas'); c.className = 'sayfa'; c.width = vp.width; c.height = vp.height; c.id = 'p' + n;
+      const t = document.createElement('div'); t.className = 'bas'; t.textContent = 'Sayfa ' + n;
+      document.getElementById('kap').append(t, c);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    }
+    bas.textContent += ' · hazır';
+  } catch (e) { bas.textContent = 'Hata: ' + e; }
+})();
+</script>
+</body>
+</html>
