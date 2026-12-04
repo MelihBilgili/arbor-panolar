@@ -141,7 +141,61 @@ html,body{max-width:100vw;overflow-x:hidden}
   input.cell.prj-rev{font-weight:700} input.cell.prj-ihale{color:#0b5d2a} /* REV-PROJE-KOYU */
   header .hsub{display:inline-block;vertical-align:middle} header .hbar{display:inline-flex;gap:12px;align-items:center;margin:3px 0 0 18px;vertical-align:middle;line-height:16px} header .hbar .btn.msb{padding:0 9px;font-size:11.5px;line-height:16px;border-radius:5px} header .hbar .sum,header .hbar .msg,header .hbar .tkgsay{font-size:12px;min-height:0} /* YD-BANT2 (27.10.2026): açıklamanın sağında, bant kalınlaşmaz */ header .sum{color:#d7e6f5} header .sum b{color:#fff} header .tkgsay{color:#ffb3b3} header .msg.ok{color:#9fe8bd} header .msg.err{color:#ffb3b3} header .msg{color:#fff} /* YD-BANT */
 </style>
-<style>/* TAM-EKRAN (20.11.2026, Melih): sayfa ekranın tamamını kullanır (eski .wrap max-width ortalı) */ .wrap{max-width:none!important;margin-left:0!important;margin-right:0!important}<style>/* YD-MAIL-BIRAK (30.11.2026, Melih): gönderilen teklif maili bırakma alanı */
+<style>/* TAM-EKRAN (20.11.2026, Melih): sayfa ekranın tamamını kullanır (eski .wrap max-width ortalı) */ .wrap{max-width:none!important;margin-left:0!important;margin-right:0!important}<style>/* YD-BIRAK-BANT (04.12.2026, Melih): bırakma alanları lacivert bantta küçük düğmeler; dosya sürüklenince büyük hedefler açılır; liste açılır panelde */
+header .hbar .ydb{display:inline-flex;gap:6px;align-items:center;margin-left:6px}
+.ydb-cip{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 8px;border:1px dashed rgba(255,255,255,.55);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:11.5px;line-height:16px;cursor:pointer;white-space:nowrap}
+.ydb-cip:hover,.ydb-cip.uzr{background:rgba(255,255,255,.22);border-style:solid}
+.ydb-cip input[type=file]{display:none}
+.ydb-son{height:18px;padding:0 8px;border:0;border-radius:9px;background:#fff;color:#16324f;font:inherit;font-size:11.5px;line-height:18px;cursor:pointer;white-space:nowrap}
+.ydb-son b{display:inline-block;min-width:15px;padding:0 4px;margin-left:3px;border-radius:8px;background:#a31515;color:#fff;font-size:10.5px;line-height:14px;text-align:center}
+.ydb-son b:empty{display:none}
+header .hbar .ydm-durum{margin-left:0;font-size:11.5px;font-weight:600;color:#ffe08a!important;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .hbar .ydm-durum.ok{color:#a8e6bf!important}
+.ydb-pan{position:fixed;z-index:9000;right:10px;top:42px;width:min(980px,96vw);max-height:62vh;overflow:auto;background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:8px 10px;display:none}
+.ydb-pan.on{display:block}
+.ydb-pan h4{margin:2px 0 4px;font-size:12.5px;color:#16324f;display:flex;justify-content:space-between;align-items:center}
+.ydb-pan h4 button{border:0;background:none;color:#5a6b7d;font-size:15px;cursor:pointer}
+.ydb-tur{display:inline-block;border-radius:5px;padding:0 5px;font-size:10.5px;font-weight:700;margin-right:5px;background:#eef2f6;color:#34495e}
+.ydb-tur.temas{background:#e7f3ff;color:#1f5d99}.ydb-tur.ihale{background:#f1e9ff;color:#5b2d91}
+.ydb-sec{position:fixed;z-index:9001;left:50%;top:44px;transform:translateX(-50%);background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:8px 12px;flex-wrap:wrap}
+.ydb-ov{position:fixed;inset:0;z-index:9500;background:rgba(22,50,79,.55);display:none;align-items:center;justify-content:center;gap:18px;padding:40px}
+.ydb-ov.on{display:flex}
+.ydb-hd{flex:1 1 0;max-width:380px;min-height:220px;border:3px dashed #c9d8e8;border-radius:16px;background:rgba(255,255,255,.95);color:#16324f;padding:22px 20px;display:flex;flex-direction:column;gap:8px;justify-content:center;text-align:center;font-size:13px}
+.ydb-hd b{font-size:17px}.ydb-hd span{color:#5a6b7d;font-size:12.5px;line-height:1.45}
+.ydb-hd.uzr{border-color:#2e7d54;background:#effaf3;transform:scale(1.03)}
+.ydb-mod{position:fixed;inset:0;z-index:9600;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
+.ydb-mod.on{display:flex}
+.ydb-kutu{background:#fff;border-radius:12px;padding:14px 16px;width:min(560px,94vw);max-height:90vh;overflow:auto;box-shadow:0 10px 36px rgba(0,0,0,.28);font-size:12.5px;color:#1f2d3d}
+.ydb-kutu h3{margin:0 0 2px;font-size:15px;color:#16324f}.ydb-kutu .alt{color:#5a6b7d;font-size:11.5px;margin-bottom:8px}
+.ydb-kutu textarea{width:100%;box-sizing:border-box;height:64px;font:inherit;font-size:12px;border:1px dashed #b9c6d3;border-radius:8px;padding:6px 8px;resize:vertical}
+.ydb-izgara{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:8px}
+.ydb-izgara label{display:flex;flex-direction:column;font-size:11px;color:#5a6b7d;gap:2px}
+.ydb-izgara label.gen{grid-column:1/3}
+.ydb-izgara input,.ydb-izgara select{font:inherit;font-size:12.5px;height:26px;border:1px solid #cdd6df;border-radius:6px;padding:0 7px;color:#1f2d3d;background:#fff}
+.ydb-izgara input.bad{border-color:#d9534f;background:#fff4f4}
+.ydb-alt{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px}
+.ydb-alt span{margin-right:auto;font-weight:600}
+.ydb-alt button{border:0;border-radius:7px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer}
+.ydb-kaydet{background:#2e7d54;color:#fff}.ydb-vaz{background:#e3e8ee;color:#16324f}
+/* YD-MATRIS (04.12.2026, Melih): tablo Excel gibi ızgara — kutusuz hücreler, ince çizgiler, sabit satır yüksekliği */
+#list table{border-collapse:collapse}
+#list tbody tr:not(.ydd){height:24px}
+#list tbody tr:not(.ydd)>td{border:1px solid #d3dbe4;padding:0!important;height:24px;max-height:24px;overflow:hidden;white-space:nowrap}
+#list tbody tr:not(.ydd)>td.ydno{padding:0 4px!important}
+#list input.cell,#list select.cell,#list textarea.cell{border:0!important;border-radius:0;height:23px;line-height:23px;min-height:0;padding:0 4px;margin:0;box-shadow:none}
+#list textarea.cell{overflow:hidden;white-space:nowrap;resize:none;padding-top:0}
+#list input.cell:focus,#list select.cell:focus,#list textarea.cell:focus{outline:2px solid #217346;outline-offset:-2px;background:#fff}
+#list .cell.bad,#list input.cell.terminbos,#list input.cell.termingecmis,#list .cell.eksikbos{box-shadow:inset 0 0 0 1px #d9534f}
+#list .ntcell .ntlast,#list .tklatest,#list .tknote-input{height:23px;min-height:0}
+#list .tkClick,#list .ntClick{border:0;border-radius:0;padding:0 4px}
+#list .tkClick:hover,#list .ntClick:hover{background:rgba(22,50,79,.06)}
+#list .durumro,#list .tkHistBtn{border-radius:0}
+#list td.prj{position:relative}
+#list td.prj>a.arb-pg{position:absolute;left:3px;top:50%;transform:translateY(-50%);margin:0;vertical-align:baseline;font-size:11px;z-index:1}
+#list td.prj:has(>a.arb-pg)>input.cell{padding-left:15px}
+#list td.prj>br{display:none}
+</style>
+<style>/* YD-MAIL-BIRAK (30.11.2026, Melih): gönderilen teklif maili bırakma alanı */
 .ydm{margin:0 0 10px;padding:8px 12px;overflow:visible}
 .ydm-alan{border:2px dashed #8aa4bf;border-radius:9px;padding:10px 12px;background:#f4f8fc;color:#16324f;font-size:13px;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ydm-alan b{font-size:13.5px}.ydm-alan .ydm-alt{color:#5a6b7d;font-size:12px}
@@ -165,33 +219,55 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
     <button class="btn msb" id="ms-btn" type="button" title="Müşteriler formunu yeni sekmede açar (şirketler, sınıflar, proje ilgilileri)">Müşteriler</button><!-- MUSTERILER-LINK -->
     <span class="tkgsay" id="tk-gorev-say"></span><!-- TAKIP-GOREV -->
     <span class="msg" id="msg"></span>
+    <span class="ydb" id="ydb"><!-- YD-BIRAK-BANT -->
+      <label class="ydb-cip" id="ydm-alan" title="Gönderilen teklif maili: müşteriye gönderdiğiniz teklif mailini Outlook'ta Gönderilmiş Öğeler'den buraya sürükleyin ya da tıklayıp .msg / .eml seçin. Teklif PDF'i tek başına bırakılmaz. Outlook web / Yeni Outlook'ta maili önce kaydedip bırakın.">&#9993; Teklif maili<input type="file" id="ydm-dosya" accept=".msg,.eml" multiple></label>
+      <label class="ydb-cip" id="ydt-alan" title="İlk temas maili: müşterinin size gelen ilk mailini ORİJİNAL hâliyle (Gelen Kutusu'ndan, iletmeden) buraya sürükleyin ya da .msg / .eml seçin. İletilen (FW), yanıtlanan, taslak ya da düzenlenmiş mail geçersizdir. Claude proje satırını açar.">&#128233; İlk temas<input type="file" id="ydt-dosya" accept=".msg,.eml" multiple></label>
+      <button type="button" class="ydb-cip" id="ydb-ihale" title="İhale duyurusu: kamu ihalesi için ilk temas maili yerine duyuru bilgilerini girin (ihale linki zorunlu); satır hemen açılır.">&#127963; İhale duyurusu</button>
+      <label class="ydb-cip" id="ytt-alan" title="Toplantı transkripti: Teams toplantısının transkriptini (.docx / .vtt) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar.">&#127908; Transkript<input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt"></label>
+      <span class="ydm-durum" id="ydm-durum"></span><span class="ydm-durum" id="ytt-durum"></span>
+      <button type="button" class="ydb-son" id="ydb-son" title="Bırakılan mailler, ihale duyuruları ve transkriptler — sonuçlar, uyarılar ve sorular">Son bırakılanlar<b id="ydb-say"></b> &#9662;</button>
+    </span>
   </div>
 </header>
 <div class="wrap">
-  <div id="ydm" class="card ydm"><!-- YD-MAIL-BIRAK -->
-    <div class="ydm-alan" id="ydm-alan" title="Outlook'ta Gönderilmiş Öğeler'deki müşteri mailini bu alana sürükleyin">
-      <b>&#9993; Gönderilen teklif maili</b>
-      <span class="ydm-alt">Müşteriye gönderdiğiniz teklif mailini Outlook'ta <b>Gönderilmiş Öğeler</b>'den buraya sürükleyin (ya da tıklayıp .msg / .eml seçin). Teklif PDF'i tek başına bırakılmaz. Outlook web / Yeni Outlook'ta maili önce kaydedip bırakın.</span>
-      <span class="ydm-durum" id="ydm-durum"></span>
-      <input type="file" id="ydm-dosya" accept=".msg,.eml" multiple style="display:none">
-    </div>
-    <table class="ydm-lst" id="ydm-lst"></table>
+  <!-- YD-BIRAK-BANT (04.12.2026, Melih): bırakma düğmeleri lacivert bantta (#ydb); liste, transkript seçimi, sürükleme hedefleri ve ihale penceresi açılır katmanlarda -->
+  <div class="ydm-sor ydb-sec" id="ytt-sec" style="display:none">
+    <span id="ytt-ad" style="font-weight:600;color:#16324f"></span>
+    <input type="text" id="ytt-proje" list="ytt-pl" placeholder="Proje seçiniz…" autocomplete="off" style="width:min(420px,100%)"><datalist id="ytt-pl"></datalist>
+    <select id="ytt-tur"><option value="teklif">Teklif toplantısı</option><option value="satis">Satış toplantısı</option></select>
+    <input type="date" id="ytt-tarih" style="width:auto" title="Toplantı tarihi">
+    <button type="button" id="ytt-gonder">Gönder</button><button type="button" id="ytt-vazgec">Vazgeç</button>
   </div>
-  <div id="ytt" class="card ydm"><!-- TT-TRANSKRIPT (03.12.2026, Melih): Teams toplantı transkripti bırakma → Claude tutanak hazırlar -->
-    <div class="ydm-alan" id="ytt-alan" title="Teams toplantısının transkript dosyasını bu alana sürükleyin">
-      <b>&#127908; Toplantı transkripti</b>
-      <span class="ydm-alt">Teams toplantısının transkriptini (.docx / .vtt) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar, hazır olunca size bildirir.</span>
-      <span class="ydm-durum" id="ytt-durum"></span>
-      <input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt" style="display:none">
-    </div>
-    <div class="ydm-sor" id="ytt-sec" style="display:none;margin:6px 0 2px">
-      <span id="ytt-ad" style="font-weight:600;color:#16324f"></span>
-      <input type="text" id="ytt-proje" list="ytt-pl" placeholder="Proje seçiniz…" autocomplete="off" style="width:min(420px,100%)"><datalist id="ytt-pl"></datalist>
-      <select id="ytt-tur"><option value="teklif">Teklif toplantısı</option><option value="satis">Satış toplantısı</option></select>
-      <input type="date" id="ytt-tarih" style="width:auto" title="Toplantı tarihi">
-      <button type="button" id="ytt-gonder">Gönder</button><button type="button" id="ytt-vazgec">Vazgeç</button>
-    </div>
+  <div class="ydb-pan" id="ydb-pan">
+    <h4>Bırakılan mailler ve ihale duyuruları <button type="button" id="ydb-pan-kapat" title="Kapat">✕</button></h4>
+    <table class="ydm-lst" id="ydm-lst"></table>
+    <h4 style="margin-top:10px">Toplantı transkriptleri</h4>
     <table class="ydm-lst" id="ytt-lst"></table>
+  </div>
+  <div class="ydb-ov" id="ydb-ov">
+    <div class="ydb-hd" data-hedef="teklif"><b>&#9993; Gönderilen teklif maili</b><span>Müşteriye gönderdiğiniz teklif maili — Outlook'ta <b>Gönderilmiş Öğeler</b>'den. Teklif PDF'i mailin ekinde olmalı.</span></div>
+    <div class="ydb-hd" data-hedef="temas"><b>&#128233; İlk temas maili</b><span>Müşterinin size gelen <b>ilk</b> maili — orijinal hâliyle, <b>Gelen Kutusu</b>'ndan. İletilen (FW), yanıtlanan ya da düzenlenen mail geçersizdir. Claude proje satırını açar.</span></div>
+    <div class="ydb-hd" data-hedef="transkript"><b>&#127908; Toplantı transkripti</b><span>Teams transkripti (.docx / .vtt). Ardından projeyi ve toplantı türünü seçersiniz; Claude tutanağı hazırlar.</span></div>
+  </div>
+  <div class="ydb-mod" id="ydb-ih-mod">
+    <div class="ydb-kutu">
+      <h3>&#127963; İhale duyurusu</h3>
+      <div class="alt">Kamu ihalesi için ilk temas maili gerekmez; duyuru bilgileri yeterlidir. İhale linki zorunludur. Kaydedince satır «Teklif Bekleniyor»da açılır.</div>
+      <textarea id="ydb-ih-yap" placeholder="İsterseniz duyuru metnini buraya yapıştırın (Proje Adı: … / Şehir: … / İhale Linki: … / Son tarih: … / Adet: … / Ürün: … / Şartname Ahşap?: … / Kemer Karolaj: … / Ağaç: …) — alanlar otomatik dolar."></textarea>
+      <div class="ydb-izgara">
+        <label>Proje adı *<input id="ydb-ih-proje" autocomplete="off"></label>
+        <label>Şehir *<input id="ydb-ih-sehir" autocomplete="off"></label>
+        <label class="gen">İhale linki *<input id="ydb-ih-link" placeholder="https://…" autocomplete="off"></label>
+        <label>Son tarih *<input id="ydb-ih-son" type="date"></label>
+        <label>Ülke<input id="ydb-ih-ulke" maxlength="3" autocomplete="off"></label>
+        <label>Adet<input id="ydb-ih-adet" inputmode="numeric" autocomplete="off"></label>
+        <label>Ürün tipi / serisi<input id="ydb-ih-urun" autocomplete="off"></label>
+        <label>Şartname ahşap?<select id="ydb-ih-sart"><option value=""></option><option>Evet</option><option>Hayır</option></select></label>
+        <label>Kemer / Karolaj<select id="ydb-ih-kemer"><option value=""></option><option>Yalnız kemer</option><option>Yalnız karolaj</option><option>Hiçbiri</option><option>Hepsi</option></select></label>
+        <label class="gen">Ağaç<select id="ydb-ih-agac"><option value=""></option></select></label>
+      </div>
+      <div class="ydb-alt"><span id="ydb-ih-msg"></span><button type="button" class="ydb-vaz" id="ydb-ih-vaz">Vazgeç</button><button type="button" class="ydb-kaydet" id="ydb-ih-kay">Satırı aç</button></div>
+    </div>
   </div>
   <div id="list" class="card"><div class="load">Yükleniyor…</div></div>
 </div>
@@ -823,7 +899,7 @@ function rowHTML(r,key,gz){
         else if(terminGecmis(r)){ uyari=" termingecmis"+(terminGec(r)?" terminuyari":""); ipucu=' title="Teklif Bekleniyor — Teklif Teslim Tarihi geçti'+(terminGec(r)?' · İstenen Tarih\'ten sonra':'')+'"'; } /* TERMIN-GECMIS v2 */
         else if(terminGec(r)){ uyari=" terminuyari"; ipucu=' title="İstenen Tarih, Teklif Teslim Tarihi\'nden erken — termin aşıldı"'; }
       }
-      const tdc=(c.t==='num'?'net':'')+(c.f==='musteri'?'mus'+(ilgVar(r)?' ilg-var':''):''); /* YD-ILGILI */
+      const tdc=(c.t==='num'?'net':'')+(c.f==='musteri'?'mus'+(ilgVar(r)?' ilg-var':''):'')+(c.f==='proje'?'prj':''); /* YD-ILGILI */ /* YD-MATRIS: proje hücresi ↗ ilk karakter gibi */
       return '<td class="'+tdc+'" style="background:'+bgv+'"><input class="cell'+req+empty+uyari+prjCls(r,c.f,key)+'" data-f="'+c.f+'" type="text"'+ipucu+(alanYasak(c.f,r)?' readonly title="'+esc(alanYasak(c.f,r))+'" style="cursor:not-allowed;color:#6a7888;':' style="')+'width:'+c.w+'px" value="'+esc(v)+'"></td>';
     }).join('')
     +(gz===1?'':pairCells(r,key,bg))
@@ -1486,6 +1562,71 @@ async function delRow(i){
 (function(){ const k=document.getElementById("arb-kim"); if(k) k.textContent="Giriş: "+(ARB_ROL_AD[window.ARB_EM]||window.ARB_EM||"");
   const b=document.getElementById("arb-cikis"); if(!b) return;
   b.onclick=async function(){ try{ await sb.auth.signOut({scope:"local"}); }catch(e){} location.reload(); }; })();
+/* YD-BIRAK-BANT (04.12.2026, Melih): panel aç/kapa, dosya sürüklenince büyük hedefler (teklif / ilk temas / transkript), ihale duyurusu penceresi */
+function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList.add("on"); }
+(function(){
+  const pan=document.getElementById("ydb-pan"), son=document.getElementById("ydb-son"), ov=document.getElementById("ydb-ov");
+  if(!pan||!son) return;
+  son.onclick=e=>{ e.stopPropagation(); pan.classList.toggle("on"); };
+  document.getElementById("ydb-pan-kapat").onclick=()=>pan.classList.remove("on");
+  document.addEventListener("mousedown",e=>{ if(pan.classList.contains("on")&&!pan.contains(e.target)&&e.target!==son&&!son.contains(e.target)&&!e.target.closest(".ydb-mod,.ydb-sec")) pan.classList.remove("on"); });
+  /* sürükleme katmanı: dosya pencereye girince açılır, çıkınca / bırakınca kapanır */
+  const dosyaMi=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf("Files")>-1;
+  const kapat=()=>{ ov.classList.remove("on"); ov.querySelectorAll(".ydb-hd").forEach(h=>h.classList.remove("uzr")); };
+  document.addEventListener("dragenter",e=>{ if(!dosyaMi(e)) return; ov.classList.add("on"); });
+  document.addEventListener("dragleave",e=>{ if(!dosyaMi(e)) return; if(!e.relatedTarget) kapat(); });
+  document.addEventListener("drop",()=>setTimeout(kapat,0));
+  window.addEventListener("blur",kapat);
+  ov.addEventListener("dragover",e=>{ e.preventDefault(); const h=e.target.closest(".ydb-hd"); ov.querySelectorAll(".ydb-hd").forEach(x=>x.classList.toggle("uzr",x===h)); });
+  ov.addEventListener("drop",e=>{ e.preventDefault(); e.stopPropagation(); const h=e.target.closest(".ydb-hd"); const fs=Array.from((e.dataTransfer&&e.dataTransfer.files)||[]); kapat();
+    if(!h) return;
+    const d=document.getElementById(h.dataset.hedef==="transkript"?"ytt-durum":"ydm-durum");
+    if(!fs.length){ if(d){ d.classList.remove("ok"); d.textContent="Bırakılan öğe dosya olarak gelmedi. Klasik Outlook'tan sürükleyin ya da maili .msg olarak kaydedip seçin."; } return; }
+    if(h.dataset.hedef==="transkript"){ if(window.YTT_HAZIRLA) window.YTT_HAZIRLA(fs[0]); }
+    else if(window.YDM_YUKLE) window.YDM_YUKLE(fs,h.dataset.hedef); });
+  ov.addEventListener("click",kapat);
+  /* İhale duyurusu (YD-IHALE-DUYURU) */
+  const mod=document.getElementById("ydb-ih-mod"), $=id=>document.getElementById(id), msg=$("ydb-ih-msg");
+  const ag=$("ydb-ih-agac"); const agc=(COLS.find(c=>c.f==="agac")||{opts:[]}).opts; ag.innerHTML='<option value=""></option>'+agc.map(o=>'<option>'+esc(o)+'</option>').join("");
+  const ALAN=["proje","sehir","link","son","ulke","adet","urun","sart","kemer","agac"];
+  const sec=(el,v)=>{ if(!v) return; const n=s=>String(s).toLocaleLowerCase("tr").replace(/\s+/g," ").trim(); const o=Array.from(el.options).find(x=>x.value&&(n(x.value)===n(v)||n(x.value).indexOf(n(v))===0||n(v).indexOf(n(x.value))===0)); if(o) el.value=o.value; };
+  const tarihCoz=s=>{ s=String(s||"").trim(); let m=/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/.exec(s); if(m){ const y=m[3].length===2?"20"+m[3]:m[3]; return y+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"); } m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m?m[0]:""; };
+  function coz(t){
+    const L={}; String(t||"").split(/\r?\n/).forEach(l=>{ const m=/^\s*[•\-\*]?\s*([^:]{2,40}?)\s*\??\s*:\s*(.+)$/.exec(l); if(!m) return;
+      const k=m[1].toLocaleLowerCase("tr").replace(/[?]/g,"").replace(/\s+/g," ").trim(); L[k]=m[2].trim(); });
+    const g=(...ks)=>{ for(const k of ks){ for(const x in L){ if(x.indexOf(k)===0) return L[x]; } } return ""; };
+    if(g("proje")) $("ydb-ih-proje").value=g("proje adı","proje");
+    if(g("şehir","sehir","city","stadt","ville")) $("ydb-ih-sehir").value=g("şehir","sehir","city","stadt","ville");
+    const lk=g("ihale linki","ihale link","link","url")||((String(t).match(/https?:\/\/\S+/)||[])[0]||""); if(lk) $("ydb-ih-link").value=lk;
+    const st=tarihCoz(g("son tarih","son gün","deadline","teklif son")); if(st) $("ydb-ih-son").value=st;
+    if(g("adet")) $("ydb-ih-adet").value=g("adet").replace(/[^0-9]/g,"");
+    if(g("ürün","urun")) $("ydb-ih-urun").value=g("ürün","urun");
+    if(g("ülke","ulke")) $("ydb-ih-ulke").value=g("ülke","ulke").slice(0,3).toUpperCase();
+    sec($("ydb-ih-sart"),g("şartname","sartname")); sec($("ydb-ih-kemer"),g("kemer")); sec(ag,g("ağaç","agac"));
+    if(/almanya/i.test(String(t))&&!$("ydb-ih-ulke").value) $("ydb-ih-ulke").value="DE";
+  }
+  $("ydb-ih-yap").addEventListener("input",function(){ coz(this.value); });
+  $("ydb-ih-yap").addEventListener("paste",function(){ setTimeout(()=>coz(this.value),0); });
+  $("ydb-ihale").onclick=()=>{ ["ydb-ih-yap","ydb-ih-proje","ydb-ih-sehir","ydb-ih-link","ydb-ih-son","ydb-ih-adet","ydb-ih-urun"].forEach(i=>{ $(i).value=""; $(i).classList&&$(i).classList.remove("bad"); });
+    ["ydb-ih-sart","ydb-ih-kemer","ydb-ih-agac"].forEach(i=>$(i).value=""); $("ydb-ih-ulke").value=BLOK==="YD1"?"FR":"DE";
+    msg.textContent=""; mod.classList.add("on"); setTimeout(()=>$("ydb-ih-yap").focus(),30); };
+  $("ydb-ih-vaz").onclick=()=>mod.classList.remove("on");
+  mod.addEventListener("mousedown",e=>{ if(e.target===mod) mod.classList.remove("on"); });
+  $("ydb-ih-kay").onclick=async function(){
+    const v={proje:$("ydb-ih-proje").value.trim(),sehir:$("ydb-ih-sehir").value.trim(),link:$("ydb-ih-link").value.trim(),son_tarih:$("ydb-ih-son").value,
+      ulke:$("ydb-ih-ulke").value.trim().toUpperCase(),adet:$("ydb-ih-adet").value.trim(),urun:$("ydb-ih-urun").value.trim(),
+      sartname:$("ydb-ih-sart").value,kemer:$("ydb-ih-kemer").value,agac:$("ydb-ih-agac").value};
+    let eks=[]; [["ydb-ih-proje",v.proje],["ydb-ih-sehir",v.sehir],["ydb-ih-link",/^https?:\/\/\S+\.\S+/i.test(v.link)?v.link:""],["ydb-ih-son",v.son_tarih]].forEach(([i,x])=>{ $(i).classList.toggle("bad",!x); if(!x) eks.push(i); });
+    if(eks.length){ msg.style.color="#a31515"; msg.textContent="Kırmızı alanları doldurunuz (ihale linki https://… olmalı)."; return; }
+    this.disabled=true; msg.style.color="#16324f"; msg.textContent="Kaydediliyor…";
+    const {data,error}=await sb.rpc("yd_ihale_ekle",{p_blok:BLOK,p:v,p_kod:ARB_EKLEYEN||null});
+    this.disabled=false;
+    if(error){ msg.style.color="#a31515"; msg.textContent=error.message; return; }
+    mod.classList.remove("on");
+    const d=$("ydm-durum"); if(d){ d.classList.add("ok"); d.textContent=(data&&data.mesaj)||"Satır açıldı."; }
+    try{ await load(); }catch(e){} if(window.YDM_LISTE) window.YDM_LISTE();
+  };
+})();
 /* YD-MAIL-BIRAK (30.11.2026, Melih): müşteriye giden teklif mailini (.msg/.eml) bırakma — Gönderilmiş Öğeler'den sürükle-bırak.
    Dosya yd-mail kovasına yüklenir, yd_mail_birak'a kaydedilir, edge yd-mail-coz anında denetler (gönderen, müşteri alıcı, gönderim
    zamanı, teklif PDF'i). Arşiv eşleşmesi + satıra işleme + gecikme kaydı mail işleyicide (F). Sorunlar burada kırmızı uyarı olarak görünür. */
@@ -1493,21 +1634,24 @@ async function delRow(i){
   const alan=document.getElementById("ydm-alan"), inp=document.getElementById("ydm-dosya"), dur=document.getElementById("ydm-durum"), lst=document.getElementById("ydm-lst");
   if(!alan) return;
   const DURUM_AD={bekliyor:"Denetleniyor",hazir:"Alındı – işlenecek",islendi:"İşlendi",uyari:"Uyarı",soru:"Soru – cevabınız bekleniyor"}; /* YD-MAIL-SORU (30.11.2026, Melih): iskonto sorusu formda sorulur */
+  const TUR_AD={teklif:"Teklif",temas:"İlk temas",ihale:"İhale"}; /* YD-BIRAK-BANT */
+  const ydmMsg=(t,ok)=>{ dur.classList.toggle("ok",!!ok); dur.style.color=""; dur.textContent=t||""; dur.title=t||""; };
   let HEPSI=false, TMR=null;
   const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   async function liste(){
-    const q=sb.from("yd_mail_birak").select("id,dosya_adi,durum,mesaj,gonderen_ad,gonderen,gonderim_at,alicilar,konu,satir_id,yukleyen_kod,created_at,soru,oneri_iskonto,gizli_at").eq("blok",BLOK); /* YD-MAIL-GIZLE (01.12.2026, Melih): Anladım ile gizlenen işlendi satırları yalnız Tümünü göster'de */
+    const q=sb.from("yd_mail_birak").select("id,tur,dosya_adi,durum,mesaj,gonderen_ad,gonderen,gonderim_at,alicilar,konu,satir_id,yukleyen_kod,created_at,soru,oneri_iskonto,gizli_at").eq("blok",BLOK); /* YD-MAIL-GIZLE (01.12.2026, Melih): Anladım ile gizlenen işlendi satırları yalnız Tümünü göster'de */
     if(!HEPSI) q.is("gizli_at",null);
     q.order("id",{ascending:false}).limit(HEPSI?200:12);
     const {data,error}=await q;
     if(error){ lst.innerHTML='<tr><td>Liste alınamadı: '+esc(error.message)+'</td></tr>'; return; }
     const rs=data||[];
-    if(!rs.length){ lst.innerHTML=''; return; }
+    const say=document.getElementById("ydb-say"); if(say){ const n=rs.filter(r=>r.durum==="uyari"||r.durum==="soru").length; say.textContent=n?String(n):""; say.title=n?n+" uyarı/soru — cevabınız bekleniyor":""; } /* YD-BIRAK-BANT */
+    if(!rs.length){ lst.innerHTML='<tr><td style="color:#7b8794">Henüz bırakılan yok.</td></tr>'; return; }
     lst.innerHTML=rs.map(r=>{
       const sat=r.satir_id&&ROWS?ROWS.find(x=>x.id===r.satir_id):null;
       return '<tr class="'+(r.durum==="uyari"?"ydm-u":(r.durum==="soru"?"ydm-s":""))+'"><td style="white-space:nowrap">'+esc(tarih(r.created_at))+(r.yukleyen_kod?' · '+esc(r.yukleyen_kod):'')+'</td>'
-        +'<td><span class="ydm-cip ydm-'+esc(r.durum)+'">'+esc(DURUM_AD[r.durum]||r.durum)+'</span></td>'
-        +'<td>'+esc(r.konu||r.dosya_adi||"")+(r.gonderim_at?' <span style="color:#5a6b7d">· gönderim '+esc(tarih(r.gonderim_at))+'</span>':'')+(sat?' <span style="color:#1d6b40">→ '+esc(sat.proje||"")+'</span>':'')+'</td>'
+        +'<td><span class="ydm-cip ydm-'+esc(r.durum)+'">'+esc(r.durum==="hazir"&&r.tur==="temas"?"Alındı – satır açılacak":(DURUM_AD[r.durum]||r.durum))+'</span></td>'
+        +'<td><span class="ydb-tur '+esc(r.tur||"teklif")+'">'+esc(TUR_AD[r.tur||"teklif"]||"")+'</span>'+esc(r.konu||r.dosya_adi||"")+(r.gonderim_at?' <span style="color:#5a6b7d">· gönderim '+esc(tarih(r.gonderim_at))+'</span>':'')+(sat?' <span style="color:#1d6b40">→ '+esc(sat.proje||"")+'</span>':'')+'</td>'
         +'<td style="color:'+(r.durum==="uyari"?"#a31515":"#2c3542")+'">'+(r.durum==="soru"?'<b>'+esc(r.soru||"")+'</b><div class="ydm-sor">İskonto %<input type="text" id="ydm-isk-'+r.id+'" value="'+esc(r.oneri_iskonto||"")+'"><button type="button" data-ydm-kaydet="'+r.id+'">Kaydet</button><button type="button" data-ydm-arsiv="'+r.id+'">Arşive alınacak</button></div>':esc(r.mesaj||"")+(r.durum==="uyari"?' <button type="button" class="ydm-anl" data-ydm-anladim="'+r.id+'" title="Uyarıyı kapat ve listeden sil">Anladım</button>':(r.durum==="islendi"&&!r.gizli_at?' <button type="button" class="ydm-anl ydm-anl-i" data-ydm-gizle="'+r.id+'" title="Listeden kaldır (kayıt saklanır; Tümünü göster\'de görünür)">Anladım</button>':'')))+'</td></tr>'; /* YD-MAIL-ANLADIM */
     }).join("")+'<tr><td colspan="4"><button type="button" class="ydm-ac" id="ydm-hepsi">'+(HEPSI?"Son 12'yi göster":"Tümünü göster")+'</button></td></tr>';
     const h=document.getElementById("ydm-hepsi"); if(h) h.onclick=()=>{ HEPSI=!HEPSI; liste(); };
@@ -1528,32 +1672,39 @@ async function delRow(i){
     });
     clearTimeout(TMR); if(rs.some(r=>r.durum==="bekliyor"||r.durum==="hazir")) TMR=setTimeout(liste,60000);
   }
-  async function yukle(files){
+  async function yukle(files,tur){
+    tur=tur==="temas"?"temas":"teklif"; /* YD-TEMAS-BIRAK */
     const ok=[], red=[];
     for(const f of files){ const n=(f.name||"").toLowerCase(); (n.endsWith(".msg")||n.endsWith(".eml")?ok:red).push(f); }
-    if(red.length){ dur.style.color="#a31515"; dur.textContent="Yalnız Outlook maili (.msg / .eml) bırakılır; "+red.map(f=>f.name).join(", ")+" alınmadı. Teklif PDF'ini değil, müşteriye gönderdiğiniz maili sürükleyin."; }
+    if(red.length){ ydmMsg("Yalnız Outlook maili (.msg / .eml) bırakılır; "+red.map(f=>f.name).join(", ")+" alınmadı."+(tur==="temas"?" Müşterinin size gelen maili sürükleyin.":" Teklif PDF'ini değil, müşteriye gönderdiğiniz maili sürükleyin.")); }
     if(!ok.length) return;
     let i=0;
     for(const f of ok){
-      i++; dur.style.color="#16324f"; dur.textContent="Yükleniyor ("+i+"/"+ok.length+"): "+f.name;
+      i++; ydmMsg("Yükleniyor ("+i+"/"+ok.length+"): "+f.name,true);
       const yol=BLOK+"/"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+(f.name.toLowerCase().endsWith(".eml")?".eml":".msg");
       const up=await sb.storage.from("yd-mail").upload(yol,f,{contentType:f.type||"application/octet-stream",upsert:false});
-      if(up.error){ dur.style.color="#a31515"; dur.textContent="Yüklenemedi: "+up.error.message; continue; }
-      const ins=await sb.from("yd_mail_birak").insert({blok:BLOK,dosya_yolu:yol,dosya_adi:f.name,boyut:f.size,yukleyen_kod:ARB_EKLEYEN||null}).select("id").single();
-      if(ins.error){ dur.style.color="#a31515"; dur.textContent="Kaydedilemedi: "+ins.error.message; continue; }
+      if(up.error){ ydmMsg("Yüklenemedi: "+up.error.message); continue; }
+      const ins=await sb.from("yd_mail_birak").insert({blok:BLOK,tur:tur,dosya_yolu:yol,dosya_adi:f.name,boyut:f.size,yukleyen_kod:ARB_EKLEYEN||null}).select("id").single();
+      if(ins.error){ ydmMsg("Kaydedilemedi: "+ins.error.message); continue; }
       await liste();
       try{ await sb.functions.invoke("yd-mail-coz",{body:{id:ins.data.id}}); }catch(e){ /* 5 dk'lık tarama tamamlar */ }
     }
     await liste();
     const {data}=await sb.from("yd_mail_birak").select("durum").eq("blok",BLOK).order("id",{ascending:false}).limit(ok.length);
     const u=(data||[]).filter(r=>r.durum==="uyari").length;
-    dur.style.color=u?"#a31515":"#1d6b40"; dur.textContent=u?(u+" mailde uyarı var; aşağıdaki listeye bakın."):"Alındı. Teklif arşivle eşleştirilip satıra işlenecek.";
+    if(u){ ydmMsg(u+" mailde uyarı var — Son bırakılanlar'a bakın."); PAN_AC(); } else ydmMsg(tur==="temas"?"Alındı. Claude proje satırını açacak.":"Alındı. Teklif arşivle eşleştirilip satıra işlenecek.",true);
   }
-  alan.addEventListener("click",e=>{ if(e.target!==inp) inp.click(); });
-  inp.addEventListener("change",()=>{ if(inp.files&&inp.files.length) yukle(Array.from(inp.files)); inp.value=""; });
+  inp.addEventListener("change",()=>{ if(inp.files&&inp.files.length) yukle(Array.from(inp.files),"teklif"); inp.value=""; }); /* YD-BIRAK-BANT: label tıklaması dosya seçimini açar */
   ["dragenter","dragover"].forEach(t=>alan.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); alan.classList.add("uzr"); }));
   ["dragleave","drop"].forEach(t=>alan.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); alan.classList.remove("uzr"); }));
-  alan.addEventListener("drop",e=>{ const fs=e.dataTransfer&&e.dataTransfer.files; if(fs&&fs.length) yukle(Array.from(fs)); else { dur.style.color="#a31515"; dur.textContent="Bırakılan öğe dosya olarak gelmedi. Klasik Outlook'tan sürükleyin ya da maili .msg olarak kaydedip seçin."; } });
+  alan.addEventListener("drop",e=>{ const fs=e.dataTransfer&&e.dataTransfer.files; if(fs&&fs.length) yukle(Array.from(fs),"teklif"); else ydmMsg("Bırakılan öğe dosya olarak gelmedi. Klasik Outlook'tan sürükleyin ya da maili .msg olarak kaydedip seçin."); });
+  /* YD-TEMAS-BIRAK (04.12.2026, Melih): ilk temas maili düğmesi */
+  (function(){ const a2=document.getElementById("ydt-alan"), i2=document.getElementById("ydt-dosya"); if(!a2) return;
+    i2.addEventListener("change",()=>{ if(i2.files&&i2.files.length) yukle(Array.from(i2.files),"temas"); i2.value=""; });
+    ["dragenter","dragover"].forEach(t=>a2.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); a2.classList.add("uzr"); }));
+    ["dragleave","drop"].forEach(t=>a2.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); a2.classList.remove("uzr"); }));
+    a2.addEventListener("drop",e=>{ const fs=e.dataTransfer&&e.dataTransfer.files; if(fs&&fs.length) yukle(Array.from(fs),"temas"); else ydmMsg("Bırakılan öğe dosya olarak gelmedi. Klasik Outlook'tan sürükleyin ya da maili .msg olarak kaydedip seçin."); }); })();
+  window.YDM_YUKLE=yukle;
   /* sayfanın başka yerine bırakılan dosya tarayıcıda açılmasın */
   ["dragover","drop"].forEach(t=>document.addEventListener(t,e=>{ if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).indexOf("Files")>-1) e.preventDefault(); }));
   window.YDM_LISTE=liste;
@@ -1570,7 +1721,7 @@ async function delRow(i){
   const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   const bugun=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
   const etiket=r=>"#"+r.id+" · "+(r.proje||"")+(r.musteri?" — "+r.musteri:"");
-  const mesaj=(t,renk)=>{ dur.style.color=renk||"#16324f"; dur.textContent=t||""; };
+  const mesaj=(t,renk)=>{ dur.classList.toggle("ok",renk!=="#a31515"); dur.style.color=""; dur.textContent=t||""; dur.title=t||""; if(renk==="#a31515") PAN_AC(); };
   async function liste(){
     const {data,error}=await sb.from("tutanak_transkript").select("id,satir_id,tur,toplanti_tarihi,dosya_adi,durum,mesaj,tutanak_id,yukleyen_kod,created_at").eq("blok",BLOK).order("id",{ascending:false}).limit(8);
     if(error){ lst.innerHTML='<tr><td>Liste alınamadı: '+esc(error.message)+'</td></tr>'; return; }
@@ -1590,7 +1741,7 @@ async function delRow(i){
     const rs=(typeof ROWS!=="undefined"?ROWS:[]).filter(r=>r&&r.id&&r.durum!=="İptal");
     pl.innerHTML=rs.map(r=>'<option value="'+esc(etiket(r))+'">').join("");
     pr.value=""; document.getElementById("ytt-tarih").value=bugun();
-    sec.style.display="flex"; mesaj("Projeyi ve toplantı türünü seçip Gönder'e basınız."); setTimeout(()=>pr.focus(),30);
+    sec.style.display="flex"; /* YD-BIRAK-BANT: seçim penceresi bandın altında açılır */ mesaj("Projeyi ve toplantı türünü seçip Gönder'e basınız."); setTimeout(()=>pr.focus(),30);
   }
   document.getElementById("ytt-vazgec").onclick=()=>{ DOSYA=null; sec.style.display="none"; mesaj(""); };
   document.getElementById("ytt-gonder").onclick=async function(){
@@ -1610,8 +1761,8 @@ async function delRow(i){
     let cv=null; try{ cv=(await sb.functions.invoke("tutanak-transkript-coz",{body:{id:ins.data.id}})).data; }catch(e){} /* TT-TRANSKRIPT-COZ */
     if(cv&&cv.durum==="uyari") mesaj(cv.mesaj||"Transkript okunamadı.","#a31515"); else mesaj("Alındı. Claude tutanağı hazırlayıp size bildirecek.","#1d6b40"); liste();
   };
-  alan.addEventListener("click",e=>{ if(e.target!==inp) inp.click(); });
   inp.addEventListener("change",()=>{ if(inp.files&&inp.files[0]) hazirla(inp.files[0]); inp.value=""; });
+  window.YTT_HAZIRLA=hazirla;
   ["dragenter","dragover"].forEach(t=>alan.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); alan.classList.add("uzr"); }));
   ["dragleave","drop"].forEach(t=>alan.addEventListener(t,e=>{ e.preventDefault(); e.stopPropagation(); alan.classList.remove("uzr"); }));
   alan.addEventListener("drop",e=>{ const fs=e.dataTransfer&&e.dataTransfer.files; if(fs&&fs.length) hazirla(fs[0]); else mesaj("Bırakılan öğe dosya olarak gelmedi; dosyayı indirip bırakınız.","#a31515"); });
