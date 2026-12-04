@@ -7,6 +7,8 @@
 // YD-TEMAS-BIRAK (04.12.2026, Melih): tur='temas' — müşterinin İLK TEMAS mailinin ORİJİNALİ bırakılır. Kullanıcının değişiklik yapmış
 // olabileceği her biçim geçersizdir: Arbor içinden iletilmiş/yanıtlanmış (gönderen Arbor), taslak/gönderilmemiş, alım bilgisi (Received /
 // teslim zamanı) olmayan mail. Geçen satır 'hazir'; satırın açılması mail işleyicinin F2 bölümündedir.
+// YD-TEMAS-IC-ONAY (04.12.2026, Melih): konusu FW/TR/WG/RE… olan Arbor içi iletim reddedilmez:
+// durum 'hazir' + ic_iletim=true; işleyici F2 satırı yalnız onay_at doluyken (Melih onayı, rpc yd_mail_temas_onayla) açar.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -155,7 +157,21 @@ async function coz(buf: ArrayBuffer, dosyaAdi: string, srv: any, id: number | nu
     if (govde.length > 30000) govde = govde.slice(0, 30000);
     temel.govde_metin = govde || null;
     if (!m.gonderen) return U("Mailin göndereni okunamadı; müşterinin size gelen orijinal mailini Gelen Kutusu'ndan sürükleyin.");
-    if (icMi(m.gonderen, kisi)) return U("Bu mail Arbor içinden gönderilmiş/iletilmiş (gönderen: " + m.gonderen + "). İletilen ya da yanıtlanan mailde değişiklik yapılmış olabileceği için geçersizdir; müşterinin gönderdiği orijinal maili, ulaştığı kutudan (gerekirse satis@ kutusundan) sürükleyin.");
+    if (icMi(m.gonderen, kisi)) {
+      // YD-TEMAS-IC-ONAY (04.12.2026, Melih): Arbor içinden İLETİLMİŞ ilk temas reddedilmez; Melih onayı bekler (ic_iletim, onay_at boş)
+      const ilet = /^\s*((fw|fwd|tr|wg|aw|re|réf|ref)\s*:\s*)+/i.test(String(m.konu || ""));
+      // müşteri talebi bir Arbor çalışanına (ör. şantiye) gelmiş olabilir; iletim zinciri yeterli, güvence Melih onayıdır
+      if (!ilet) return U("Bu mail Arbor içinden yazılmış (gönderen: " + m.gonderen + "), iletilmiş bir talep değil. Müşterinin orijinal mailini ya da talebi size ileten (FW/TR) maili bırakınız.");
+      if (!m.gonderildi || !temel.gonderim_at) return U("Bu mail gönderilmemiş görünüyor (taslak); size iletilen maili Gelen Kutusu'ndan sürükleyin.");
+      if (id) {
+        const { data: es } = await srv.from("yd_mail_birak").select("id,satir_id").neq("id", id).eq("tur", "temas")
+          .eq("gonderen", m.gonderen).eq("gonderim_at", temel.gonderim_at).in("durum", ["hazir", "islendi"]).limit(1);
+        if (es && es.length) return U("Bu mail daha önce bırakıldı (#" + es[0].id + (es[0].satir_id ? ", satır #" + es[0].satir_id : "") + "); yeniden işlenmez.");
+      }
+      const { metin } = await pdfMetinleri(m, 3);
+      return { durum: "hazir", mesaj: "Arbor içinden iletilmiş ilk temas (" + m.gonderen + "); Melih Bey onayı bekleniyor, onaylanınca Claude satırı açacak.",
+        ek: { ...temel, ic_iletim: true, pdf_metin: metin.slice(0, 60000) || null } };
+    }
     if (!m.gonderildi || !temel.gonderim_at) return U("Bu mail gönderilmemiş görünüyor (taslak); müşterinin size gelen orijinal mailini sürükleyin.");
     if (!m.alindi) return U("Mailde alım bilgisi yok (kaydedilmiş/düzenlenmiş kopya olabilir); maili Outlook'ta Gelen Kutusu'ndan doğrudan sürükleyin.");
     if (id) {

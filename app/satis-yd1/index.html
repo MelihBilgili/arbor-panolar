@@ -1640,7 +1640,7 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
   let HEPSI=false, TMR=null;
   const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   async function liste(){
-    const q=sb.from("yd_mail_birak").select("id,tur,dosya_adi,durum,mesaj,gonderen_ad,gonderen,gonderim_at,alicilar,konu,satir_id,yukleyen_kod,created_at,soru,oneri_iskonto,gizli_at").eq("blok",BLOK); /* YD-MAIL-GIZLE (01.12.2026, Melih): Anladım ile gizlenen işlendi satırları yalnız Tümünü göster'de */
+    const q=sb.from("yd_mail_birak").select("id,tur,dosya_adi,durum,mesaj,gonderen_ad,gonderen,gonderim_at,alicilar,konu,satir_id,yukleyen_kod,created_at,soru,oneri_iskonto,gizli_at,ic_iletim,onay_at").eq("blok",BLOK); /* YD-TEMAS-IC-ONAY */ /* YD-MAIL-GIZLE (01.12.2026, Melih): Anladım ile gizlenen işlendi satırları yalnız Tümünü göster'de */
     if(!HEPSI) q.is("gizli_at",null);
     q.order("id",{ascending:false}).limit(HEPSI?200:12);
     const {data,error}=await q;
@@ -1651,7 +1651,7 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
     lst.innerHTML=rs.map(r=>{
       const sat=r.satir_id&&ROWS?ROWS.find(x=>x.id===r.satir_id):null;
       return '<tr class="'+(r.durum==="uyari"?"ydm-u":(r.durum==="soru"?"ydm-s":""))+'"><td style="white-space:nowrap">'+esc(tarih(r.created_at))+(r.yukleyen_kod?' · '+esc(r.yukleyen_kod):'')+'</td>'
-        +'<td><span class="ydm-cip ydm-'+esc(r.durum)+'">'+esc(r.durum==="hazir"&&r.tur==="temas"?"Alındı – satır açılacak":(DURUM_AD[r.durum]||r.durum))+'</span></td>'
+        +'<td><span class="ydm-cip ydm-'+esc(r.durum)+'">'+esc(r.durum==="hazir"&&r.tur==="temas"?(r.ic_iletim&&!r.onay_at?"Melih Bey onayı bekleniyor":"Alındı – satır açılacak"):(DURUM_AD[r.durum]||r.durum))+'</span></td>'
         +'<td><span class="ydb-tur '+esc(r.tur||"teklif")+'">'+esc(TUR_AD[r.tur||"teklif"]||"")+'</span>'+esc(r.konu||r.dosya_adi||"")+(r.gonderim_at?' <span style="color:#5a6b7d">· gönderim '+esc(tarih(r.gonderim_at))+'</span>':'')+(sat?' <span style="color:#1d6b40">→ '+esc(sat.proje||"")+'</span>':'')+'</td>'
         +'<td style="color:'+(r.durum==="uyari"?"#a31515":"#2c3542")+'">'+(r.durum==="soru"?'<b>'+esc(r.soru||"")+'</b><div class="ydm-sor">İskonto %<input type="text" id="ydm-isk-'+r.id+'" value="'+esc(r.oneri_iskonto||"")+'"><button type="button" data-ydm-kaydet="'+r.id+'">Kaydet</button><button type="button" data-ydm-arsiv="'+r.id+'">Arşive alınacak</button></div>':esc(r.mesaj||"")+(r.durum==="uyari"?' <button type="button" class="ydm-anl" data-ydm-anladim="'+r.id+'" title="Uyarıyı kapat ve listeden sil">Anladım</button>':(r.durum==="islendi"&&!r.gizli_at?' <button type="button" class="ydm-anl ydm-anl-i" data-ydm-gizle="'+r.id+'" title="Listeden kaldır (kayıt saklanır; Tümünü göster\'de görünür)">Anladım</button>':'')))+'</td></tr>'; /* YD-MAIL-ANLADIM */
     }).join("")+'<tr><td colspan="4"><button type="button" class="ydm-ac" id="ydm-hepsi">'+(HEPSI?"Son 12'yi göster":"Tümünü göster")+'</button></td></tr>';
@@ -1671,7 +1671,7 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
       if(error){ dur.style.color="#a31515"; dur.textContent="Kaydedilemedi: "+error.message; return; }
       dur.style.color="#1d6b40"; dur.textContent=ark?"Kaydedildi.":"İskonto kaydedildi; teklif satıra işlenecek."; liste();
     });
-    clearTimeout(TMR); if(rs.some(r=>r.durum==="bekliyor"||r.durum==="hazir")) TMR=setTimeout(liste,60000);
+    clearTimeout(TMR); if(rs.some(r=>r.durum==="bekliyor"||(r.durum==="hazir"&&!(r.ic_iletim&&!r.onay_at)))) TMR=setTimeout(liste,60000);
   }
   async function yukle(files,tur){
     tur=tur==="temas"?"temas":"teklif"; /* YD-TEMAS-BIRAK */
