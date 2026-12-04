@@ -190,7 +190,7 @@ async function satis(o,elT,elG){
     const ayT={}; R.forEach(r=>{ let a; if(r.erp_damga){ a=ayOf(r.erp_damga); if(r.erp_damga!==son[a]) return; } else { const d=String(r.tarih||r.created_at||""); if(!/^\d{4}-\d{2}/.test(d)) return; a=d.slice(0,7); }
       ayT[a]=(ayT[a]||0)+n(r.dk1)+2*n(r.dk2)+3*n(r.dk3)+5*n(r.dk4); });
     const key=d=>d.getFullYear()+"-"+p2(d.getMonth()+1), ks=Object.keys(ayT).sort(), ilk=ks.length?ks[0]:key(today);
-    dkS=[]; for(let i=NA;i>=0;i--){ const d=new Date(today.getFullYear(),today.getMonth()-i,1), kk=key(d); dkS.push({x:lbl(d)+(i===0?" (cari)":""),y:kk<ilk?null:(ayT[kk]||0),cur:i===0}); } }
+    dkS=[]; for(let i=NA;i>=1;i--){ const d=new Date(today.getFullYear(),today.getMonth()-i,1), kk=key(d); dkS.push({x:lbl(d),y:kk<ilk?null:(ayT[kk]||0)}); } } /* DK1-CARI-YOK (04.12.2026, Melih): Etüt DK1 grafiğinde cari ay yok; son nokta geçen ay */
   const kart=(ad,pts,v,b,wK)=>`<div class="gru-card"><div class="gru-ct">${esc(ad)}</div><div class="gru-cv">${money(v)}${b}</div>${spark(pts,{birim:b,wK})}</div>`;
   const kS=f=>ser.map(s=>({x:s.x,y:s[f]==null?null:s[f],cur:s.cur}));
   const c=f=>ser[ser.length-1][f];
