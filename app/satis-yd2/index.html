@@ -643,7 +643,7 @@ async function sikiDegis(r){
 function newDraftRow(){ const rec={blok:BLOK}; COLS.forEach(c=>{ rec[c.f]=""; }); rec.para_birimi="EUR"; /* PB-EUR-VARSAYILAN (15.10.2026, Melih) */ rec.durum=null; rec.son_takip_notlari=null; rec.son_takip_tarihi=null; return rec; }
 function getRow(key){ return key==="draft"?DRAFT:ROWS[+key]; }
 function colFilled(r,idx){
-  if(idx>=1&&idx<=17){ const c=COLS[idx-1]; /* YD-ONCELIK-YOK (20.11.2026, Melih): Öncelik sütunu kaldırıldı, 14-21 → 13-20 */ const v=r[c.f]; return v!=null && String(v).trim()!==""; }
+  if(idx>=1&&idx<=17){ const c=COLS.filter(x=>x.f!=='ulke')[idx-1]; /* YD2-ULKE-SIRA (04.12.2026, MKB): YD2'deki Ülke sütunu numaralamayı kaydırıyordu (13 = Teklif Birimi Notları oldu, Revizyon boş hücre diyordu); sütun numaraları Ülke hariç sayılır */ /* YD-ONCELIK-YOK (20.11.2026, Melih): Öncelik sütunu kaldırıldı, 14-21 → 13-20 */ const v=r[c.f]; return v!=null && String(v).trim()!==""; }
   const log=tkParseLog(r.son_takip_notlari,r.son_takip_tarihi), last=tkLatest(log);
   const noteOk=!!(last.n && String(last.n).trim());
   if(idx===18) return !!last.t && noteOk;
