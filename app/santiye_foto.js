@@ -3,7 +3,7 @@
    Depo: özel "santiye-foto", yol YYYY/MM/<ziyaret_id>/<ms>_<i>.<uzantı>; önizleme createSignedUrls (1 saat).
    Erişim: yazma my.form@ + int@; okuma + mk.form@; şantiye formu rolü yalnız kendi formunun kayıtlarını (rpc santiye_foto_liste) okur.
    SFOTO.form(el,{sb,kisi,secenek})  : MY Faaliyet — yeni ziyaret + açık kayıtlar (sağ tık / uzun bas → Kapandı)
-   SFOTO.santiyeBlok(el,{sb,kod})    : şantiye formu üstü (#santiye-foto, otomatik) — salt-okur
+   SFOTO.santiyeBlok(el,{sb,kod})    : (PRJ-FOTO 04.12.2026'dan beri şantiye formlarında kullanılmıyor) · şantiye formu proje satırlarında 📷 düğmesi: #prj-foto, otomatik
    SFOTO.mkRozet(sb,el)              : MK Faaliyet › Tıkanmış Şantiyeler — şantiye adına göre 📷 rozet + galeri
    SFOTO.oeBlok(el,{sb})             : OE Faaliyet — Açılacak / İşlenen Sorun ve Öneriler (#oe-sorun, otomatik; OE-SORUN-ONERI 19.11.2026)
    MY-SORUN-ARSIV (01.12.2026, Melih): her fotoğrafta "⚠ Sorun" düğmesi → sorunlu=true: Sorunlar'a düşer, OE'ye (ve şantiye formu / MK rozetine) kopyalanır;
@@ -226,15 +226,46 @@
       td.appendChild(b);
     });
   }
-  function galeri(sb,rows,baslik){
+  function galeri(sb,rows,baslik,ek){
     stil(); var d=document.createElement("div"); d.className="sfo-gal";
-    d.innerHTML='<div class="sfo"><h3>📷 '+esc(baslik)+' · açık kayıtlar <span class="cnt">('+rows.length+') · pencereyi kapatmak için başlığa tıklayın</span></h3><div class="ic"><div id="sfo_gk"></div></div></div>';
+    d.innerHTML='<div class="sfo"><h3>📷 '+esc(baslik)+' · '+esc(ek||"açık kayıtlar")+' <span class="cnt">('+rows.length+') · pencereyi kapatmak için başlığa tıklayın</span></h3><div class="ic"><div id="sfo_gk"></div></div></div>';
     d.onclick=function(e){ if(e.target===d) d.remove(); };
     d.querySelector("h3").onclick=function(){ d.remove(); };
     document.body.appendChild(d);
     gridCiz(d.querySelector("#sfo_gk"),sb,rows,{});
   }
 
+  /* ---------- PRJ-FOTO (04.12.2026, Melih): şantiye formlarında «MY Şantiye Ziyareti · Açık sorunlar» bloğu kaldırıldı;
+     yerine her proje satırına (tr[data-pno], MY satırı tr[data-tur=PRJ][data-no]) o projenin MY ziyaret fotoğrafı varsa «📷 N» düğmesi.
+     Tıklayınca o projenin tüm fotoğrafları (sorunlu/arşiv, açık/kapandı) galeride. Eşleşme PRJ kökü (PRJ-YYYY-NNNNNN; partlar dahil).
+     Veri rpc santiye_foto_proje(p_kod): bu formun (santiye_kod) proje no'lu ziyaretleri. ---------- */
+  function prjKok(n){ var m=String(n||"").trim().match(/^PRJ-\d{4}-\d+/); return m?m[0]:""; }
+  var PF=null;
+  function prjTara(){
+    if(!PF||!PF.G) return;
+    document.querySelectorAll('tr[data-pno], tr[data-tur="PRJ"][data-no]').forEach(function(tr){
+      var no=tr.getAttribute("data-pno")||tr.getAttribute("data-no"), k=prjKok(no), L=k?PF.G[k]:null, td=tr.querySelector("td"), b=tr.querySelector(".sfo-prj");
+      if(!L||!L.length||!td){ if(b) b.remove(); return; }
+      if(b){ if(b.getAttribute("data-n")===String(L.length)) return; b.remove(); }
+      b=document.createElement("button"); b.type="button"; b.className="sfo-roz sfo-prj"; b.setAttribute("data-n",L.length);
+      b.title="MY şantiye ziyareti fotoğrafları ("+L.length+")"; b.textContent="📷 "+L.length;
+      b.style.cssText="border:0;font:inherit;font-size:11px;font-weight:700;margin-left:4px;cursor:pointer;white-space:nowrap";
+      b.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); var g=PF.G[k]||[];
+        var ad=(tr.querySelector('td[colspan="3"]')||{}).textContent||g[0]&&g[0].santiye||k; galeri(PF.sb,g,k+" · "+String(ad).trim(),"MY şantiye ziyareti fotoğrafları"); };
+      b.addEventListener("dblclick",function(ev){ ev.stopPropagation(); });
+      td.appendChild(b);
+    });
+  }
+  async function prjYukle(){
+    var r=await PF.sb.rpc("santiye_foto_proje",{p_kod:PF.kod}); if(r.error) return;
+    var G={}; (r.data||[]).forEach(function(x){ var k=prjKok(x.proje_no); if(!k) return; (G[k]=G[k]||[]).push(x); });
+    PF.G=G; prjTara();
+  }
+  function prjFoto(sb,kod){
+    stil(); PF={sb:sb,kod:kod,G:null}; prjYukle();
+    var t=null; new MutationObserver(function(){ if(t) return; t=setTimeout(function(){ t=null; prjTara(); },300); }).observe(document.body,{childList:true,subtree:true});
+    setInterval(prjYukle,5*60*1000);
+  }
   /* ---------- OE-SORUN-ONERI (19.11.2026, Melih): OE Faaliyet — Şantiye Ziyareti kayıtlarının kopyası.
      SÖ numarası boş → "Açılacak Sorun ve Öneriler" (kart + SÖ No kutusu); SÖ numarası işlenince → "İşlenen Sorun ve Öneriler"
      bandında (kapalı başlar) tek satır, tıklayınca kart açılır. Veri rpc oe_sorun_liste / oe_sorun_so_yaz. ---------- */
@@ -284,11 +315,11 @@
       b.onclick=git; inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); git(); } }); });
     kutu.querySelectorAll("a[data-sosil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); e.stopPropagation(); if(confirm("SÖ numarası silinsin ve kayıt Açılacak Sorun ve Öneriler'e geri dönsün mü?")) isle(a.getAttribute("data-sosil"),""); }; });
   }
-  window.SFOTO={form:form,santiyeBlok:santiyeBlok,mkRozet:mkRozet,galeri:galeri,stil:stil,oeBlok:oeBlok};
+  window.SFOTO={prjFoto:prjFoto,form:form,santiyeBlok:santiyeBlok,mkRozet:mkRozet,galeri:galeri,stil:stil,oeBlok:oeBlok};
   /* Şantiye formlarında otomatik çizim (#santiye-foto) */
   var t0=Date.now();
   async function oto(){
-    var es=document.getElementById("santiye-foto"), oe=document.getElementById("oe-sorun"); /* OE-SORUN-ONERI */ if(!es&&!oe) return;
+    var es=document.getElementById("prj-foto"), oe=document.getElementById("oe-sorun"); /* OE-SORUN-ONERI · PRJ-FOTO: #santiye-foto bloğu yerine #prj-foto */ if(!es&&!oe) return;
     var cli=(typeof ARB_ACTIVE!=="undefined")?ARB_ACTIVE:null;
     if(!cli||document.getElementById("arb-gate")){ if(Date.now()-t0<60000) setTimeout(oto,700); return; }
     var s=null; try{ s=await cli.auth.getSession(); }catch(e){}
@@ -296,7 +327,7 @@
     if(oe){ oeBlok(oe,{sb:cli}); setInterval(function(){ if(!oe.contains(document.activeElement)) oeBlok(oe,{sb:cli}); },5*60*1000); }
     if(!es) return;
     var kod=es.getAttribute("data-kod")||((typeof ARB_STORE!=="undefined")?String(ARB_STORE).replace(/^arbform_santiye_/,""):"");
-    if(kod) santiyeBlok(es,{sb:cli,kod:kod});
+    if(kod) prjFoto(cli,kod); /* PRJ-FOTO */
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(oto,500); }); else setTimeout(oto,500);
 })();
