@@ -143,21 +143,22 @@ html,body{max-width:100vw;overflow-x:hidden}
 </style>
 <style>/* TAM-EKRAN (20.11.2026, Melih): sayfa ekranın tamamını kullanır (eski .wrap max-width ortalı) */ .wrap{max-width:none!important;margin-left:0!important;margin-right:0!important}<style>/* YD-BIRAK-BANT (04.12.2026, Melih): bırakma alanları lacivert bantta küçük düğmeler; dosya sürüklenince büyük hedefler açılır; liste açılır panelde */
 header .hbar .ydb{display:inline-flex;gap:6px;align-items:center;margin-left:6px}
-.ydb-cip{display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 8px;border:1px dashed rgba(255,255,255,.55);border-radius:9px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:11.5px;line-height:16px;cursor:pointer;white-space:nowrap}
+.ydb-cip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:1px dashed rgba(255,255,255,.55);border-radius:18px;background:rgba(255,255,255,.08);color:#fff;font:inherit;font-size:13px;line-height:34px;cursor:pointer;white-space:nowrap;box-sizing:border-box} /* YD-BANT-BUYUK (04.12.2026, Melih): düğmeler 2 kat yüksek, bant kalın */
+header.arb-mh{min-height:52px!important}
 .ydb-cip:hover,.ydb-cip.uzr{background:rgba(255,255,255,.22);border-style:solid}
 .ydb-cip input[type=file]{display:none}
-.ydb-son{height:18px;padding:0 8px;border:0;border-radius:9px;background:#fff;color:#16324f;font:inherit;font-size:11.5px;line-height:18px;cursor:pointer;white-space:nowrap}
-.ydb-son b{display:inline-block;min-width:15px;padding:0 4px;margin-left:3px;border-radius:8px;background:#a31515;color:#fff;font-size:10.5px;line-height:14px;text-align:center}
+.ydb-son{height:36px;padding:0 14px;border:0;border-radius:18px;background:#fff;color:#16324f;font:inherit;font-size:13px;line-height:36px;cursor:pointer;white-space:nowrap}
+.ydb-son b{display:inline-block;margin-left:6px;color:#d0021b;font-size:15px;font-weight:800}
 .ydb-son b:empty{display:none}
 header .hbar .ydm-durum{margin-left:0;font-size:11.5px;font-weight:600;color:#ffe08a!important;max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header .hbar .ydm-durum.ok{color:#a8e6bf!important}
-.ydb-pan{position:fixed;z-index:9000;right:10px;top:42px;width:min(980px,96vw);max-height:62vh;overflow:auto;background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:8px 10px;display:none}
+.ydb-pan{position:fixed;z-index:9000;right:10px;top:56px;width:min(980px,96vw);max-height:62vh;overflow:auto;background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:8px 10px;display:none}
 .ydb-pan.on{display:block}
 .ydb-pan h4{margin:2px 0 4px;font-size:12.5px;color:#16324f;display:flex;justify-content:space-between;align-items:center}
 .ydb-pan h4 button{border:0;background:none;color:#5a6b7d;font-size:15px;cursor:pointer}
 .ydb-tur{display:inline-block;border-radius:5px;padding:0 5px;font-size:10.5px;font-weight:700;margin-right:5px;background:#eef2f6;color:#34495e}
 .ydb-tur.temas{background:#e7f3ff;color:#1f5d99}.ydb-tur.ihale{background:#f1e9ff;color:#5b2d91}
-.ydb-sec{position:fixed;z-index:9001;left:50%;top:44px;transform:translateX(-50%);background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:8px 12px;flex-wrap:wrap}
+.ydb-sec{position:fixed;z-index:9001;left:50%;top:58px;transform:translateX(-50%);background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:8px 12px;flex-wrap:wrap}
 .ydb-ov{position:fixed;inset:0;z-index:9500;background:rgba(22,50,79,.55);display:none;align-items:center;justify-content:center;gap:18px;padding:40px}
 .ydb-ov.on{display:flex}
 .ydb-hd{flex:1 1 0;max-width:380px;min-height:220px;border:3px dashed #c9d8e8;border-radius:16px;background:rgba(255,255,255,.95);color:#16324f;padding:22px 20px;display:flex;flex-direction:column;gap:8px;justify-content:center;text-align:center;font-size:13px}
@@ -1645,7 +1646,7 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
     const {data,error}=await q;
     if(error){ lst.innerHTML='<tr><td>Liste alınamadı: '+esc(error.message)+'</td></tr>'; return; }
     const rs=data||[];
-    const say=document.getElementById("ydb-say"); if(say){ const n=rs.filter(r=>r.durum==="uyari"||r.durum==="soru").length; say.textContent=n?String(n):""; say.title=n?n+" uyarı/soru — cevabınız bekleniyor":""; } /* YD-BIRAK-BANT */
+    const say=document.getElementById("ydb-say"); if(say){ const n=rs.filter(r=>r.durum==="uyari"||r.durum==="soru").length; sb.from("yd_mail_birak").select("id",{count:"exact",head:true}).eq("blok",BLOK).is("gizli_at",null).then(c=>{ const t=(c&&c.count!=null)?c.count:rs.length; say.textContent=t?String(t):""; }); say.title=n?n+" uyarı/soru — cevabınız bekleniyor":""; } /* YD-BIRAK-BANT */ /* YD-BANT-BUYUK: kutuda son bırakılan sayısı kırmızı */
     if(!rs.length){ lst.innerHTML='<tr><td style="color:#7b8794">Henüz bırakılan yok.</td></tr>'; return; }
     lst.innerHTML=rs.map(r=>{
       const sat=r.satir_id&&ROWS?ROWS.find(x=>x.id===r.satir_id):null;
