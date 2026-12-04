@@ -63,6 +63,21 @@
   #pd table.k th{font-size:11px;color:#5a6b7d;font-weight:600;text-align:left;padding:4px 8px;border-bottom:1px solid #d3e0ee;white-space:nowrap;background:#fafcfe}
   #pd table.k td{padding:4px 8px;border-bottom:1px solid #eef1f5;vertical-align:top;max-width:420px;white-space:pre-wrap;word-break:break-word}
   #pd table.kv td.e{width:220px;color:#5a6b7d;font-size:11.5px;white-space:nowrap}
+  /* PD-YATAY (04.12.2026, Melih): pencere geniş; çok kayıt yatay kaydırılır (tek satır hücre, ilk sütun sabit, görünür kaydırma çubuğu); 2–3 kayıt yan yana karşılaştırma */
+  #pd{width:min(1680px,98vw)!important}
+  #pd .kay .sc{overflow-x:auto;scrollbar-width:thin!important;scrollbar-color:#b9c6d3 #eef1f5}
+  #pd .kay .sc::-webkit-scrollbar{height:10px!important;width:10px!important;background:#eef1f5!important}
+  #pd .kay .sc::-webkit-scrollbar-thumb{background:#b9c6d3;border-radius:5px}
+  #pd table.k.gen{width:max-content;min-width:100%}
+  #pd table.k.gen td{white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;word-break:normal}
+  #pd table.k.gen th:first-child,#pd table.k.gen td:first-child{position:sticky;left:0;z-index:1;background:#fff;box-shadow:1px 0 0 #d3e0ee}
+  #pd table.k.gen th:first-child{background:#fafcfe}
+  #pd table.k.gen tbody tr:hover td{background:#f4f8fc}
+  #pd table.k.kar{table-layout:fixed}
+  #pd table.k.kar td,#pd table.k.kar th{vertical-align:top}
+  #pd table.k.kar td.e{width:190px;color:#5a6b7d;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #pd table.k.kar td.fark{background:#fff6d6}
+  #pd .uz{max-height:7.6em;overflow:auto;white-space:pre-wrap;word-break:break-word}
 </style>
 </head>
 <body>
@@ -300,6 +315,7 @@ function pdDeg(v){
   if(typeof v==="number") return v.toLocaleString("tr-TR",{maximumFractionDigits:2});
   if(Array.isArray(v)) return v.map(x=>typeof x==="object"&&x?Object.values(x).filter(y=>y!==null&&y!=="").join(" · "):String(x)).join("\n");
   if(typeof v==="object") return Object.entries(v).filter(([,y])=>y!==null&&y!=="").map(([x,y])=>pdEt(x)+": "+(typeof y==="object"?JSON.stringify(y):y)).join("\n");
+  if(typeof v==="string"&&/^\s*[\[{]/.test(v)){ try{ const j=JSON.parse(v); if(j&&typeof j==="object") return pdDeg(j); }catch(e){} } /* PD-YATAY: JSON metin (takip notları vb.) okunur biçimde */
   const s=String(v), m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
   if(m&&s.length<=32) return m[3]+"."+m[2]+"."+m[1]+(m[4]&&(m[4]+m[5])!=="0000"?" "+m[4]+":"+m[5]:"");
   return s;
@@ -332,8 +348,14 @@ async function pdAc(a){
         +o.rows.map(v=>{ const dl=v.dil||"tr"; return '<tr><td>'+esc(pdDeg(v.tarih))+'</td><td>'+esc(TUR[v.tur]||"")+'</td><td>'+esc(DK[dl]||"")+'</td><td><a href="../tutanak/?id='+encodeURIComponent(v.id)+'" target="_blank">'+esc(v.baslik||"")+(v.sira?' ('+v.sira+'. toplantı)':'')+'</a></td><td>'+((v.kararlar||[]).length)+'</td><td>'+((v.aksiyonlar||[]).length)+'</td><td style="white-space:nowrap">'+lk(v,dl)+(dl!=="tr"?lk(v,"tr"):'')+'</td></tr>'; }).join("")+'</tbody></table>';
       h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>'); return;
     }
-    if(o.rows.length===1) tb='<table class="k kv"><tbody>'+keys.map(x=>'<tr><td class="e">'+esc(pdEt(x))+'</td><td>'+esc(pdDeg(o.rows[0][x]))+'</td></tr>').join("")+'</tbody></table>';
-    else tb='<table class="k"><thead><tr>'+keys.map(x=>'<th>'+esc(pdEt(x))+'</th>').join("")+'</tr></thead><tbody>'+o.rows.map(v=>'<tr>'+keys.map(x=>'<td>'+esc(pdDeg(v[x]))+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+    /* PD-YATAY: önemli alanlar önde; 1 kayıt alan/değer, 2–3 kayıt yan yana (farklar sarı), daha çok kayıt yatay kaydırılan tek satırlı tablo */
+    const ONDE=["id","proje","musteri","durum","blok","ulke","gelen_tarih","istenen_tarih","teklif_teslim_tarihi","net_tutar","para_birimi"];
+    keys.sort((a,b)=>{ const i=ONDE.indexOf(a), j=ONDE.indexOf(b); return (i<0?99:i)-(j<0?99:j); });
+    const hc=t=>'<div class="uz">'+esc(t)+'</div>';
+    if(o.rows.length===1) tb='<table class="k kv"><tbody>'+keys.map(x=>'<tr><td class="e">'+esc(pdEt(x))+'</td><td>'+hc(pdDeg(o.rows[0][x]))+'</td></tr>').join("")+'</tbody></table>';
+    else if(o.rows.length<=3) tb='<table class="k kar"><thead><tr><th style="width:190px">Alan</th>'+o.rows.map(v=>'<th>'+(v.id!=null?'#'+esc(v.id):'')+(v.durum?' · '+esc(v.durum):'')+'</th>').join("")+'</tr></thead><tbody>'
+      +keys.filter(x=>x!=="id").map(x=>{ const d=o.rows.map(v=>pdDeg(v[x])); const fark=d.some(y=>y!==d[0]); return '<tr><td class="e" title="'+esc(pdEt(x))+'">'+esc(pdEt(x))+'</td>'+d.map(y=>'<td'+(fark?' class="fark"':'')+'>'+hc(y)+'</td>').join("")+'</tr>'; }).join("")+'</tbody></table>';
+    else tb='<table class="k gen"><thead><tr>'+keys.map(x=>'<th>'+esc(pdEt(x))+'</th>').join("")+'</tr></thead><tbody>'+o.rows.map(v=>'<tr>'+keys.map(x=>{ const t=pdDeg(v[x]); return '<td title="'+esc(t)+'">'+esc(t.replace(/\n/g," · "))+'</td>'; }).join("")+'</tr>').join("")+'</tbody></table>';
     h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>');
   });
   ic.innerHTML='<div class="hint">'+G.size+' kaynak · '+(data||[]).length+' kayıt'+(PD_MB?'':' · tutar alanları gösterilmez')+'</div>'+h.join("");
