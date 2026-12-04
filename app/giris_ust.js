@@ -73,7 +73,7 @@ function multi(S,opt){
   S.forEach((s,k)=>{ const c=s.renk||MRENK[k%MRENK.length], Yf=(s.sag&&vR.length&&vs!==vR)?YR:Y; let d="";
     s.pts.forEach((p,i)=>{ if(p.y==null) return; d+=(d?"L":"M")+X(i).toFixed(1)+" "+Yf(p.y).toFixed(1); });
     g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6"${s.kesik?' stroke-dasharray="4 3"':''}/>`; /* GIRIS-PRJ-TEK-GRAFIK: kesik çizgi */
-    s.pts.forEach((p,i)=>{ if(p.y==null) return; g+=`<circle cx="${X(i).toFixed(1)}" cy="${Yf(p.y).toFixed(1)}" r="${p.cur?3.4:2}" fill="${c}"><title>${esc(s.ad+" · "+p.x+": "+Math.round(p.y).toLocaleString("tr-TR")+birim)}</title></circle>`; }); });
+    s.pts.forEach((p,i)=>{ if(p.y==null) return; g+=`<circle cx="${X(i).toFixed(1)}" cy="${Yf(p.y).toFixed(1)}" r="${p.cur?3.4:2}" fill="${c}"><title>${esc(s.ad+" · "+p.x+": "+(opt.dec?Number(p.y).toLocaleString("tr-TR",{maximumFractionDigits:opt.dec}):Math.round(p.y).toLocaleString("tr-TR"))+birim) /* GIRIS-EK-SATIR: opt.dec ondalık */}</title></circle>`; }); });
   const P=S[0].pts; g+=`<text x="${X(0)}" y="${H-3}" class="gru-xl" text-anchor="start">${esc(P[0].x)}</text><text x="${X(n-1)}" y="${H-3}" class="gru-xl" text-anchor="end">${esc(P[P.length-1].x)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="gru-svg">${g}</svg>`;
 }
@@ -114,6 +114,10 @@ const CSS=`
 .gru-graf .gru-card,.gru-graf .gru-box{min-width:0;margin:0}
 .gru-graf .gru-svg{max-width:100%;height:auto}
 @media (min-width:1100px){.gru-giris .gru-graf{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.75fr);grid-template-rows:auto min-content 1fr}.gru-giris .gru-graf .gru-h{grid-row:1}.gru-giris .gru-o-prj{grid-column:1;grid-row:2/span 2}.gru-giris .gru-o-sel{grid-column:2;grid-row:2/span 2}.gru-giris .gru-o-cari{grid-column:3;grid-row:2/span 2}.gru-giris .gru-o-etut{grid-column:4;grid-row:2}.gru-giris .gru-o-isk{grid-column:4;grid-row:3}} /* GIRIS-4SUTUN (23.11.2026, Melih): Giriş'te Etüt DK1 ve Baz İskonto 4. sütunda üst üste */
+.gru-ek{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:10px 0 4px;align-items:stretch} /* GIRIS-EK-SATIR */
+.gru-ek .gru-card{min-width:0;margin:0}.gru-ek .gru-svg{max-width:100%;height:auto}
+@media (max-width:1100px){.gru-ek{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.gru-ek{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){.gru-graf{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.gru-graf{grid-template-columns:minmax(0,1fr)}}`;
 function css(){ if(document.getElementById("gru-css")) return; const st=document.createElement("style"); st.id="gru-css"; st.textContent=CSS; document.head.appendChild(st); }
@@ -328,6 +332,62 @@ async function cari(o,el){
     return; }
   el.innerHTML=`<div class="gru-boxes">${K.map(([a,v,kay])=>`<div class="gru-box gru-box3 gru-gr" title="${esc(ay)} · ${kay}"><div class="gru-ct">${esc(a)}</div><div class="gru-cv">${f(v)}</div>${G?bars(G[K.findIndex(k=>k[0]===a)]):""}</div>`).join("")}</div>`;
 }
+/* ---- GIRIS-EK-SATIR (04.12.2026, Melih): Giriş'te grafiklerin altında tek satır 5 küçük kart —
+   Müşteri memnuniyeti (musteri_anket, Yanıtlandı, puan 4 üzerinden: aylık ort. + 12 ay kayan ort.) ·
+   İlk temas / revizyon talebi (satis_yd_akis YD1+YD2, gelen_tarih yoksa created_at; revizyon = ydRevMi kuralı) ·
+   Tıkanmış proje tutarı (Tıkanmış Projeler sekmesiyle aynı: açık santiye × SEL-ARB alacak, sel_arb_sira; her SEL-ARB çekimi) ·
+   Sevke hazır ürün adedi (PRJ 8/8.1) + PEM sayısı (durum 3) · 4.1–8.1 projelerin ürün adedi (rpc giris_ek_seri, ayın son ERP çekimi) ---- */
+async function ek(o,el){
+  const sb=o.sb, NA=24, today=now(); today.setHours(0,0,0,0);
+  const [an,yd,st,es,sa]=await Promise.all([
+    sb.from("musteri_anket").select("puan,yanit_at,durum").eq("durum","Yanıtlandı"),
+    sb.from("satis_yd_akis").select("blok,gelen_tarih,created_at,muhtemel_kaynak_id,talebe_iliskin_notlar,teklif_birimi_notlari"),
+    sb.from("santiye").select("id,santiye,durum,ilk_kayit,sel_arb_sira"),
+    sb.rpc("giris_ek_seri"),
+    (async()=>{ let d=[],f=0; for(;;){ const r=await sb.from("sel_arb_snapshot").select("tarih,sira,proje,alacak").order("tarih").order("sira").order("id").range(f,f+999); if(r.error) return r; d=d.concat(r.data||[]); if((r.data||[]).length<1000) return {data:d,error:null}; f+=1000; } })()
+  ]);
+  const D=q=>(q&&!q.error&&q.data)||[];
+  const key=d=>d.getFullYear()+"-"+p2(d.getMonth()+1), lbl=d=>p2(d.getMonth()+1)+"."+String(d.getFullYear()).slice(2);
+  const AYS=[]; for(let i=NA;i>=0;i--){ const d=new Date(today.getFullYear(),today.getMonth()-i,1); AYS.push({k:key(d),x:lbl(d)+(i===0?" (cari)":""),cur:i===0}); }
+  const ilkAy=AYS[0].k;
+  const kartE=(baslik,S,vals,fmt,opt)=>mkart(baslik,S,vals,fmt,Object.assign({hK:0.75},opt||{}));
+  /* 1 · Memnuniyet */
+  const AN=D(an).filter(r=>r.puan!=null&&r.yanit_at).map(r=>({a:String(r.yanit_at).slice(0,7),p:Number(r.puan)})).filter(r=>isFinite(r.p));
+  const mAy={}; AN.forEach(r=>{ (mAy[r.a]=mAy[r.a]||[]).push(r.p); });
+  const ort=a=>a&&a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+  const kay=i=>{ const lo=AYS[Math.max(0,i-11)].k, hi=AYS[i].k; return ort(AN.filter(r=>r.a>=lo&&r.a<=hi).map(r=>r.p)); };
+  const mS1=AYS.map(m=>({x:m.x,y:ort(mAy[m.k]),cur:m.cur})), mS2=AYS.map((m,i)=>({x:m.x,y:kay(i),cur:m.cur}));
+  const son12=AN.filter(r=>r.a>=AYS[NA-11].k);
+  const pf=v=>v==null?"—":v.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const k1=AN.length?kartE("Müşteri Memnuniyeti (4 üzerinden)",[{ad:"Aylık ortalama",pts:mS1,renk:"#2e6da4"},{ad:"12 ay kayan ort. ("+son12.length+" anket)",pts:mS2,renk:"#e07b00",kesik:true}],[mS1[NA].y,mS2[NA].y],pf,{birim:" / 4",dec:2}):`<div class="gru-card"><div class="gru-ct">Müşteri Memnuniyeti</div><div class="gru-muted">Veri yok</div></div>`;
+  /* 2 · İlk temas / revizyon */
+  const revMi=r=>!!r.muhtemel_kaynak_id||(String(r.talebe_iliskin_notlar||"")+"\n"+String(r.teklif_birimi_notlari||"")).split(/\r?\n/).some(x=>/^(\d{2}\/\d{2}\/\d{2} [^:]{1,15}: )?Revizyon(\s*—.*)?$/i.test(x.trim()));
+  const tI={}, tR={}; D(yd).filter(r=>r.blok==="YD1"||r.blok==="YD2").forEach(r=>{ const a=String(r.gelen_tarih||r.created_at||"").slice(0,7); if(!/^\d{4}-\d{2}$/.test(a)) return; const m=revMi(r)?tR:tI; m[a]=(m[a]||0)+1; });
+  const tS1=AYS.map(m=>({x:m.x,y:tI[m.k]||0,cur:m.cur})), tS2=AYS.map(m=>({x:m.x,y:tR[m.k]||0,cur:m.cur}));
+  const k2=kartE("İlk Temas · Revizyon Talebi (adet/ay, YD1+YD2)",[{ad:"İlk temas",pts:tS1,renk:"#2e6da4"},{ad:"Revizyon talebi",pts:tS2,renk:"#e07b00"}],[tS1[NA].y,tS2[NA].y],v=>money(v),{birim:" adet"});
+  /* 3 · Tıkanmış proje tutarı */
+  const SR=D(st).filter(r=>r.durum!=="Çözüldü"), SA=D(sa);
+  const norm=t=>String(t==null?"":t).toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  const byT={}; SA.forEach(x=>{ (byT[x.tarih]=byT[x.tarih]||{})[x.sira]=x; });
+  const t2y=(()=>{ const d=new Date(today); d.setFullYear(d.getFullYear()-2); return d.toLocaleDateString("en-CA"); })();
+  const tar=Object.keys(byT).filter(t=>t>=t2y).sort();
+  const tikOf=t=>{ const saBy=byT[t]; let top=0; SR.forEach(r=>{ if(r.ilk_kayit&&String(r.ilk_kayit).slice(0,10)>t) return;
+      let keys=Array.isArray(r.sel_arb_sira)?r.sel_arb_sira.map(Number):[];
+      if(!keys.length){ const kel=norm(r.santiye).split(" ").filter(w=>w.length>=5); if(kel.length) keys=Object.keys(saBy).filter(k=>{ const pw=norm(saBy[k].proje).split(" "); return kel.some(w=>pw.some(p=>p.startsWith(w)||w.startsWith(p))); }).map(Number); }
+      keys.forEach(k=>{ const x=saBy[k]; if(x) top+=Number(x.alacak)||0; }); }); return top; };
+  const dl=t=>t.slice(8,10)+"."+t.slice(5,7)+"."+t.slice(2,4);
+  const kS3=tar.map((t,i)=>({x:dl(t),y:tikOf(t),cur:i===tar.length-1}));
+  const k3=kS3.length?kartE("Tıkanmış Proje Tutarı (€, "+SR.length+" açık)",[{ad:"Arbor SAS alacak",pts:kS3,renk:"#b23a2e"}],[kS3[kS3.length-1].y],v=>money(v)+" €"):`<div class="gru-card"><div class="gru-ct">Tıkanmış Proje Tutarı</div><div class="gru-muted">Veri yok</div></div>`;
+  /* 4-5 · ERP serileri: ayın son çekimi */
+  const ES=D(es), eAy={}; ES.forEach(r=>{ const d=String(r.damga||""); if(!/^\d{6}$/.test(d)) return; const a="20"+d.slice(0,2)+"-"+d.slice(2,4); if(!eAy[a]||d>eAy[a].damga) eAy[a]=r; });
+  const eP=f=>AYS.map(m=>{ const r=eAy[m.k]; return {x:m.x,y:r&&m.k>=ilkAy?Number(r[f]):null,cur:m.cur}; });
+  const eSon=ES.length?ES[ES.length-1]:null, eDam=eSon?" · ERP "+eSon.damga.slice(4,6)+"."+eSon.damga.slice(2,4)+"."+eSon.damga.slice(0,2):"";
+  const h1=eP("hazir_adet"), h2=eP("pem_adet"), h3=eP("ileri_adet");
+  if(eSon){ h1[NA].y=Number(eSon.hazir_adet); h2[NA].y=Number(eSon.pem_adet); h3[NA].y=Number(eSon.ileri_adet); }
+  const k4=eSon?kartE("Sevke Hazır"+eDam,[{ad:"Ürün adedi (PRJ 8/8.1)",pts:h1,renk:"#0a6b57"},{ad:"PEM adedi",pts:h2,renk:"#e07b00",sag:true}],[h1[NA].y,h2[NA].y],v=>money(v),{birim:" adet"}):`<div class="gru-card"><div class="gru-ct">Sevke Hazır</div><div class="gru-muted">Veri yok</div></div>`;
+  const k5=eSon?kartE("4.1 ve İleri Durumdaki Projeler — Ürün Adedi"+eDam,[{ad:"4.1–8.1 toplam adet",pts:h3,renk:"#2e6da4"}],[h3[NA].y],v=>money(v),{birim:" adet"}):`<div class="gru-card"><div class="gru-ct">4.1+ Projeler</div><div class="gru-muted">Veri yok</div></div>`;
+  el.innerHTML=k1+k2+k3+k4+k5;
+}
 /* ---- Eğitim: bu ay / bu yıl (Eğitim panosu EGITIM-OZET ile aynı sayım) ---- */
 async function egitim(o,el){
   const [{data:dok},{data:plan}]=await Promise.all([o.sb.from("egitim_dokuman_current").select("*"),o.sb.from("egitim_plan_current").select("*")]);
@@ -341,14 +401,14 @@ async function egitim(o,el){
 async function render(kap,o){
   if(!kap||!o||!o.sb) return; css(); KUR=null; YK=(o.grafik===true)?1.5:1; /* GIRIS-YEKSEN-15 */
   kap.classList.add("gru"); kap.classList.toggle("gru-giris",o.grafik===true); /* GIRIS-4SUTUN */
-  kap.innerHTML=(o.grafik===true/* GIRIS-GRAFIK-UST (23.11.2026, Melih): Giriş'te grafikler Sıkı Takip tablosunun üstünde */?'<div class="gru-graf"><div class="gru-g"></div><div class="gru-s"></div><div class="gru-c"></div></div><div class="gru-t"></div>':'<div class="gru-t"></div><div class="gru-graf"><div class="gru-g"></div><div class="gru-s"></div><div class="gru-c"></div></div>')+'<div class="gru-e"></div>'; /* GRAFIK-UCLU (10.11.2026, Melih): grafikler yan yana üçer (gru-graf grid) */
+  kap.innerHTML=(o.grafik===true/* GIRIS-GRAFIK-UST (23.11.2026, Melih): Giriş'te grafikler Sıkı Takip tablosunun üstünde */?'<div class="gru-graf"><div class="gru-g"></div><div class="gru-s"></div><div class="gru-c"></div></div><div class="gru-ek"></div><div class="gru-t"></div>' /* GIRIS-EK-SATIR */:'<div class="gru-t"></div><div class="gru-graf"><div class="gru-g"></div><div class="gru-s"></div><div class="gru-c"></div></div>')+'<div class="gru-e"></div>'; /* GRAFIK-UCLU (10.11.2026, Melih): grafikler yan yana üçer (gru-graf grid) */
   /* MK-GRAFIK-UST (29.10.2026, Melih): o.ustKap verilirse grafikler (Satış/DK1 kartları · Sel-Arb · cari ay) o kaba, tablo kap'ta kalır */
   const U=o.ustKap; if(U){ U.classList.add("gru"); U.innerHTML='<div class="gru-graf"><div class="gru-g"></div><div class="gru-s"></div><div class="gru-c"></div></div>'; ['.gru-graf'].forEach(c=>{ const x=kap.querySelector(c); if(x) x.remove(); }); }
   const q=c=>kap.querySelector(c)||(U&&U.querySelector(c)), kor=p=>Promise.resolve().then(p).catch(e=>{ try{ console.warn("GRUST:",e); }catch(_){} });
   if(o.bolum==="ctp"){ /* CTP-GRAFIK-SOL: Satış grafiği Alınan > 75.000 € tablosunun solunda */
     kap.innerHTML='<div class="gru-ctp-yan" style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap"><div class="gru-graf" style="flex:1 1 380px;max-width:620px;grid-template-columns:minmax(0,1fr)"><div class="gru-g"></div></div><div class="gru-t" style="flex:1 1 420px;min-width:0"></div></div><div class="gru-e"></div>';
     await Promise.all([kor(()=>satis(o,q(".gru-t"),q(".gru-g"))),kor(()=>egitim(o,q(".gru-e")))]); return; } /* CTP-FAALIYET */
-  await Promise.all([kor(()=>satis(o,q(".gru-t"),q(".gru-g"))),kor(()=>selArb(o,q(".gru-s"))),kor(()=>cari(o,q(".gru-c")))]);
+  await Promise.all([kor(()=>satis(o,q(".gru-t"),q(".gru-g"))),kor(()=>selArb(o,q(".gru-s"))),kor(()=>cari(o,q(".gru-c"))),o.grafik===true&&q(".gru-ek")?kor(()=>ek(o,q(".gru-ek"))):null /* GIRIS-EK-SATIR */]);
   /* GRAFIK-SIRA (23.11.2026, Melih): Giriş = Prj · Selectron · Cari ay · Etüt DK1 · Baz İskonto; MK = YD Prj · Selectron · Cari ay · Etüt DK1 */
   try{ const g=q(".gru-g"), cs=g?g.querySelectorAll(".gru-cards"):[], c0=cs[0]?cs[0].children:[], ord=(el,n)=>{ if(el) el.style.order=n; };
     ord(c0[0],1); ord(q(".gru-o-sel"),2); ord(q(".gru-o-cari"),3); ord(c0[1],4); if(cs[1]) [...cs[1].children].forEach(x=>ord(x,5));
