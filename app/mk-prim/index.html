@@ -474,11 +474,12 @@ function mkSaCiz(){
   const el=document.getElementById("mkSa"); if(!el||!MKSA) return;
   const c=document.getElementById("mkSaCnt"); if(c) c.textContent="("+MKSA.length+")";
   const opt=v=>'<option value=""></option>'+MKSA_SEC.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join("");
-  el.innerHTML='<table><thead><tr><th>Proje</th><th>Firma</th><th>Son Situ / Fatura</th><th class="num">Güncel Alacak (€)</th><th>Şantiye Sorumlusu</th><th>Revize Güncel Alacak (€)</th><th>Revize Şantiye Sorumlusu</th><th>Onay Durumu</th></tr></thead><tbody>'
+  el.innerHTML='<table><thead><tr><th>Proje</th><th>Firma</th><th>Son Situ / Fatura</th><th class="num">Güncel Alacak (€)</th><th>Alacak Kaynağı</th><th>Şantiye Sorumlusu</th><th>Revize Güncel Alacak (€)</th><th>Revize Şantiye Sorumlusu</th><th>Onay Durumu</th></tr></thead><tbody>'
     +MKSA.map(r=>{ const v=MKSA_REV[r.sira]||{}, bos=!r.sorumlu, abos=r.alacak==null;
       const bek=r.bek_id?('MB onayı bekliyor'+(r.bek_alacak!=null?' · '+mkSaEur(r.bek_alacak)+' €':'')+(r.bek_sorumlu?' · '+esc(r.bek_sorumlu):'')):'';
       return '<tr data-sira="'+r.sira+'"><td title="'+esc(r.proje)+'">'+esc(r.proje)+'</td><td title="'+esc(r.firma)+'">'+esc(r.firma||"")+'</td><td>'+mkSaD(r.son_islem)+'</td>'
         +'<td class="num"'+(abos?' style="background:#fde4e4"':'')+(r.alacak_kaynak==="manuel"?' title="Manuel (maktu) girilmiş"':'')+'>'+mkSaEur(r.alacak)+'</td>'
+        +'<td title="'+(r.alacak_kaynak==="manuel"?'Sel-Arb formunda elle girilen maktu tutar; sonraki tahsilatlar düşülür':'Sel-Arb cari hesap bakiyesinden otomatik')+'">'+(r.alacak_kaynak==="manuel"?'Maktu':(r.alacak_kaynak==="cari"?'Cari hesap':''))+'</td>' /* MK-SELARB-KAYNAK (04.12.2026, Melih) */
         +'<td'+(bos?' style="background:#fde4e4;color:#b40000"':'')+' title="'+(r.onayli_sorumlu?'MK revizesi (MB onaylı)'+(r.erp_sorumlu?' · ERP: '+esc(r.erp_sorumlu):''):(r.erp_sorumlu?'ERP':'ERP\'de bulunamadı'))+'">'+(bos?'— (revize girin)':esc(r.sorumlu)+(r.onayli_sorumlu?' <span style="color:#0a6b57;font-size:11px">(revize)</span>':''))+'</td>'
         +'<td><input class="num mksa-a" inputmode="decimal" style="width:120px" value="'+esc(v.a||"")+'"></td>'
         +'<td><select class="mksa-s" style="min-width:150px">'+opt(v.s||"")+'</select></td>'
