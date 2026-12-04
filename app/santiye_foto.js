@@ -266,6 +266,27 @@
     var t=null; new MutationObserver(function(){ if(t) return; t=setTimeout(function(){ t=null; prjTara(); },300); }).observe(document.body,{childList:true,subtree:true});
     setInterval(prjYukle,5*60*1000);
   }
+  /* ---------- SANTIYELERIM (04.12.2026, Melih): formun en altında «Şantiyelerim» — şantiye sorumlusunun ERP'de görülmüş
+     tüm projeleri (gelmiş geçmiş), PGD (PRJ kökü) başına tek satır, proje adına göre sıralı; müşteri ARB_PROJE (Projeler formu) eşleşmesinden.
+     Veri rpc santiye_projelerim(p_kod). Açılır bant, kapalı başlar. Satırlar tr[data-pno] → PRJ-FOTO 📷 düğmesi de gelir. ---------- */
+  async function santiyelerim(el,sb,kod){
+    if(!el) return;
+    var r=await sb.rpc("santiye_projelerim",{p_kod:kod});
+    if(r.error){ el.innerHTML='<details class="sevk sbant"><summary><h3>Şantiyelerim</h3></summary><div class="bos" style="padding:8px 12px">Okunamadı: '+esc(r.error.message)+'</div></details>'; return; }
+    var L=r.data||[];
+    for(var i=0;i<20&&!(window.ARB_PROJE&&ARB_PROJE.liste);i++) await new Promise(function(z){ setTimeout(z,250); }); /* proje_ortak.js form_linkler.js ile geç yüklenir */
+    try{ if(window.ARB_PROJE&&ARB_PROJE.liste) await ARB_PROJE.liste(); }catch(e){}
+    var partSil=function(a){ return String(a||"").replace(/\s*[-–]\s*(\d+\s*\.?\s*part|part\s*\d+)\s*$/i,"").trim(); };
+    L.forEach(function(x){ var ad=(x.adlar||[])[0]||"", g=null;
+      try{ if(window.ARB_PROJE&&ARB_PROJE.bul){ (x.adlar||[]).some(function(a){ g=ARB_PROJE.bul(a); return !!g; }); } }catch(e){}
+      x.ad=(g&&g.ad)||partSil(ad)||x.kok; x.mus=(g&&g.mus)||""; });
+    L.sort(function(a,b){ return a.ad.localeCompare(b.ad,"tr")||a.mus.localeCompare(b.mus,"tr"); });
+    var acik=!!el.querySelector("details[open]");
+    el.innerHTML='<details class="sevk sbant"'+(acik?' open':'')+'><summary><h3>Şantiyelerim <span style="font-weight:400;font-size:12px;color:#5a6b7d">('+L.length+' proje · ERP\'de bu şantiye sorumlusuna kayıtlı tüm projeler)</span></h3></summary>'
+      +(L.length?'<table><thead><tr><th>Proje</th><th>Müşteri</th><th>Proje No</th><th class="c">Part</th><th>Son Durum</th><th class="c">ERP\'de İlk</th><th class="c">ERP\'de Son</th></tr></thead><tbody>'
+        +L.map(function(x){ return '<tr data-pno="'+esc(x.kok)+'"><td title="'+esc((x.adlar||[]).join(" · "))+'">'+esc(x.ad)+'</td><td>'+esc(x.mus||"—")+'</td><td>'+esc(x.kok)+'</td><td class="c">'+esc(x.part)+'</td><td>'+esc(x.durum||"—")+'</td><td class="c">'+fd(x.ilk)+'</td><td class="c">'+fd(x.son)+'</td></tr>'; }).join("")+'</tbody></table>'
+        :'<div class="bos" style="padding:8px 12px">Kayıtlı proje yok.</div>')+'</details>';
+  }
   /* ---------- OE-SORUN-ONERI (19.11.2026, Melih): OE Faaliyet — Şantiye Ziyareti kayıtlarının kopyası.
      SÖ numarası boş → "Açılacak Sorun ve Öneriler" (kart + SÖ No kutusu); SÖ numarası işlenince → "İşlenen Sorun ve Öneriler"
      bandında (kapalı başlar) tek satır, tıklayınca kart açılır. Veri rpc oe_sorun_liste / oe_sorun_so_yaz. ---------- */
@@ -315,7 +336,7 @@
       b.onclick=git; inp.addEventListener("keydown",function(e){ if(e.key==="Enter"){ e.preventDefault(); git(); } }); });
     kutu.querySelectorAll("a[data-sosil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); e.stopPropagation(); if(confirm("SÖ numarası silinsin ve kayıt Açılacak Sorun ve Öneriler'e geri dönsün mü?")) isle(a.getAttribute("data-sosil"),""); }; });
   }
-  window.SFOTO={prjFoto:prjFoto,form:form,santiyeBlok:santiyeBlok,mkRozet:mkRozet,galeri:galeri,stil:stil,oeBlok:oeBlok};
+  window.SFOTO={santiyelerim:santiyelerim,prjFoto:prjFoto,form:form,santiyeBlok:santiyeBlok,mkRozet:mkRozet,galeri:galeri,stil:stil,oeBlok:oeBlok};
   /* Şantiye formlarında otomatik çizim (#santiye-foto) */
   var t0=Date.now();
   async function oto(){
@@ -327,7 +348,7 @@
     if(oe){ oeBlok(oe,{sb:cli}); setInterval(function(){ if(!oe.contains(document.activeElement)) oeBlok(oe,{sb:cli}); },5*60*1000); }
     if(!es) return;
     var kod=es.getAttribute("data-kod")||((typeof ARB_STORE!=="undefined")?String(ARB_STORE).replace(/^arbform_santiye_/,""):"");
-    if(kod) prjFoto(cli,kod); /* PRJ-FOTO */
+    if(kod){ santiyelerim(document.getElementById("santiyelerim"),cli,kod); /* SANTIYELERIM */ prjFoto(cli,kod); /* PRJ-FOTO */ }
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(oto,500); }); else setTimeout(oto,500);
 })();
