@@ -118,7 +118,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
    <!-- MK-SELARB-REVIZE (04.12.2026, Melih): son 12 ayda fatura/situation kesilen Sel-Arb projeleri, güncel alacak + şantiye sorumlusu (salt-okur) + revize kutuları; Onaylıyorum → revizeler MB onayına (Giriş › Sel-Arb Revize Onayı Ver) -->
    <div class="card" id="mkSaCard">
     <div class="chd"><h2 id="mkSaH2">Sel-Arb — Son 12 Ayda Fatura / Situation Kesilen Projeler <span class="cnt" id="mkSaCnt"></span></h2></div>
-    <div style="font-size:12px;color:#5a6b7d;margin:0 0 6px">Güncel alacak ve şantiye sorumlusu burada düzenlenmez. Yanlış ya da boş olan satırda <b>Revize</b> kutularına doğru bilgiyi girin; «Onaylıyorum» düğmesine basınca revizeler Melih Bey'in onayına gider. Onaylanınca Sel-Arb formundaki güncel alacak ve şantiye sorumlusu (ERP yerine) revize edilir. Düğmeye basılmadan formu güncelleyemezsiniz.</div>
+    <div style="font-size:12px;color:#5a6b7d;margin:0 0 6px">Güncel alacak ve şantiye sorumlusu burada düzenlenmez. Yanlış ya da boş olan satırda <b>Revize</b> kutularına doğru bilgiyi girin; «Onaylıyorum» düğmesine basınca şantiye sorumlusu revizesi hemen uygulanır (ERP yerine); güncel alacak revizesi Melih Bey'in onayına gider. Düğmeye basılmadan formu güncelleyemezsiniz.</div>
     <span class="msg" id="mkSaMsg"></span>
     <div id="mkSa" class="scroll"><div class="hint">Yükleniyor…</div></div>
    </div>
@@ -503,7 +503,7 @@ function mkSaEksik(){
   return E;
 }
 (function(){ const b=ONAYLAR.selarb2&&ONAYLAR.selarb2.el; if(!b) return; b.style.marginLeft="auto";
-  b.title="Tablodaki güncel alacak ve şantiye sorumlusu bilgilerini kontrol edin; yanlışsa Revize kutularını doldurun. Basınca revizeler Melih Bey'in onayına gider. Basılmadan formu güncelleyemezsiniz.";
+  b.title="Tablodaki güncel alacak ve şantiye sorumlusu bilgilerini kontrol edin; yanlışsa Revize kutularını doldurun. Basınca sorumlu revizesi hemen uygulanır, alacak revizesi Melih Bey'in onayına gider. Basılmadan formu güncelleyemezsiniz.";
   b.onclick=async()=>{
     if(onayVar("selarb2")){ onayYaz("selarb2",false); return; }
     const E=mkSaEksik(); if(E.length){ alert("Onay verilemedi.\n\nAşağıdaki satırlarda bilgi eksik; Revize kutularını doldurun:\n\n• "+E.join("\n• ")); return; }
@@ -511,10 +511,10 @@ function mkSaEksik(){
       if(a!=null&&r.alacak!=null&&Math.abs(a-Number(r.alacak))<0.005) a=null; if(s&&s===r.sorumlu) s="";
       if(a!=null||s) rev.push({sira:r.sira,yeni_alacak:a,yeni_sorumlu:s||null}); });
     if(rev.length){
-      if(!confirm(rev.length+" satırdaki revize Melih Bey'in onayına gönderilecek:\n\n"+rev.map(x=>{ const r=MKSA.find(y=>y.sira===x.sira); return "• "+r.proje+(x.yeni_alacak!=null?" · alacak "+mkSaEur(r.alacak)+" → "+mkSaEur(x.yeni_alacak)+" €":"")+(x.yeni_sorumlu?" · sorumlu "+(r.sorumlu||"—")+" → "+x.yeni_sorumlu:""); }).join("\n")+"\n\nOnaylıyor musunuz?")) return;
+      if(!confirm(rev.length+" satırdaki revize gönderilecek (sorumlu hemen uygulanır, alacak Melih Bey'in onayına gider):\n\n"+rev.map(x=>{ const r=MKSA.find(y=>y.sira===x.sira); return "• "+r.proje+(x.yeni_alacak!=null?" · alacak "+mkSaEur(r.alacak)+" → "+mkSaEur(x.yeni_alacak)+" €":"")+(x.yeni_sorumlu?" · sorumlu "+(r.sorumlu||"—")+" → "+x.yeni_sorumlu:""); }).join("\n")+"\n\nOnaylıyor musunuz?")) return;
       b.disabled=true; const g=await sb.rpc("mk_selarb_revize_gonder",{p_satirlar:rev,p_kisi:((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||"MK")}); b.disabled=false;
       if(g.error){ alert("Revizeler gönderilemedi: "+g.error.message); return; }
-      rev.forEach(x=>delete MKSA_REV[x.sira]); await mkSaYukle(); mkSaMsg(rev.length+" revize Melih Bey'in onayına gönderildi.",true);
+      rev.forEach(x=>delete MKSA_REV[x.sira]); await mkSaYukle(); mkSaMsg(rev.length+" revize kaydedildi (sorumlu uygulandı; alacak revizeleri Melih Bey'in onayında).",true); /* SELARB-SORUMLU-OTOMATIK */
     }
     onayYaz("selarb2",true);
   }; })();
