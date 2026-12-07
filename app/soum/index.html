@@ -1151,7 +1151,11 @@ function hesapla(){
   const katR=Math.round(kat*100)/100;
   $("f_kat_h").textContent="Hesaplanan: "+fN(kat,4)+" → "+fN(katR,2)+" (baz −%"+fN(par("baz_iskonto",0.51)*100,0)+", müşteri −%"+fN(musk*100,0)+", büyüklük +%"+fN(sur*100,0)+" · brüt "+fE(brut)+")";
   if(!$("f_kat").dataset.elle) $("f_kat").value=frN(katR,2);
-  const X2=+String($("f_kat").value).replace(",",".")||katR; S.iskHes=katR; /* SOUM-ISK-ONAY */
+  const X2o=+String($("f_kat").value).replace(",",".")||katR; S.iskHes=katR; /* SOUM-ISK-ONAY */
+  /* SOUM-261207-ONAY-REMISE (07.12.2026, Melih): yönetim onaylı iskonto hesaplanandan düşükse birim fiyatlar hesaplanan çarpanla, aradaki fark Remise/Discount satırında; toplam onaylı tutar */
+  const onR=!S.iskOnayIc&&$("f_kat").dataset.elle==="onay"&&!iskOnayBozuk(brut)&&X2o<katR-0.00005; let OI=null;
+  if(onR){ const sS=S.iskSessiz; S.iskOnayIc=1; S.iskSessiz=1; try{ hesapla(); OI={genel:H.genel,insOto:S.insOto}; } finally{ S.iskOnayIc=0; S.iskSessiz=sS; } }
+  const X2=OI?katR:X2o;
   uretimYaz(); kurYaz();
   const K=GBP()?kur():1; /* SOUM-PARA-ULKE */
   let HT=0, m2=0, adet=0, vitMl=0;
@@ -1190,7 +1194,7 @@ function hesapla(){
   /* SOUM-PRORATA (27.10.2026, Melih): Insertion süresi (saat) varsayılanı = (Livré sur chantier (insertion hariç, €) × 0,3 × 0,1) / 35,5, 0,1 saate yuvarlanır, elle değiştirilebilir;
      Insertion tutarı = süre × 35,5 €/saat (İngilizcede × kur), toplamın içinde; Prorata = oran × Livré sur chantier, ayrı satır */
   const taban=HT+(montDahil?pose:0)+(petit?transport:0)+(proto?proto.tutar:0)+(temoin?temoin.tutar:0)+ekL.reduce((a,x)=>a+x.tutar,0);
-  const se=$("f_ins_sure"); S.insOto=Math.round(taban/K*0.3*0.1/35.5*10)/10; /* SOUM-FIYAT-ONAY */ if(!se.dataset.elle) se.value=frN(S.insOto,1);
+  const se=$("f_ins_sure"); S.insOto=OI?OI.insOto:Math.round(taban/K*0.3*0.1/35.5*10)/10; /* SOUM-261207-ONAY-REMISE */ /* SOUM-FIYAT-ONAY */ if(!se.dataset.elle) se.value=frN(S.insOto,1);
   const insS=+String(se.value||"").replace(",",".")||0, ins=n2(insS*35.5*K), insAd=tt("Heures d'insertion ("+frN(insS,1).replace(/,0$/,"")+" h)","Insertion hours ("+dN(insS,1).replace(/\.0$/,"")+" h)");
   $("f_ins_tut").value=ins?fP(ins):"";
   let toplam=taban; /* SOUM-INDIRIM (12.11.2026, Melike Başaran): Insertion toplamda değil, opsiyon (f_op_ins Yok → hiç yok); Prorata altında Remise/Discount = Livré sur chantier'ın
@@ -1199,12 +1203,13 @@ function hesapla(){
   /* SOUM-ETUT (12.11.2026, Melike Başaran): Insertion hours Prorata altında toplama girer (f_op_ins Yok → yok); Remise yuvarlaması Total Delivered to Site (Livré + Prorata + Insertion) üzerinden;
      Prorata ve Insertion 0 ise Remise Delivered to site'ın üstünde, Total Delivered to Site satırı yok */
   const opIns=$("f_op_ins").value==="1"&&ins>0, ara=toplam+(pror?pror.tutar:0)+(opIns?ins:0), tdYok=!pror&&!opIns;
-  const adm=ara<10000?10:ara<100000?100:1000, indOto=Math.max(0,n2(ara-Math.floor((ara+1e-9)/adm)*adm)), ind=S.indElle!=null?n2(S.indElle):indOto, genel=ara-ind; /* SOUM-REMISE-ELLE (16.11.2026, Melike Başaran): Remise aynı kuralla gelir, elle düzeltilebilir */
+  const adm=ara<10000?10:ara<100000?100:1000, indOto=Math.max(0,n2(ara-Math.floor((ara+1e-9)/adm)*adm)), ind=OI?Math.max(0,n2(ara-OI.genel)):S.indElle!=null?n2(S.indElle):indOto, genel=OI?OI.genel:ara-ind; /* SOUM-261207-ONAY-REMISE */ /* SOUM-REMISE-ELLE (16.11.2026, Melike Başaran): Remise aynı kuralla gelir, elle düzeltilebilir */
   /* opsiyonlar */
   const obAdet=S.poz.filter(p=>p.ob).reduce((a,p)=>a+(p.F||0),0);
   const mv=S.of&&S.pdfTop!=null&&S.of.top!=null?((S.pdfTop-S.ekstraTop)-(S.of.top-S.of.ekstra))*X2*2*K:null;
   const brutPozE=S.poz.reduce((a,p)=>a+(p.brutE||0)*(p.F||0),0);
   H={indOto,opIns,ara,tdYok,brutPozE,ekO,K,X2,ins,insAd,insS,ind,adm,genel,pror,HT,m2,adet,vitMl,vitTut,vitDahil,pose,birim,mf,montDahil,kamyon,transport,petit,ekL,proto,temoin,toplam,obAdet,mv,brut,brutPoz,uzak,dep};
+  if(OI){ H.X2=X2o; H.onayRemise=1; } /* SOUM-261207-ONAY-REMISE: arşiv/talep/Excel onaylı çarpanı görür */
   if(!S.iskSessiz){ ozetCiz(); iskUI(); } /* SOUM-ISK-ONAY: maktu indirim → iskonto hesabında sessiz */
 }
 const prorAd=h=>tt("Prorata ("+frN(h.pror.oran,2).replace(/,00$/,"")+" %)","Prorata ("+dN(h.pror.oran,2).replace(/\.00$/,"")+"%)");
@@ -1668,11 +1673,15 @@ function fyGeriAl(){ S.poz.forEach(p=>{ if(p.brutPdf!=null&&(+p.brut||0)<p.brutP
   if(S.fyBek&&S.iskId&&($("f_kat").dataset.elle||"")!=="bekliyor") SB.functions.invoke("soum-iskonto-onay",{body:{islem:"iptal",id:S.iskId}}).then(iskBantYenile).catch(()=>{});
   if(($("f_kat").dataset.elle||"")!=="bekliyor"){ S.fyBek=null; if(!S.fyOnay) S.iskId=null; }
   pozCiz(); hesapla(); durum("Fiyatı düşüren elle değişiklikler geri alındı.","ok"); }
-function iskKilitli(){ const m=($("f_kat")||{dataset:{}}).dataset.elle||""; return m==="1"||m==="bekliyor"||fyAcik()||fyBekliyor(); }
+/* SOUM-261207-ONAYBRUT (07.12.2026, Melih): onaydan sonra brüt tutar değişirse (kalem, adet, kur) onay düşer; yeniden yönetim onayı ya da hesaplanan iskontoya dönüş gerekir */
+function iskOnayBozuk(b){ const x=b!=null?b:(typeof H!=="undefined"&&H?H.brut:null); return ($("f_kat")||{dataset:{}}).dataset.elle==="onay"&&S.iskOnayBrut!=null&&x!=null&&Math.abs(n2(x)-S.iskOnayBrut)>0.01; }
+function iskKilitli(){ const m=($("f_kat")||{dataset:{}}).dataset.elle||""; return m==="1"||m==="bekliyor"||iskOnayBozuk()||fyAcik()||fyBekliyor(); }
 function iskKapi(f){ return function(){ if(iskKilitli()){ const m=$("f_kat").dataset.elle;
   durum(m==="bekliyor"||fyBekliyor()?"Özel iskonto / fiyat talebi yönetim onayı bekliyor; onaylanana kadar PDF / Excel / Projeyi mail at kapalı.":"Elle girilen iskonto ya da fiyat değişikliği için önce <b>Yönetim Onayı İste</b>'ye basınız ya da değişikliği geri alınız.","hata"); $("f_kat").scrollIntoView({block:"center"}); return; } return f.apply(this,arguments); }; }
 function iskUI(){ if(S.iskSessiz) return; const e=$("f_kat"), P=$("iskPanel"); if(!e||!P) return;
   let m=e.dataset.elle||""; const v=+String(e.value).replace(",",".");
+  if(m==="onay"&&S.iskId&&S.iskOnayBrut==null&&!S.iskOBY){ S.iskOBY=1; SB.from("soum_iskonto_onay").select("brut,durum").eq("id",S.iskId).maybeSingle().then(r=>{ if(r&&r.data&&r.data.brut!=null&&(r.data.durum==="onaylandi"||r.data.durum==="yeni")){ S.iskOnayBrut=+r.data.brut; hesapla(); } }).catch(()=>{}); } /* SOUM-261207-ONAYBRUT: eski kayıtlarda onaylı brüt talepten */
+  const oB=iskOnayBozuk(); if(oB) m="1"; /* SOUM-261207-ONAYBRUT */
   if(m==="1"&&S.iskHes!=null&&isFinite(v)&&Math.abs(v-S.iskHes)<0.00005&&P.dataset.acik!=="1"){ delete e.dataset.elle; m=""; }
   const FL=fyListe(), fyA=fyAcik(), fyB=fyBekliyor(), iste=m==="1"||(fyA&&m!=="bekliyor");
   const kilit=iste||m==="bekliyor"||fyA||fyB, kirmizi=m==="bekliyor"||(m==="1"&&P.dataset.acik==="1");
@@ -1694,7 +1703,7 @@ function iskUI(){ if(S.iskSessiz) return; const e=$("f_kat"), P=$("iskPanel"); i
   if(iste) P.innerHTML='<div style="'+kutu+'">'+liste+(P.dataset.acik==="1"
       ?'<label for="iskAcik" style="color:#c62828;font-weight:700;white-space:normal">Özel iskonto / fiyat açıklaması (zorunlu)</label><textarea id="iskAcik" rows="3" style="width:100%"></textarea><div>'+bt("gonder","Talebi gönder","#c62828")+donB+'</div>'
       :bt("iste",adIste,"#c62828")+donB)
-    +'<div class="mini" style="margin-top:3px;white-space:normal">Hesaplanan çarpan '+frN(S.iskHes,2)+'. Onay alınmadan PDF / Excel / Projeyi mail at kapalı.</div></div>';
+    +'<div class="mini" style="margin-top:3px;white-space:normal">'+(oB?'<b style="color:#c62828">Onaydan sonra brüt tutar değişti ('+frN(S.iskOnayBrut,2)+' → '+frN(n2(H.brut),2)+' €); yeniden yönetim onayı gerekir.</b> ':'')+'Hesaplanan çarpan '+frN(S.iskHes,2)+'. Onay alınmadan PDF / Excel / Projeyi mail at kapalı.</div></div>';
   else if(m==="bekliyor"||fyB) P.innerHTML='<div style="'+kutu+'"><b style="color:#c62828">Yönetim onayı bekleniyor</b> (talep #'+(S.iskId||"?")+')'+liste+(S.iskAcik?'<div class="mini" style="white-space:pre-wrap;margin:3px 0">'+esc(S.iskAcik)+'</div>':'')+'<div>'+donB+'</div></div>';
   else if(m==="onay") P.innerHTML='<div class="mini" style="color:#0b5d2a;font-weight:700;margin-top:2px">Yönetim onaylı</div>';
   else if(m==="devir") P.innerHTML='<div class="mini" style="color:#16324f;margin-top:2px;white-space:nowrap">Son tekliften devralındı (35 gün)</div>';
@@ -1708,11 +1717,11 @@ function iskEylem(k,b){ const P=$("iskPanel");
 function iskDon(){ const e=$("f_kat"), P=$("iskPanel"); if(!e) return;
   if(e.dataset.elle==="bekliyor"&&S.iskId) SB.functions.invoke("soum-iskonto-onay",{body:{islem:"iptal",id:S.iskId}}).then(iskBantYenile).catch(()=>{});
   if(e.dataset.elle==="bekliyor") S.fyBek=null;
-  delete e.dataset.elle; e.readOnly=false; S.iskId=null; S.iskAcik=""; S.indElle=null; if(P) P.dataset.acik=""; hesapla(); iskBantYenile(); }
+  delete e.dataset.elle; e.readOnly=false; S.iskId=null; S.iskAcik=""; S.indElle=null; S.iskOnayBrut=null; S.iskOBY=0; /* SOUM-261207-ONAYBRUT */ if(P) P.dataset.acik=""; hesapla(); iskBantYenile(); }
 async function iskTalepGonder(b){ const a=$("iskAcik"), t=String((a&&a.value)||"").trim(); if(!t){ if(a){ a.style.outline="2px solid #b00020"; a.focus(); } durum("Özel iskonto / fiyat için açıklama yazınız.","hata"); return; }
   if(!S.poz.length||!H||H.X2==null){ durum("Önce Pencad raporunu okutunuz.","hata"); return; }
   if(b) b.disabled=true; durum("Onay talebi gönderiliyor…");
-  const m=$("f_kat").dataset.elle||"", FL=fyListe();
+  const m=iskOnayBozuk()?"1":($("f_kat").dataset.elle||""), FL=fyListe(); /* SOUM-261207-ONAYBRUT */
   const body={islem:"talep",kisi_kod:iskKod(),kisi_ad:(iskKisi()||{}).ad||"",proje:$("f_proje").value,firma:$("f_firma").value,ilgili:$("f_ilgili").value,ref:$("f_ref").value,yd_satir_id:ydId(),
     para_birimi:GBP()?"GBP":"EUR",kur:H.K,brut:n2(H.brut),hesaplanan:S.iskHes,talep:H.X2,toplam:n2(H.genel),aciklama:t,onceki_id:S.iskId||null,degisiklikler:FL};
   try{ const {data,error}=await SB.functions.invoke("soum-iskonto-onay",{body}); if(error||!data||!data.ok) throw new Error((data&&data.hata)||(error&&error.message)||"bilinmeyen hata");
@@ -1720,7 +1729,7 @@ async function iskTalepGonder(b){ const a=$("iskAcik"), t=String((a&&a.value)||"
     durum("Onay talebi yönetime iletildi (#"+data.id+"). Onaylanana kadar PDF / Excel / Projeyi mail at kapalı; <b>Formu kaydet</b> ile formu arşive alabilirsiniz.","ok");
   }catch(e){ if(b) b.disabled=false; durum("Onay talebi gönderilemedi: "+esc(e.message||e),"hata"); } }
 async function iskKontrol(){ const e=$("f_kat"); if(!e||!S.iskId||(e.dataset.elle!=="bekliyor"&&!S.fyBek)) return;
-  const r=await SB.from("soum_iskonto_onay").select("id,durum,talep,onay_carpan").eq("id",S.iskId).maybeSingle(); if(r.error||!r.data||r.data.durum==="bekliyor") return; const d=r.data, bek=e.dataset.elle==="bekliyor";
+  const r=await SB.from("soum_iskonto_onay").select("id,durum,talep,onay_carpan,brut").eq("id",S.iskId).maybeSingle(); if(r.error||!r.data||r.data.durum==="bekliyor") return; const d=r.data, bek=e.dataset.elle==="bekliyor"; if(d.durum==="onaylandi"||d.durum==="yeni"){ S.iskOnayBrut=d.brut!=null?+d.brut:null; S.iskOBY=1; } /* SOUM-261207-ONAYBRUT */
   if(d.durum==="onaylandi"){ if(bek){ e.value=iskF(d.talep); e.dataset.elle="onay"; } if(S.fyBek) S.fyOnay=S.fyBek; durum("Özel iskonto / fiyat talebiniz onaylandı. PDF / Excel / Projeyi mail at açıldı.","ok"); }
   else if(d.durum==="yeni"){ e.value=iskF(d.onay_carpan); e.dataset.elle="onay"; S.indElle=null; if(S.fyBek) S.fyOnay=S.fyBek; durum("Yönetim yeni iskonto çarpanı belirledi: <b>"+iskF(d.onay_carpan)+"</b>. PDF / Excel / Projeyi mail at açıldı.","ok"); }
   else { if(bek) delete e.dataset.elle; S.iskId=null; S.iskAcik=""; durum("Onay talebi iptal edilmiş.","uyari"); }
@@ -1856,7 +1865,7 @@ async function formKaydet(o){ o=o||{}; if(!ydZorunlu()) return; /* SOUM-261203-Y
     (S.pcKayit||[]).forEach(k=>{ if(!pencad.some(x=>x.ad===k.ad)) pencad.push(k); }); /* SOUM-261120-PCINDIR */
     const alan={}; document.querySelectorAll("#sonuc input[id],#sonuc select[id],#sonuc textarea[id]").forEach(e=>{ if(e.type==="file"||e.type==="checkbox") return; alan[e.id]={v:e.value,e:e.dataset.elle||""}; });
     const grup={}; FORM_GRUP.forEach(g=>grup[g]=[...document.querySelectorAll("#"+g+" input:checked")].map(x=>x.value));
-    const J={v:1,kayit:z.toISOString(),S:{poz:S.poz,ekstra:S.ekstra.map(e=>Object.assign({},e)),ekstraTop:S.ekstraTop,pdfTop:S.pdfTop,of:S.of?{top:S.of.top,ekstra:S.of.ekstra}:null,dpgf:S.dpgf,cctpAdres:S.cctpAdres,adetTop:S.adetTop,baslik:S.baslik,psi:S.psi,yd:S.yd,firma:S.firma,bas:S.bas||{},rev:S.rev||null,indElle:S.indElle==null?null:S.indElle,isk:{id:S.iskId||null,acik:S.iskAcik||"",fyOnay:S.fyOnay||null,fyBek:S.fyBek||null},uwMod:S.uwMod||"avg",dip:S.dip||null},alan,grup,pnot,pencad,notGorsel:S.notGorsel||{notlar:[],etut:[]},kf:S.kf||null,sayim:(S.sayim||[]).filter(sayimDolu),ydSec:S.ydSec||null,camSecim:S.camSecim||null /* SOUM-261130-MKB20 */}; /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ /* SOUM-NOT-GORSEL / SOUM-KESIF-FORM */ /* SOUM-REMISE-ELLE / SOUM-UW-MOD / SOUM-DIPNOT */
+    const J={v:1,kayit:z.toISOString(),S:{poz:S.poz,ekstra:S.ekstra.map(e=>Object.assign({},e)),ekstraTop:S.ekstraTop,pdfTop:S.pdfTop,of:S.of?{top:S.of.top,ekstra:S.of.ekstra}:null,dpgf:S.dpgf,cctpAdres:S.cctpAdres,adetTop:S.adetTop,baslik:S.baslik,psi:S.psi,yd:S.yd,firma:S.firma,bas:S.bas||{},rev:S.rev||null,indElle:S.indElle==null?null:S.indElle,isk:{id:S.iskId||null,acik:S.iskAcik||"",fyOnay:S.fyOnay||null,fyBek:S.fyBek||null,onayBrut:S.iskOnayBrut!=null?S.iskOnayBrut:null},uwMod:S.uwMod||"avg",dip:S.dip||null},alan,grup,pnot,pencad,notGorsel:S.notGorsel||{notlar:[],etut:[]},kf:S.kf||null,sayim:(S.sayim||[]).filter(sayimDolu),ydSec:S.ydSec||null,camSecim:S.camSecim||null /* SOUM-261130-MKB20 */}; /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ /* SOUM-NOT-GORSEL / SOUM-KESIF-FORM */ /* SOUM-REMISE-ELLE / SOUM-UW-MOD / SOUM-DIPNOT */
     const tar=$("f_tarih").value?new Date($("f_tarih").value+"T12:00:00"):z, yy=tar.toISOString().slice(2,10).replace(/-/g,"");
     const ad=("Form_"+$("f_proje").value+"_"+$("f_firma").value+"_"+yy+(EN()?"_EN":"")+(revNo()?"_Revizyon-"+revNo():"")).replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_")+".json", yol=kok+"_"+dosyaTem(ad);
     const up=await SB.storage.from("soum-teklif").upload(yol,new Blob([JSON.stringify(J)],{type:"application/json"}),{upsert:false,contentType:"application/json"}); if(up.error) throw up.error;
@@ -1874,7 +1883,7 @@ async function formAc(r){ if(!r||!r.form_yolu) return; durum("Kayıtlı form aç
     durum("Kayıtlı form açıldı: <b>"+esc(r.proje||r.dosya_adi||"")+"</b> · "+esc(new Date(r.olusturma).toLocaleString("tr-TR"))+". Değişiklikten sonra yeniden <b>Formu kaydet</b>'e basınız (arşivdeki kaydın yerine geçer).","ok"); ((($("basGit")||{}).closest&&$("basGit").closest(".kart"))||$("sonuc")).scrollIntoView({behavior:"smooth",block:"start"}); /* SOUM-261202-MKB40-BASGIT (02.12.2026, Melike Başaran): arşivden açılan form «Başlıklara git»ten itibaren gösterilir */ return true; }
   catch(e){ console.error(e); durum("Form açılamadı: "+esc(e.message||e),"hata"); } }
 function formYukle(J){ const X=J.S||{};
-  Object.assign(S,{poz:X.poz||[],ekstra:X.ekstra||[],ekstraTop:X.ekstraTop||0,pdfTop:X.pdfTop==null?null:X.pdfTop,of:X.of||null,dpgf:X.dpgf||null,cctpAdres:X.cctpAdres||"",adetTop:X.adetTop==null?null:X.adetTop,baslik:X.baslik||[],psi:X.psi==null?null:X.psi,yd:X.yd||null,firma:X.firma||null,bas:X.bas||{},rev:X.rev||null,indElle:X.indElle==null?null:X.indElle,iskId:(X.isk&&X.isk.id)||null,iskAcik:(X.isk&&X.isk.acik)||"",fyOnay:(X.isk&&X.isk.fyOnay)||null,fyBek:(X.isk&&X.isk.fyBek)||null,uwMod:X.uwMod||"avg",dip:X.dip||null,kesif:null,rapor:null,pnotKayit:J.pnot||[],pcKayit:J.pencad||[],notGorsel:J.notGorsel||{notlar:[],etut:[]},kf:J.kf||null,sayim:J.sayim||[],ydSec:J.ydSec||null}); /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ ngCiz(); /* SOUM-NOT-GORSEL */ kfAc(false); /* SOUM-261120-MKB2-KF */ S.camSecim=J.camSecim||null; csCiz(); /* SOUM-261130-MKB20 */
+  Object.assign(S,{poz:X.poz||[],ekstra:X.ekstra||[],ekstraTop:X.ekstraTop||0,pdfTop:X.pdfTop==null?null:X.pdfTop,of:X.of||null,dpgf:X.dpgf||null,cctpAdres:X.cctpAdres||"",adetTop:X.adetTop==null?null:X.adetTop,baslik:X.baslik||[],psi:X.psi==null?null:X.psi,yd:X.yd||null,firma:X.firma||null,bas:X.bas||{},rev:X.rev||null,indElle:X.indElle==null?null:X.indElle,iskId:(X.isk&&X.isk.id)||null,iskAcik:(X.isk&&X.isk.acik)||"",fyOnay:(X.isk&&X.isk.fyOnay)||null,fyBek:(X.isk&&X.isk.fyBek)||null,iskOnayBrut:(X.isk&&X.isk.onayBrut!=null)?+X.isk.onayBrut:null,iskOBY:0,uwMod:X.uwMod||"avg",dip:X.dip||null,kesif:null,rapor:null,pnotKayit:J.pnot||[],pcKayit:J.pencad||[],notGorsel:J.notGorsel||{notlar:[],etut:[]},kf:J.kf||null,sayim:J.sayim||[],ydSec:J.ydSec||null}); /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ ngCiz(); /* SOUM-NOT-GORSEL */ kfAc(false); /* SOUM-261120-MKB2-KF */ S.camSecim=J.camSecim||null; csCiz(); /* SOUM-261130-MKB20 */
   S.dosya=[]; dosyaCiz(); $("kokDurum").textContent="";
   $("sonuc").style.display="";
   const pl=sec=>S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+' · '+(p.F||0)+' adet'/* SOUM-261130-MKB24-ADET */+')</label>').join("")||'<span class="mini">Yok</span>';
