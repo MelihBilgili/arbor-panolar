@@ -264,6 +264,8 @@ async function loadFt(){
   const {data,error}=await sb.from("ihracat_fatura").select("*").order("id",{ascending:false});
   if(error){ $("tf").innerHTML='<tr><td colspan="6">Hata: '+esc(error.message)+'</td></tr>'; return; }
   FT=data||[]; $("cf").textContent="("+FT.length+")";
+  /* OE-FT-TARIH-SIRA (07.12.2026, Melih): faturalar varsayılan olarak tarihe göre (en yeni üstte); tarihi boş yeni satırlar en üstte, eşitlikte son eklenen üstte */
+  FT.sort((x,y)=>{ const a=x.tarih||"", b=y.tarih||""; if(a!==b){ if(!a) return -1; if(!b) return 1; return a<b?1:-1; } return Number(y.id)-Number(x.id); });
   await ftpYukle();   /* OE-FT-PROJE-DAGIT */
   /* OE-BOS-SATIR (21.09.2026, Melih): "Yeni Fatura Ekle" düğmesi kalktı; en üstte daima boş taslak satır
      durur (DB'de yok). İlk hücre (Yurt Dışı Birim) seçilince satır DB'ye yazılır ve üstte yeni boş satır açılır. */
