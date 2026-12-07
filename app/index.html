@@ -1069,7 +1069,7 @@ function cfoAc(L){
   p=document.createElement("div"); p.id="cfoPop";
   p.innerHTML='<div class="cfoK"><div class="cfoH"><b>Cam Fiyat Onayı</b><button class="cfoX" title="Kapat">✕</button></div>'
     +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><div class="cfoT">'/* CFO-AD-TEK (30.11.2026, Melih): talep edilen / Pencad / model (= fiyatlanan) adı yalnız Model hesabı üstündeki Kombinasyon satırında; CFO-TALEP-CAM talep adı orada */+'<div class="cfoM">'+(fmt3(o)||fmt(o))+'</div></div><div class="cfoB"><button data-k="pencad">Pencad Fiyatını Onayla ('+tr2(o.pencad)+' €/m²)</button>'
-      /* CFO-HESAP-YOK (10.11.2026, Melih): "Hesaplanan Fiyatı Onayla" seçeneği kaldırıldı */+'<button data-k="yenilendi">Pencad Fiyatı Yenilendi</button><span class="cfoS"></span></div></div>').join("")+'</div>';
+      /* CFO-HESAP-YOK (10.11.2026, Melih): "Hesaplanan Fiyatı Onayla" seçeneği kaldırıldı */+'<button data-k="yenilendi">Pencad Fiyatını Yenile</button><span class="cfoS"></span></div></div>'/* CFO-PENCAD-YENILE */).join("")+'</div>';
   document.body.appendChild(p);
   /* CAM-FIYAT-ONAY-PENCERE: talep anındaki fiyat penceresi, betiksiz iframe'de aynen */
   p.querySelectorAll(".cfoR").forEach(R=>{ const f=R.querySelector("iframe.cfoW"), o=L.find(x=>x.id===+R.dataset.id); if(!f||!o) return;
@@ -1078,12 +1078,25 @@ function cfoAc(L){
   const kapat=()=>{ p.remove(); grCfo(); };
   p.addEventListener("click",async e=>{ if(e.target===p||e.target.closest(".cfoX")) return kapat();
     const bt=e.target.closest("button[data-k]"); if(!bt) return; const R=bt.closest(".cfoR"), id=+R.dataset.id, S=R.querySelector(".cfoS");
+    /* CFO-PENCAD-YENILE (07.12.2026, Melih): "Pencad Fiyatını Yenile" yeni satış fiyatını sorar → rpc cam_onay_pencad_yenile: pencad_cam güncellenir,
+       Pencad web'e yazılmak üzere pencad_fiyat_yaz kuyruğuna girer (Salı/Perşembe 20:00 oturumu yazar), talep 'yenilendi' olur */
+    if(bt.dataset.k==="yenilendi"){ let sp=R.querySelector(".cfoYS");
+      if(!sp){ sp=document.createElement("span"); sp.className="cfoYS"; sp.innerHTML='Yeni Pencad satış fiyatı: <input class="cfoYI" inputmode="decimal" placeholder="€/m²" style="font:inherit;width:90px;padding:5px 7px;border-radius:6px;border:1px solid #cdd6df;color:#16324f"> €/m² <button data-k="yenikaydet">Kaydet</button>';
+        S.before(sp); const I=sp.querySelector("input"); I.onkeydown=ev=>{ if(ev.key==="Enter") sp.querySelector("button").click(); }; }
+      sp.querySelector("input").focus(); return; }
+    let yv=null;
+    if(bt.dataset.k==="yenikaydet"){ const t=String(R.querySelector(".cfoYI").value).trim(); yv=parseFloat(/,/.test(t)?t.replace(/\./g,"").replace(",","."):t);
+      if(!(yv>0&&yv<5000)){ S.textContent="Geçerli bir fiyat girin"; R.querySelector(".cfoYI").focus(); return; } }
     R.querySelectorAll("button").forEach(x=>x.disabled=true);
-    const {error}=await sb.from("cam_fiyat_onay").update({durum:bt.dataset.k,karar_at:new Date().toISOString()}).eq("id",id).eq("durum","bekliyor");
+    let error=null, yr=null;
+    if(yv!==null){ const q=await sb.rpc("cam_onay_pencad_yenile",{p_id:id,p_satis:yv}); error=q.error; yr=q.data; }
+    else ({error}=await sb.from("cam_fiyat_onay").update({durum:bt.dataset.k,karar_at:new Date().toISOString()}).eq("id",id).eq("durum","bekliyor"));
     if(error){ S.textContent="KAYDEDİLEMEDİ: "+error.message; R.querySelectorAll("button").forEach(x=>x.disabled=false); return; }
-    S.textContent=bt.dataset.k==="yenilendi"?"Bildirildi: Pencad fiyatı yenilendi":"Onaylandı: "+(bt.dataset.k==="pencad"?"Pencad fiyatı":"Hesaplanan fiyat");
+    if(yv!==null){ const ys=R.querySelector(".cfoYI"); if(ys) ys.disabled=true;
+      S.textContent="Pencad fiyatı yenilendi: "+tr2(yv)+" €/m²"+(yr&&yr.stok?" (stok "+yr.stok+"; Pencad'e Salı/Perşembe 20:00 girişinde yazılacak)":" (Pencad listesinde stok yok; Pencad'de stok açılacak)"); }
+    else S.textContent="Onaylandı: "+(bt.dataset.k==="pencad"?"Pencad fiyatı":"Hesaplanan fiyat");
     L=L.filter(o=>o.id!==id);
-    if(!L.length){ const g=grEl("gr-cfo"); if(g){ g.disabled=true; g.classList.remove("gr-onc-var"); g.textContent="Cam Fiyat Onayı Ver"; } setTimeout(kapat,900); } });
+    if(!L.length){ const g=grEl("gr-cfo"); if(g){ g.disabled=true; g.classList.remove("gr-onc-var"); g.textContent="Cam Fiyat Onayı Ver"; } setTimeout(kapat,2500); } });
 }
 /* GIRIS-ISK-ONAY (24.11.2026, Melih): "Cam Fiyat Onayı Ver" ile aynı biçimde "İskonto Onayı Ver". Teklif Hazırlama'da "Özel İskonto İçin Yönetim Onayı İste"
    talepleri (soum_iskonto_onay durum='bekliyor'; edge soum-iskonto-onay WhatsApp'ı atar). Bekleyen yoksa düğme pasif. Pencere: proje, müşteri, brüt, hesaplanan /
