@@ -137,7 +137,7 @@
     };
     k.parentNode.insertBefore(b, k);
   }
-  function calis() { ydSusle(); soumSusle(); }
+  function calis() { soumSusle(); } /* YD-NO-PRJ (07.12.2026, Melih): YD No hücresinde 📁 yok — Projeler penceresinin lacivert bandında */
   var mo = new MutationObserver(function () { calis(); });
   function basla() { calis(); mo.observe(document.body, { childList: true, subtree: true }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", basla); else basla();
