@@ -38,6 +38,7 @@
      +"table.mya tr.my-kz td{background:#f4a6a6;border-bottom-color:#e57373}table.mya tr.my-ks td{background:#fff;border-bottom-color:#e6eaef}" /* MY-KESIN-YUKLEME */
      +"table.mya tr.my-grp td{background:#eef4fb;color:#16324f;font-weight:700;font-size:11.5px;padding:5px 7px;border-bottom:1px solid #d3e0ee;cursor:default}"
      +"table.mya tr.my-ksbas td{cursor:pointer;user-select:none}table.mya.ks-kapali tr.my-ks{display:none}"
+     +".my-yan{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-top:6px}.my-yan>.myw{margin-top:0!important}.my-yan>.myw.my-yan-acik{flex-basis:100%}.my-yan>.myw:not(.my-yan-acik) tr.my-grp td{white-space:nowrap}" /* GIRIS-KS-NR-YANYANA */
      +"table.mya tr.my-tbbas td{cursor:pointer;user-select:none}table.mya.tb-kapali tr.my-tb{display:none}" /* MY-TERMIN-BANT */ /* MY-KESIN-BANT */
      +".my-kg{color:#b40000;font-weight:700;margin-right:5px}input.my-kes{font:inherit;font-size:11.5px;border:1px solid #d9a3b6;border-radius:4px;padding:0 3px;background:#fff;color:#1c2430}input.my-kes:disabled{opacity:.6}"
      +".my-kz{display:inline-block;background:#c62828;color:#fff;font-weight:600;border-radius:3px;padding:0 4px;font-size:11px}input.my-kes{width:92px}input.my-kes.kz{background:#c62828;color:#fff;border-color:#c62828}input.my-kes.kz::-webkit-calendar-picker-indicator{filter:invert(1)}" /* KES-GGAA-OE */
@@ -130,6 +131,17 @@
         +nor.map(function(r){ var no=r.tur==="PEM"?("PEM "+r.kod):r.kod; return '<tr class="my-nr" data-tur="'+esc(r.tur)+'" data-no="'+esc(r.no)+'"><td class="w" style="max-width:24ch" title="'+esc(r.durum_erp)+'">'+esc(r.durum_erp)+'</td><td>'+esc(no)+'</td><td class="w" title="'+esc(r.proje)+'">'+(r.ek?'<span style="color:#5a6b7d;font-size:11px">['+esc(r.ek)+'] </span>':'')+esc(r.proje)+'</td><td style="text-align:right">'+esc(r.adet)+'</td><td>'+fd(r.tarih)+'</td>'+(gr?(function(){ var hy=r.hedef||r.plan, gt=r.istenen||hy, gc=!!gt&&String(gt).slice(0,10)<bugun; /* pem-gecmis-hatirlat ile aynı ölçüt */ return '<td title="Hedef Yükleme Tarihi'+(r.istenen?' · Şantiyede istenen: '+fd(r.istenen):'')+'"'+(gc?' style="color:#b40000"':'')+'><b>'+fd(hy)+'</b></td>'; })():'' /* GIRIS-NORMAL-HEDEF (03.12.2026, Melih): Giriş'te Normal takiptekilerde Hedef Yükleme Tarihi (hedef_yukleme, yoksa plan_hedef); geçmişse kırmızı */)+'<td>'+(r.talep?'<span style="color:#9aa5b1">'+esc(r.talep)+' talebi MY onayında</span>':'')+'</td></tr>'; }).join("")
         +'</tbody></table></div>':'')+'</div>';
     el.innerHTML=h;
+    /* GIRIS-KS-NR-YANYANA (07.12.2026, Melih): Giriş'te YÜKLENECEĞİ KESİNLEŞEN ACİLLER ayrı tabloya alınır ve NORMAL TAKİPTEKİLER ile yan yana durur;
+       açılan tam genişlik (sütunlar ana acil tablosuyla hizalı), birini açınca öbürü kapanır */
+    if(gr){ var mt=el.querySelector("table.mya"), ksb=mt&&mt.querySelector("tr.my-ksbas"), nrb=el.querySelector("tr.my-nrbas"), yan=document.createElement("div"); yan.className="my-yan";
+      if(ksb){ var kw=document.createElement("div"); kw.className="myw my-ksw"+(el._ksAcik?" my-yan-acik":""); var kt=document.createElement("table"); kt.className="mya my-kst"+(el._ksAcik?"":" ks-kapali");
+        kt.innerHTML="<colgroup>"+"<col>".repeat(ncol)+"</colgroup><tbody></tbody>"; var ktb=kt.querySelector("tbody"); var x=ksb, nx; while(x){ nx=x.nextElementSibling; ktb.appendChild(x); x=nx; }
+        kw.appendChild(kt); yan.appendChild(kw); }
+      if(nrb){ var nw=nrb.closest(".myw"); if(nw){ if(el._nrAcik) nw.classList.add("my-yan-acik"); yan.appendChild(nw); } }
+      if(yan.children.length) mt.closest(".myw").after(yan); }
+    var ksHiza=function(){ var kt=el.querySelector("table.my-kst"), mt=el.querySelector("table.mya"); if(!kt||!mt) return; var cs=kt.querySelectorAll("col");
+      if(!el._ksAcik){ kt.style.tableLayout=""; kt.style.width=""; cs.forEach(function(c){ c.style.width=""; }); return; }
+      var th=mt.querySelectorAll("thead th"); if(th.length!==cs.length) return; th.forEach(function(t,k){ cs[k].style.width=t.getBoundingClientRect().width+"px"; }); kt.style.tableLayout="fixed"; kt.style.width=mt.getBoundingClientRect().width+"px"; };
     el.querySelectorAll("tr.my-nrbas").forEach(function(g){ g.addEventListener("click",function(){ el._nrAcik=!el._nrAcik; var tb=g.closest("table"); if(tb) tb.classList.toggle("nr-kapali",!el._nrAcik); var ok=g.querySelector(".my-ok"); if(ok) ok.textContent=el._nrAcik?"▾":"▸"; }); });
     var KD=mod==="mk"?"MK":(mod==="oe"?"OE":"MB");
     var aMenu=function(ev,tr){ /* MY-DURUM-MK-OE (10.11.2026, Melih): MK/OE/Giriş doğrudan Normal<->Acil (rpc my_durum_yaz) */
@@ -154,6 +166,14 @@
     /* MY-KESIN-BANT (06.11.2026, Melih): Kesinleşenler grubu açılır bant, kapalı başlar; durum yenilemelerde korunur (el._ksAcik) */
     el.querySelectorAll("tr.my-tbbas").forEach(function(g){ g.addEventListener("click",function(){ el._tbAcik=!el._tbAcik; var t=g.closest("table"); if(t) t.classList.toggle("tb-kapali",!el._tbAcik); var o=g.querySelector(".my-ok"); if(o) o.textContent=el._tbAcik?"▾":"▸"; }); }); /* MY-TERMIN-BANT */
     el.querySelectorAll("tr.my-ksbas").forEach(function(g){ g.addEventListener("click",function(){ el._ksAcik=!el._ksAcik; var t=g.closest("table"); if(t) t.classList.toggle("ks-kapali",!el._ksAcik); var o=g.querySelector(".my-ok"); if(o) o.textContent=el._ksAcik?"▾":"▸"; }); });
+    if(gr){ /* GIRIS-KS-NR-YANYANA: akordeon + genişlik */
+      var yanGuncel=function(){ var kt=el.querySelector("table.my-kst"), nt=el.querySelector("tr.my-nrbas"); nt=nt&&nt.closest("table");
+        if(kt){ kt.classList.toggle("ks-kapali",!el._ksAcik); var ko=kt.querySelector("tr.my-ksbas .my-ok"); if(ko) ko.textContent=el._ksAcik?"▾":"▸"; kt.closest(".myw").classList.toggle("my-yan-acik",!!el._ksAcik); }
+        if(nt){ nt.classList.toggle("nr-kapali",!el._nrAcik); var no=nt.querySelector("tr.my-nrbas .my-ok"); if(no) no.textContent=el._nrAcik?"▾":"▸"; nt.closest(".myw").classList.toggle("my-yan-acik",!!el._nrAcik); }
+        ksHiza(); };
+      el.querySelectorAll("table.my-kst tr.my-ksbas").forEach(function(g){ g.addEventListener("click",function(){ if(el._ksAcik) el._nrAcik=false; yanGuncel(); }); });
+      el.querySelectorAll("tr.my-nrbas").forEach(function(g){ g.addEventListener("click",function(){ if(el._nrAcik) el._ksAcik=false; yanGuncel(); }); });
+      if(el._ksAcik&&el._nrAcik) el._nrAcik=false; yanGuncel(); }
     el.querySelectorAll("tr[data-tur]").forEach(function(tr){
       tr.addEventListener("contextmenu",function(ev){ ev.preventDefault(); aMenu(ev,tr); }); /* MY-DURUM-MK-OE */
       tr.addEventListener("dblclick",function(){ ayrinti(sb,tr.getAttribute("data-tur"),tr.getAttribute("data-no")); });
