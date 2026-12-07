@@ -60,7 +60,7 @@ async function render(kap,o){
   kap.classList.add("syk");
   const {data,error}=await sb.from("situ_yukleme_v").select("*").order("tarih",{ascending:false}).order("id",{ascending:false});
   if(error){ kap.innerHTML=`<h3>Situ Yapılmamış Yüklemeler</h3><div class="syk-bos">Okunamadı: ${E(error.message)}</div>`; return; }
-  const L=data||[], ac=L.filter(r=>!r.kapali), kp=L.filter(r=>r.kapali);
+  const L=(data||[]).filter(r=>r.para_birimi!=="Bedelsiz"), ac= /* SITU-BEDELSIZ-YOK (07.12.2026, Melih): bedelsiz (0 €) faturalar listede gösterilmez */L.filter(r=>!r.kapali), kp=L.filter(r=>r.kapali);
   const bas=(ek)=>`<thead><tr><th>Yükleme Tarihi</th><th class="n">Tutarı (€)</th><th>Proje Adı</th><th class="n">Yapılmış Situ Oranı</th><th class="n">Yapılacak Situ (€)</th>${ek?"<th>Situation</th>":""}<th></th></tr></thead>`;
   const top=ac.reduce((a,r)=>a+Number(r.yapilacak||0),0);
   kap.innerHTML=`<h3>Situ Yapılmamış Yüklemeler${ac.length?` <span style="font-weight:400;color:#5a6b7d">(${ac.length} · ${E(F(top))} €)</span>`:""}</h3>`
