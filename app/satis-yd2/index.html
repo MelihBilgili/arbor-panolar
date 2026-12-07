@@ -192,9 +192,12 @@ header .hbar .ydm-durum.ok{color:#a8e6bf!important}
 #list .tkClick:hover,#list .ntClick:hover{background:rgba(22,50,79,.06)}
 #list .durumro,#list .tkHistBtn{border-radius:0}
 #list td.prj{position:relative}
-#list td.prj>a.arb-pg{position:absolute;left:3px;top:50%;transform:translateY(-50%);margin:0;vertical-align:baseline;font-size:11px;z-index:1}
-#list td.prj:has(>a.arb-pg)>input.cell{padding-left:15px}
 #list td.prj>br{display:none}
+/* YD-NO-PRJ (07.12.2026, Melih): ↗ ve 📁 yok, datalist ▼ yok; No'ya tıklayınca Projeler penceresi açılır */
+#list a.arb-pg,#list .tkd-btn{display:none!important}
+#list input.cell::-webkit-calendar-picker-indicator{display:none!important;width:0}
+#list tbody tr:not(.ydd)>td.ydno{padding:0 3px 0 0!important;text-align:right}
+#list tbody td.ydno{cursor:pointer}#list tbody td.ydno:hover{color:#1f5fa8;text-decoration:underline}
 </style>
 <style>/* YD-MAIL-BIRAK (30.11.2026, Melih): gönderilen teklif maili bırakma alanı */
 .ydm{margin:0 0 10px;padding:8px 12px;overflow:visible}
@@ -557,7 +560,7 @@ const DURUM_BG={"Teklif İncelendi":"#eafbfa","Teklif Bekleniyor":"#e0f5e0","Rev
 const DISPLAY_ORDER=["Teklif Talebi Geldi","Teklif İncelendi","Teklif Bekleniyor","Sıkı Takip Edilecek","Takip Bekleniyor","Teklif Teslim Edildi","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı","Revizyon İstendi","İptal"];
 const DISPLAY_SIRA={}; DISPLAY_ORDER.forEach((d,i)=>DISPLAY_SIRA[d]=i+1);
 const COLS=[
- {f:'proje',h:'Proje',w:112,t:'text',req:1},
+ {f:'proje',h:'Proje',w:190,t:'text',req:1}, /* YD-PRJ-GENIS (07.12.2026, Melih): %70 geniş */
  {f:'musteri',h:'Müşteri',w:80,t:'text',req:1},
  ...(BLOK==="YD2"?[{f:'ulke',h:'Ülke',w:50,t:'text'}]:[]), /* SOUM-PARA-ULKE (26.11.2026, Melih): YD2 projesinin ülkesi — Teklif Hazırlama para birimi (İngiltere GBP, diğer EUR) */
  {f:'musteri_onem_sinifi',h:'Müşteri Önem Sınıfı',w:35,t:'sel',opts:['1. Sınıf ya da Ciro: >500 m€','2. Sınıf ya da Ciro: 101-500 m€','Ciro: 11-100 m€','Ciro: <10 m€']},
@@ -873,7 +876,7 @@ function eksikBos(r,f,key){
    Talebe İlişkin Notlar, Şartname Ahşap?, Teklif Birimi Notları, Öncelik yok, Takip Notları geniş. Veri ve COLS değişmedi. */
 const YD_GIZ={1:['agac','iskonto_yuzde','net_tutar','para_birimi'],2:['gelen_tarih','istenen_tarih','talebe_iliskin_notlar','sartname_ahsap','teklif_birimi_notlari']};
 const YD_NOT_W={1:{talebe_iliskin_notlar:300,teklif_birimi_notlari:300},2:{}};
-const YD_TK_W={2:432}; const YD_NO_W=46; /* YD-NO-SUTUN (01.12.2026, Melih): en solda kayıt no (#id) sütunu */ /* YD-DURUM-GRUP: iki tablonun toplam eni eşit */
+const YD_TK_W={2:432}; const YD_NO_W=32; /* YD-NO-SUTUN (01.12.2026, Melih): en solda kayıt no (#id) sütunu */ /* YD-DURUM-GRUP: iki tablonun toplam eni eşit */
 function ydCols(g){ return COLS.filter(c=>YD_GIZ[g].indexOf(c.f)<0).map(c=>YD_NOT_W[g][c.f]?Object.assign({},c,{w:YD_NOT_W[g][c.f]}):c); }
 function ydGrup(r){ return tkYasak(r)?1:2; }
 /* YD1-KAROLAJ-KILIT (26.11.2026, Melih): YD1'de Kemer/Karolaj "Yalnız karolaj" ya da "Hepsi" seçili satır, durum boş / Teklif Talebi Geldi / Teklif İncelendi / Teklif Bekleniyor iken tüm satır kırmızı ve değiştirilemez (sağ tık, not, ilgili kartı dahil). Melih (int@) kilitten muaf. */
@@ -886,7 +889,7 @@ function rowHTML(r,key,gz){
   const bgv=bg||'transparent';
   const ttAge=daysAgo(r.teklif_teslim_tarihi);
   const durumWarn=(r.durum==="Teklif Bekleniyor" && ttAge!==null && ttAge>15) ? " durum-warn" : "";
-  return '<tr data-i="'+key+'"'+(key!=="draft"&&karolajKilit(r)?' class="kar-kilit" title="Karolajlı proje — Teklif Bekleniyor aşamasına kadar satır değiştirilemez"':'')+' style="background:'+bgv+'"><td class="ydno" style="background:'+bgv+'">'+(key==="draft"||r.id==null?'':'#'+r.id)+'</td>'+GC.map(c=>{
+  return '<tr data-i="'+key+'"'+(key!=="draft"&&karolajKilit(r)?' class="kar-kilit" title="Karolajlı proje — Teklif Bekleniyor aşamasına kadar satır değiştirilemez"':'')+' style="background:'+bgv+'"><td class="ydno" title="Proje penceresini aç" style="background:'+bgv+'">'+(key==="draft"||r.id==null?'':'#'+r.id)+'</td>'+GC.map(c=>{
       if(ARSIV_F.indexOf(c.f)>=0){ const v=dispVal(r,c); const ek=(c.t==='num'?' style="text-align:right;':' style="')+'cursor:pointer;width:'+c.w+'px"'; /* YD-ARSIV-SECIM */
         return '<td class="'+(c.t==='num'?'net':'')+'" style="background:'+bgv+'"><input readonly class="cell arsClick'+(String(v).trim()?' filled':'')+(eksikBos(r,c.f,key)?' eksikbos':'')+'" data-row="'+key+'" type="text" title="Claude, müşteriye giden teklif mailinden Teklif arşivinden işler"'+ek+' value="'+esc(v)+'"></td>'; }
       const v=dispVal(r,c), req=c.req?" req":"", empty=(c.req&&!String(v).trim()&&!tutarDolu(r)?" bad":"")+(eksikBos(r,c.f,key)?" eksikbos":"");
@@ -2127,4 +2130,9 @@ load();
 })();
 </script>
 <!-- /ARB-EXCEL-BTN -->
-<script src="../tk_dosya.js?v=261204b"></script><!-- TK-DOSYA -->
+<script>/* YD-NO-PRJ (07.12.2026, Melih): No hücresine tıklayınca projenin Projeler penceresi yeni sekmede */
+document.addEventListener('click',function(e){ var td=e.target.closest&&e.target.closest('#list tbody td.ydno'); if(!td||!/#\d+/.test(td.textContent)) return;
+  var tr=td.closest('tr'), p=tr&&tr.querySelector('input[data-f="proje"]'), v=p?p.value.trim():''; if(!v) return; e.preventDefault(); e.stopPropagation();
+  window.open(window.ARB_PROJE?ARB_PROJE.url(v):'../projeler/?proje='+encodeURIComponent(v),'_blank','noopener'); },true);
+</script>
+<script src="../tk_dosya.js?v=261207"></script><!-- TK-DOSYA -->
