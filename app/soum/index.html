@@ -86,7 +86,7 @@
     <div id="kfInline"></div><!-- SOUM-261120-KFINLINE --><div id="camSecim"></div><!-- SOUM-261130-MKB20: Cam Seçimi -->
     <div class="res" id="dosyalar"></div>
     <div id="pcDosya" style="margin:6px 0"></div><!-- SOUM-261120-PCINDIR --><!-- SOUM-261123-DOSYA (23.11.2026, Melike Başaran): dosya seçim alanı Sayım'ın altında -->
-    <button class="btn2" id="btnKlasorSec" type="button">Proje klasörü seç</button> <button class="btn" id="btnOku">Oku</button> <button class="btn" id="btnPbKaydet" type="button" style="background:#7a4b00" title="Proje bilgilerini Pencad raporu olmadan Teklif arşivine kaydeder">Kaydet</button><!-- SOUM-261202-MKB39 (02.12.2026, Melike Başaran): Proje klasörü seç ve Kaydet Oku'nun yanında; proje seçimi ayrı -->
+    <button class="btn2" id="btnKlasorSec" type="button">Proje klasörü seç</button> <button class="btn" id="btnOku">Oku</button> <input id="pcNo" placeholder="Pencad sipariş no" inputmode="numeric" style="width:130px" title="Pencad sipariş numarası (ör. 11527)"> <button class="btn2" id="btnPcApi" type="button" title="PenCAD API'den siparişin en yeni teklifini okur, Rapor PDF'ini üretip dosyalara ekler ve okur">PenCAD'den rapor üret</button><!-- SOUM-261207-PCAPI --> <button class="btn" id="btnPbKaydet" type="button" style="background:#7a4b00" title="Proje bilgilerini Pencad raporu olmadan Teklif arşivine kaydeder">Kaydet</button><!-- SOUM-261202-MKB39 (02.12.2026, Melike Başaran): Proje klasörü seç ve Kaydet Oku'nun yanında; proje seçimi ayrı -->
     <div class="durum" id="durum">Yükleniyor…</div>
   </div>
   <div id="sonuc" style="display:none">
@@ -1595,6 +1595,103 @@ function pnKapi(f){ return function(){ if(S.poz.length){ const L=pnEksik(); if(L
   durum("İndirmeden önce 6 · Proje Notu'ndaki tüm alanlar doldurulmalı (uygulanmıyorsa \"-\" yazınız). Boş: "+ad.map(esc).join(", "),"hata");
   alert("İndirmeden önce 6 · Proje Notu'ndaki tüm alanlar doldurulmalı (uygulanmıyorsa \"-\" yazınız).\n\nBoş alanlar: "+ad.join(", "));
   L[0].scrollIntoView({block:"center"}); L[0].focus(); return; } } return f.apply(this,arguments); }; }
+/* SOUM-261207-PCAPI (07.12.2026, Melih): "PenCAD'den rapor üret" — Pencad sipariş no ile PenCAD API'den (edge pencad-api, islem:"rapor") siparişin en yeni teklifi okunur;
+   Pencad "Rapor" PDF'i ile aynı yerleşimde (poz no / ölçü / Arbor/seri / kod; Alan, Ağaç Türü, Cam, Açılım, Panjur, Açıklama; Fiyat-Adet-Tutar; çizim; TOPLAM, Doğrama Adeti, Toplam Alan)
+   PDF üretilir, "Rapor (Pencad)" olarak dosyalara eklenir (Formu kaydet'te Pencad raporları arasında saklanır) ve Detaylı Rapor seçili değilse Oku kendiliğinden çalışır.
+   Kısıt (ABT API): kalemlerin stok adları gelmediği için Detaylı Rapor malzeme listesi yok; Panjur Var/Yok malzeme türünden (materialID 135/921);
+   butonlu/motorlu panjur, sineklik ve havalandırma bilgisi yok. Kombine pozun parçaları ayrı poz olarak yazılır (aynı poz no). */
+const PCAPI={W:594.96,H:814.08,PANJUR:[135,921]};
+const pcTr=(v,d)=>(+v||0).toLocaleString("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const pcEur=v=>"€"+pcTr(v,2);
+const pcTarih=s=>{ if(!s) return ""; const d=new Date(s); return isNaN(d)?String(s):d.toLocaleDateString("tr-TR"); };
+const pcMik=v=>{ const r=Math.round((+v||0)*100)/100; return String(r).replace(".",","); };
+async function pcSvgPng(svg){ if(!svg||typeof document==="undefined") return null;
+  let s=String(svg); const tag=(/<svg[^>]*>/i.exec(s)||[""])[0]; let w=0,h=0;
+  const vb=/viewBox\s*=\s*"([^"]+)"/i.exec(tag); if(vb){ const a=vb[1].trim().split(/[\s,]+/).map(Number); if(a[2]>0&&a[3]>0){ w=a[2]; h=a[3]; } }
+  if(!w){ const ww=/\swidth\s*=\s*"([\d.]+)(px)?"/i.exec(tag), hh=/\sheight\s*=\s*"([\d.]+)(px)?"/i.exec(tag); if(ww&&hh){ w=+ww[1]; h=+hh[1]; } }
+  if(!w){ w=800; h=600; }
+  const sc=Math.min(6,1800/Math.max(w,h)), W=Math.max(1,Math.round(w*sc)), H=Math.max(1,Math.round(h*sc));
+  let t2=tag.replace(/\swidth\s*=\s*"[^"]*"/i,"").replace(/\sheight\s*=\s*"[^"]*"/i,"").replace(/<svg/i,'<svg width="'+W+'" height="'+H+'"'+(vb?'':' viewBox="0 0 '+w+' '+h+'"'));
+  if(!/xmlns\s*=/.test(t2)) t2=t2.replace(/<svg/i,'<svg xmlns="http://www.w3.org/2000/svg"');
+  s=s.replace(tag,t2);
+  const u=URL.createObjectURL(new Blob([s],{type:"image/svg+xml"}));
+  try{ const im=new Image(); await new Promise((ok,no)=>{ im.onload=ok; im.onerror=()=>no(new Error("çizim açılamadı")); im.src=u; });
+    const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.drawImage(im,0,0,W,H);
+    return {u:c.toDataURL("image/png"),w:W,h:H}; } finally{ URL.revokeObjectURL(u); } }
+async function pcPdf(R,ortam){ ortam=ortam||{};
+  if(!ortam.jsPDF) await pdfvHazir();
+  const jsPDF=ortam.jsPDF||window.jspdf.jsPDF, F=ortam.font||window.ARB_PDF_FONT, PW=PCAPI.W, PH=PCAPI.H;
+  const d=new jsPDF({unit:"pt",format:[PW,PH],orientation:"portrait",compress:true});
+  d.addFileToVFS("ArbR.ttf",F.r); d.addFont("ArbR.ttf","ArbPdf","normal"); d.addFileToVFS("ArbB.ttf",F.b); d.addFont("ArbB.ttf","ArbPdf","bold");
+  const o=R.siparis||{}, q=R.teklif||{}, no=String(o.orderNo||""), now=new Date(), ts=now.toLocaleDateString("tr-TR")+" "+now.toTimeString().slice(0,5);
+  d.setProperties({title:"Rapor_PenCAD_"+no});
+  const T=(s,x,y,sz,b,al)=>{ s=String(s==null?"":s); if(!s) return; d.setFont("ArbPdf",b?"bold":"normal"); d.setFontSize(sz); d.setTextColor(0); d.text(s,x,y,al?{align:al}:undefined); };
+  const sayfaBas=()=>{ T(ts,24,22,8); T("Selectron Elektrokimya San. ve Tic. Ltd. Şti. - "+no,252,22,8); };
+  sayfaBas();
+  T("Selectron Elektrokimya San. ve Tic. Ltd. Şti.",162,90,12,1);
+  T("Atatürk Bulvarı Köstemir Cad. No: 74/ P.K. 34570 Silivri Istanbul/Turkey",151,101,9);
+  T("www.arbor.com.tr-satis@arbor.com.tr",219,122,9);
+  T("PenCAD API · teklif #"+(q.id||"")+" · "+pcTarih(q.createDate)+(q.priceListName?" · "+q.priceListName:""),38,142,7);
+  T(no,515,163,14,1);
+  T((o.customer&&o.customer.name)||"-",38,179,9,1); T(o.projectName||"-",38,190,9,1);
+  T("Teklif/Sipariş",249,187,14,1); T("Sipariş Tarihi: "+pcTarih(o.orderDate),409,185,9,1);
+  const POZ=(q.poses||[]).slice().sort((a,b)=>(a.poseNo-b.poseNo)||(a.partNo-b.partNo));
+  let Y=206, adetTop=0, alanTop=0; const gorPoz=new Set();
+  for(const p of POZ){
+    let img=null; try{ img=ortam.img?ortam.img(p):await pcSvgPng(p.image); }catch(e){ img=null; }
+    const piece=+p.piece||1, alan=(+p.width||0)*(+p.height||0)/1e6*piece; alanTop+=alan;
+    if(!gorPoz.has(p.poseNo)){ gorPoz.add(p.poseNo); adetTop+=piece; }
+    const lab=[["Alan:",alan.toFixed(3)+" m²"],["Ağaç Türü:",p.frameColor||""],["Cam:",String(p.glass||"").trim()],["Açılım:",String(p.openings||"").trim()],
+      ["Panjur:",(p.mats||[]).some(m=>PCAPI.PANJUR.includes(+m))?"Var":"Yok"],["Açıklama:",String(p.remarks||"").trim()]].filter(l=>l[1]);
+    d.setFont("ArbPdf","normal"); d.setFontSize(10);
+    const L=lab.map(l=>[l[0],d.splitTextToSize(l[1],104)]), nSat=L.reduce((a,l)=>a+l[1].length,0);
+    const iW=178, iH=img?Math.min(190,iW*img.h/img.w):0, BH=Math.max(176,62+nSat*12,52+iH+8);
+    if(Y+BH>PH-40){ d.addPage([PW,PH],"portrait"); sayfaBas(); Y=38; }
+    d.setDrawColor(70,70,70); d.setLineWidth(0.75); d.rect(28,Y,539,BH); d.line(28,Y+44,567,Y+44); d.line(224,Y+44,224,Y+BH); d.line(405,Y,405,Y+BH);
+    T(p.poseNo,53,Y+13,12,1);
+    T((+p.width||0)+"mm x "+(+p.height||0)+"mm("+alan.toFixed(3)+" m²)",85,Y+27,9,1);
+    T((p.brand||"Arbor")+"/"+(p.system||""),292,Y+32,9,1);
+    T("Fiyat",433,Y+32,9,1); T("Adet",476,Y+32,9,1); T("Tutar",516,Y+32,9,1);
+    T(String(p.name||"").slice(0,34),41,Y+40,9,1);
+    let ly=Y+60; L.forEach(([k,v])=>{ T(k,295,ly,10,1,"right"); v.forEach(s=>{ T(s,297,ly,10); ly+=12; }); });
+    const py=Y+44+Math.round((BH-44)/2);
+    T(pcEur(p.unitPrice),417,py,10); T(String(piece),483,py,10); T(pcEur(p.amount!=null?p.amount:(+p.unitPrice||0)*piece),502,py,10);
+    if(img){ const w=img.w>=img.h*iW/iH?iW:iH*img.w/img.h; d.addImage(img.u,"PNG",36+(iW-w)/2,Y+50,w,iH); }
+    Y+=BH+12;
+  }
+  /* Özet Extra Malzemeler (API'de isExtra / ayrı gösterilen kalemler) */
+  const ex=[]; POZ.forEach(p=>(p.items||[]).forEach(i=>{ const k=i.stockNo||("#"+i.stockID), pr=+i.netPrice||+i.price||0; let e=ex.find(z=>z.k===k&&Math.abs(z.f-pr)<1e-6);
+    if(!e) ex.push(e={k,ad:i.stockName||"",b:i.unit||"",f:pr,m:0,t:0}); const n=+p.piece||1; e.m+=(+i.quantity||0)*n; e.t+=(+i.amount||0)*n; }));
+  const gerek=(ex.length?40+ex.length*12:0)+60;
+  if(Y+gerek>PH-40){ d.addPage([PW,PH],"portrait"); sayfaBas(); Y=38; }
+  if(ex.length){ Y+=10; T("Özet Extra Malzemeler",250,Y,8.2,1); Y+=12;
+    [["Stok No",50],["Stok Adı",178],["Miktar",300],["Birim",339],["Fiyat",375],["Tutar",419],["İndirim",464],["Net Fiyat",510]].forEach(([s,x])=>T(s,x,Y,8.2,1)); Y+=12;
+    ex.forEach(e=>{ T(e.k,48,Y,8.2); T(String(e.ad||e.k).slice(0,30),152,Y,8.2); T(pcMik(e.m),309,Y,8.2); T(e.b,345,Y,8.2); T(pcEur(e.f),372,Y,8.2); T(pcEur(e.t),412,Y,8.2); T("0",477,Y,8.2); T(pcEur(e.t),511,Y,8.2); Y+=12; });
+    T("Toplam : "+pcEur(ex.reduce((a,e)=>a+e.t,0)),466,Y,8.2,1); Y+=14; }
+  Y+=6;
+  T("TOPLAM:",414,Y,8.2,1); T(pcEur(q.totalAmount),512,Y,8.2);
+  T("Poz Adeti: "+gorPoz.size,99,Y,8.2,1);
+  T("Doğrama Adeti:",76,Y+10,8.2,1); T(String(adetTop),142,Y+10,8.2,1);
+  T("Toplam Alan:",229,Y+10,8.2,1); T(pcTr(alanTop,2)+" m²",298,Y+10,8.2,1);
+  const N=d.getNumberOfPages(); for(let i=1;i<=N;i++){ d.setPage(i); T("PenCAD API",24,800,8); T(i+"/"+N,556,800,8); }
+  return d.output("blob");
+}
+async function pcApiUret(){ const no=String(($("pcNo")||{}).value||"").replace(/\D/g,""); if(!no){ durum("Pencad sipariş no yazınız.","hata"); return; }
+  const b=$("btnPcApi"); if(b) b.disabled=true;
+  try{ durum("PenCAD'den "+no+" numaralı siparişin teklifi okunuyor… (PenCAD dakikada 10 istek kabul ediyor; 10–60 sn sürebilir)");
+    const {data,error}=await SB.functions.invoke("pencad-api",{body:{islem:"rapor",siparisNo:no}});
+    if(error){ let m=error.message||String(error); try{ const j=await error.context.json(); if(j&&j.hata) m=j.hata; }catch(e){} throw new Error(m); }
+    if(!data||!data.ok) throw new Error((data&&data.hata)||"boş cevap");
+    durum("Rapor PDF'i hazırlanıyor ("+((data.teklif&&data.teklif.poses)||[]).length+" poz)…");
+    const blob=await pcPdf(data);
+    const f=new File([blob],"Rapor_PenCAD_"+no+".pdf",{type:"application/pdf"});
+    S.dosya=S.dosya.filter(x=>x.f.name!==f.name); S.dosya.forEach(x=>{ if(x.rol==="rapor") x.rol="yok"; });
+    S.dosya.push({f,rol:"rapor"}); dosyaCiz();
+    const not="PenCAD API · sipariş "+no+" · teklif #"+data.teklif.id+" ("+pcTarih(data.teklif.createDate)+(data.teklifSayisi>1?"; en yenisi, "+data.teklifSayisi+" teklif var":"")+"). Panjur Var/Yok malzeme türünden okunur; butonlu/motorlu panjur, sineklik, havalandırma ve Detaylı Rapor malzeme listesi API'de yok.";
+    if(S.dosya.some(x=>x.rol==="detay")){ durum(esc(not)+" Detaylı Rapor da seçili; <b>Oku</b>'ya basınız.","uyari"); return; }
+    await oku(); const e=$("durum"); if(e) e.insertAdjacentHTML("beforeend",'<div class="uy">'+esc(not)+'</div>');
+  }catch(e){ console.error(e); durum("PenCAD raporu üretilemedi: "+esc(e.message||e),"hata"); } finally{ if(b) b.disabled=false; } }
+if($("btnPcApi")) $("btnPcApi").onclick=pcApiUret; /* SOUM-261207-PCAPI */
 $("btnOku").onclick=oku; { const xh=pnKapi(iskKapi(excelYap)); $("btnExcel").onclick=function(){ if(!ydZorunlu()) return; return xh.apply(this,arguments); }; } /* SOUM-261203-YDZORUNLU */ /* SOUM-ISK-ONAY */
 /* SOUM-XL-YETKI (17.11.2026, Melih onayı; Melike Başaran talebi 16.11): "Excel'i indir" ve arşivdeki "Excel" düğmesi AN Ayşe Nurçin, AYO Ayşenur Özdemir, OKA Okan Altun'da gizli (yalnız arayüz kısıtı). */
 var XL_YASAK=["AN","AYO","OKA"];
