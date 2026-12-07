@@ -258,7 +258,8 @@ const mmSil=s=>String(s||"").replace(/ · \d+(?:[.,]\d+)? mm/g,"");
 let LST=[], SEC=null, MOD=null, PEN=null, _tm=null, _no=0;
 
 async function listeYukle(){
-  const {data,error}=await sb.from("cam_listesi").select("id,sira,stok_kodu,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur,alis_eur,fiyat_tarihi").order("sira");
+  /* CAM-LISTE-SAYFALI (07.12.2026): PostgREST 1000 satır sınırı — liste sayfalı okunur (yeni eklenen camlar dahil) */
+  let data=[],error=null; for(let f0=0;;f0+=1000){ const q=await sb.from("cam_listesi").select("id,sira,stok_kodu,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur,alis_eur,fiyat_tarihi").order("sira",{nullsFirst:false}).order("id").range(f0,f0+999); if(q.error){ error=q.error; break; } data=data.concat(q.data||[]); if(!q.data||q.data.length<1000) break; }
   if(error){ $("kiyas").innerHTML='<div class="err">Cam listesi okunamadı: '+esc(error.message)+'</div>'; return; }
   const gor=new Set(); LST=[];
   (data||[]).forEach(x=>{ let e=x.kombinasyon+(x.stok_kodu?" · "+x.stok_kodu:""); if(gor.has(e)) e+=" · #"+x.id; gor.add(e); x._et=e; LST.push(x); });
