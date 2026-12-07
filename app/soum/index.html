@@ -1635,18 +1635,7 @@ async function pcPdf(R,ortam){ ortam=ortam||{};
   T(no,515,163,14,1);
   T((o.customer&&o.customer.name)||"-",38,179,9,1); T(o.projectName||"-",38,190,9,1);
   T("Teklif/Sipariş",249,187,14,1); T("Sipariş Tarihi: "+pcTarih(o.orderDate),409,185,9,1);
-  /* SOUM-261207-PCAPI-KOMBINE: kombine pozun parçaları (aynı poseNo, partNo 2+) tek poz: tutar/birim fiyat toplamı, adlar birleşik, çizim 1. parçanın (bütünü gösterir); ölçü tahmini — hepsi aynı yükseklikte ise genişlik toplamı; hepsi aynı genişlikte ise farklı yükseklikler üst üste; değilse en yüksek parça + yandakiler */
-  const GR={}; (q.poses||[]).forEach(p=>{ (GR[p.poseNo]=GR[p.poseNo]||[]).push(p); });
-  const POZ=Object.keys(GR).map(Number).sort((a,b)=>a-b).map(k=>{ const a=GR[k].slice().sort((x,y)=>x.partNo-y.partNo), p0=a[0]; if(a.length===1) return p0;
-    const ws=a.map(x=>+x.width||0), hs=a.map(x=>+x.height||0); let W,H;
-    if(hs.every(h=>h===hs[0])){ W=ws.reduce((t,v)=>t+v,0); H=hs[0]; }
-    else if(ws.every(w=>w===ws[0])){ const dh=[...new Set(hs)]; H=dh.reduce((t,v)=>t+v,0); W=ws[0]*Math.max(1,Math.round(a.length/dh.length)); }
-    else { const mh=Math.max(...hs), ana=a.filter(x=>+x.height===mh), yan=a.filter(x=>+x.height!==mh); const yh=yan.reduce((t,x)=>t+(+x.height||0),0);
-      W=ana.reduce((t,x)=>t+(+x.width||0),0)+(yh>mh*1.02?yan.reduce((t,x)=>t+(+x.width||0),0):Math.max(0,...yan.map(x=>+x.width||0))); H=mh; }
-    const adlar=[...new Set(a.map(x=>String(x.name||"").trim()).filter(Boolean))];
-    return Object.assign({},p0,{width:W,height:H,name:adlar.join(","),unitPrice:a.reduce((t,x)=>t+(+x.unitPrice||0),0),amount:a.reduce((t,x)=>t+(+x.amount||0),0),
-      mats:[...new Set([].concat(...a.map(x=>x.mats||[])))],items:[].concat(...a.map(x=>x.items||[])),openings:[...new Set(a.map(x=>String(x.openings||"").trim()).filter(Boolean))].join(", "),
-      remarks:[...new Set(a.map(x=>String(x.remarks||"").trim()).filter(Boolean))].join(" / "),kombine:a.length}); });
+  const POZ=(q.poses||[]).slice().sort((a,b)=>(a.poseNo-b.poseNo)||(a.partNo-b.partNo));
   let Y=206, adetTop=0, alanTop=0; const gorPoz=new Set();
   for(const p of POZ){
     let img=null; try{ img=ortam.img?ortam.img(p):await pcSvgPng(p.image); }catch(e){ img=null; }
@@ -1662,29 +1651,27 @@ async function pcPdf(R,ortam){ ortam=ortam||{};
     T(p.poseNo,53,Y+13,12,1);
     T((+p.width||0)+"mm x "+(+p.height||0)+"mm("+alan.toFixed(3)+" m²)",85,Y+27,9,1);
     T((p.brand||"Arbor")+"/"+(p.system||""),292,Y+32,9,1);
-    T("Fiyat",445,Y+32,9,1,"right"); T("Adet",482,Y+32,9,1,"right"); T("Tutar",562,Y+32,9,1,"right"); /* SOUM-261207-PCAPI-SUTUN: sağa yaslı, aralarında ≥9 pt (bitişik yazılar tek öğe okunuyordu) */
+    T("Fiyat",433,Y+32,9,1); T("Adet",476,Y+32,9,1); T("Tutar",516,Y+32,9,1);
     T(String(p.name||"").slice(0,34),41,Y+40,9,1);
     let ly=Y+60; L.forEach(([k,v])=>{ T(k,295,ly,10,1,"right"); v.forEach(s=>{ T(s,297,ly,10); ly+=12; }); });
     const py=Y+44+Math.round((BH-44)/2);
-    T(pcEur(p.unitPrice),445,py,10,0,"right"); T(String(piece),482,py,10,0,"right"); T(pcEur(p.amount!=null?p.amount:(+p.unitPrice||0)*piece),562,py,10,0,"right");
+    T(pcEur(p.unitPrice),417,py,10); T(String(piece),483,py,10); T(pcEur(p.amount!=null?p.amount:(+p.unitPrice||0)*piece),502,py,10);
     if(img){ const w=img.w>=img.h*iW/iH?iW:iH*img.w/img.h; d.addImage(img.u,"PNG",36+(iW-w)/2,Y+50,w,iH); }
     Y+=BH+12;
   }
   /* Özet Extra Malzemeler (API'de isExtra / ayrı gösterilen kalemler) */
-  const ex=[]; [{piece:1,items:q.extras||[]}].concat(POZ).forEach(p=>(p.items||[]).forEach(i=>{ const k=i.stockNo||("#"+i.stockID), pr=+i.netPrice||+i.price||0; let e=ex.find(z=>z.k===k&&Math.abs(z.f-pr)<1e-6);
+  const ex=[]; POZ.forEach(p=>(p.items||[]).forEach(i=>{ const k=i.stockNo||("#"+i.stockID), pr=+i.netPrice||+i.price||0; let e=ex.find(z=>z.k===k&&Math.abs(z.f-pr)<1e-6);
     if(!e) ex.push(e={k,ad:i.stockName||"",b:i.unit||"",f:pr,m:0,t:0}); const n=+p.piece||1; e.m+=(+i.quantity||0)*n; e.t+=(+i.amount||0)*n; }));
-  const gerek=(ex.length?40+ex.length*12:0)+80;
+  const gerek=(ex.length?40+ex.length*12:0)+60;
   if(Y+gerek>PH-40){ d.addPage([PW,PH],"portrait"); sayfaBas(); Y=38; }
   if(ex.length){ Y+=10; T("Özet Extra Malzemeler",250,Y,8.2,1); Y+=12;
     [["Stok No",50],["Stok Adı",178],["Miktar",300],["Birim",339],["Fiyat",375],["Tutar",419],["İndirim",464],["Net Fiyat",510]].forEach(([s,x])=>T(s,x,Y,8.2,1)); Y+=12;
     ex.forEach(e=>{ T(e.k,48,Y,8.2); T(String(e.ad||e.k).slice(0,30),152,Y,8.2); T(pcMik(e.m),309,Y,8.2); T(e.b,345,Y,8.2); T(pcEur(e.f),372,Y,8.2); T(pcEur(e.t),412,Y,8.2); T("0",477,Y,8.2); T(pcEur(e.t),511,Y,8.2); Y+=12; });
     T("Toplam : "+pcEur(ex.reduce((a,e)=>a+e.t,0)),466,Y,8.2,1); Y+=14; }
   Y+=6;
-  const net=POZ.reduce((a,p)=>a+(+p.amount||0),0)+ex.reduce((a,e)=>a+e.t,0), brt=+q.totalAmount||0; /* totalAmount KDV dahil (11525: 9.986.551,89 × 1,2) */
-  T("TOPLAM:",414,Y,8.2,1); T(pcEur(net),512,Y,8.2);
-  if(brt>net+0.01){ T("KDV ("+Math.round((brt/net-1)*100)+"%):",400,Y+22,8.2,1); T(pcEur(brt-net),512,Y+22,8.2); T("G.Tutar:",404,Y+34,11.2,1); T(pcEur(brt),495,Y+34,11.2); }
+  T("TOPLAM:",414,Y,8.2,1); T(pcEur(q.totalAmount),512,Y,8.2);
   T("Poz Adeti: "+gorPoz.size,99,Y,8.2,1);
-  T("Doğrama Adeti:",76,Y+10,8.2,1); T(pcTr(adetTop,0),142,Y+10,8.2,1);
+  T("Doğrama Adeti:",76,Y+10,8.2,1); T(String(adetTop),142,Y+10,8.2,1);
   T("Toplam Alan:",229,Y+10,8.2,1); T(pcTr(alanTop,2)+" m²",298,Y+10,8.2,1);
   const N=d.getNumberOfPages(); for(let i=1;i<=N;i++){ d.setPage(i); T("PenCAD API",24,800,8); T(i+"/"+N,556,800,8); }
   return d.output("blob");
