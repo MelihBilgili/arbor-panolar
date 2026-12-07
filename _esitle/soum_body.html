@@ -1,0 +1,96 @@
+<header>
+  <h1>Teklif Hazırlama (Soum) <span id="iskBant" style="margin-left:14px;color:#ff6b6b;font-size:14px;font-weight:800"></span></h1><!-- SOUM-ISK-ONAY -->
+  <div class="sub">Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, çizimleri ve aksesuarları; müşteri <b>DPGF / Bordereau</b> dosyasından montaj tipini ve istenen değerleri; <b>CCTP</b>'den proje adresini okur. Cam değerleri Cam Listesi'nden, Ürün Rw+Ctr ve Uw Ürün Konfigürasyonu kurallarından, iskonto çarpanı Ürün Fiyatlandırma parametrelerinden gelir. Sonuç Soum Excel'i olarak indirilir.</div>
+</header>
+<div class="wrap">
+  <div style="display:flex;gap:10px;align-items:center;margin:0 0 8px"><span id="rolLbl"></span></div>
+  <div class="kart" id="arsivKart"><!-- SOUM-ARSIV --><!-- SOUM-261130-MKB22-ARSIVUST (30.11.2026, Melike Başaran): Teklif arşivi formun en başında -->
+    <div class="tit" style="cursor:pointer" id="arsivBas">▸ Teklif arşivi <span>(bu formda üretilen Excel teklifleri; tıklayınca açılır)</span></div>
+    <div id="arsivIc" style="display:none">
+      <div style="display:flex;gap:8px;align-items:center;margin:6px 0"><input id="arsivAra" placeholder="Proje, firma, ref, hazırlayan…" style="flex:1;max-width:360px"><button class="btn2" id="arsivYenile">Yenile</button><label class="mini" style="white-space:nowrap"><input type="checkbox" id="arsivGecersiz" style="width:auto;margin-right:4px" onchange="arsivCiz()">Geçerli olmayanları göster</label><span class="mini" id="arsivDurum"></span></div>
+      <div class="res" id="arsivListe"></div>
+    </div>
+  </div>
+  <div class="kart">
+    <div class="tit">Başlıklara git <span>(tıklayınca o başlığa gider)</span></div><div id="basGit" style="display:flex;flex-wrap:wrap;gap:4px 6px;margin:0 0 10px"></div><!-- SOUM-261130-MKB19-BASGIT --><div class="mini" style="margin:0 0 6px"><b>1 · Proje</b> — kendi bilgisayarınızdan proje klasörünü seçin; Arbor ve Müşteri alt klasörleri dahil tüm PDF/Excel dosyaları birlikte okunur</div>
+    <div class="birak" id="birak" style="display:none"><!-- SOUM-261130-MKB22-BANT (30.11.2026, Melike Başaran): Proje klasörü seç / Proje bilgileri / Sayım bandı kaldırıldı; Proje klasörü seç Proje bilgileri altında -->
+      <button class="btn" id="btnKlasor">Proje klasörü seç</button> <button class="btn2" id="btnKesifForm" type="button">Proje bilgileri</button><!-- SOUM-KESIF-FORM --> <button class="btn2" id="btnSayim" type="button">Sayım</button><!-- SOUM-261118-SAYIM -->
+      <label class="btn2" id="lblYedek" style="display:none">Proje klasörü seç<input type="file" id="inKlasor" webkitdirectory directory multiple hidden></label>
+      <span class="mini" id="kokDurum"></span>
+    </div>
+    <div id="kfInline"></div><!-- SOUM-261120-KFINLINE --><div id="camSecim"></div><!-- SOUM-261130-MKB20: Cam Seçimi -->
+    <div class="res" id="dosyalar"></div>
+    <div id="pcDosya" style="margin:6px 0"></div><!-- SOUM-261120-PCINDIR --><!-- SOUM-261123-DOSYA (23.11.2026, Melike Başaran): dosya seçim alanı Sayım'ın altında -->
+    <button class="btn2" id="btnKlasorSec" type="button">Proje klasörü seç</button> <button class="btn" id="btnOku">Oku</button> <button class="btn" id="btnPbKaydet" type="button" style="background:#7a4b00" title="Proje bilgilerini Pencad raporu olmadan Teklif arşivine kaydeder">Kaydet</button><!-- SOUM-261202-MKB39 (02.12.2026, Melike Başaran): Proje klasörü seç ve Kaydet Oku'nun yanında; proje seçimi ayrı -->
+    <div class="durum" id="durum">Yükleniyor…</div>
+  </div>
+  <div id="sonuc" style="display:none">
+    <div class="kart">
+      <div class="tit">2 · Teklif bilgileri</div>
+      <div class="g">
+        <div class="s4"><label for="f_ilgili">Müşteri yetkilisi</label><input id="f_ilgili"></div>
+        <div class="s4"><label for="f_firma">Şirket</label><input id="f_firma"></div>
+        <div class="s8"><label for="f_madres">Şirket adresi</label><input id="f_madres"></div>
+        <div class="s4"><label for="f_proje">Proje ismi</label><input id="f_proje"></div>
+        <div class="s6"><label for="f_padres">Proje adresi</label><input id="f_padres"></div>
+        <div class="s2"><label for="f_ref">Ref</label><input id="f_ref"></div>
+        <div class="s2"><label for="f_tarih">Date</label><input id="f_tarih" type="date"></div>
+        <div class="s2"><label for="f_par">Par</label><select id="f_par"></select></div>
+        <div class="s2"><label for="f_haz">Hazırlayan</label><select id="f_haz"></select></div>
+        <div class="s2" style="display:none"><label for="f_revize">Revize teklif</label><select id="f_revize"><option value="0">Hayır</option><option value="1">Evet</option></select></div><!-- SOUM-REVIZE-ARSIV --><div class="s6" id="w_revnot" style="display:none"><label for="f_revnot">Revizyon notu <b style="color:#b00020">(zorunlu)</b></label><textarea id="f_revnot" rows="2"></textarea></div>
+      </div>
+      <div class="g" style="margin-top:6px">
+        <div class="s2"><label for="f_dil">Teklif dili</label><select id="f_dil"><option value="fr">Fransızca</option><option value="en">İngilizce</option></select></div>
+        <div class="s2"><label for="f_bolge">Bölge</label><select id="f_bolge"><option value="fr">Fransa</option><option value="du">Diğer ülkeler</option></select></div>
+        <div class="s2"><label for="f_sinif">Müşteri sınıfı</label><select id="f_sinif"><option value="1">1. sınıf</option><option value="2">2. sınıf</option><option value="0">Liste dışı</option></select></div>
+        <div class="s2"><label for="f_reno">Renovasyon</label><select id="f_reno"><option value="0">Hayır</option><option value="1">Evet</option></select></div>
+        <div class="s2" style="position:relative"><label for="f_kat">İskonto çarpanı <a href="#" id="f_katSifirla" class="mini">hesapla</a></label><input id="f_kat" inputmode="decimal"><div id="iskPanel" style="position:absolute;left:0;top:100%;z-index:30"></div></div><!-- SOUM-ISK-ONAY -->
+        <div class="s2"><label for="f_mont">Montaj (Pose)</label><select id="f_mont"><option value="1">Dahil</option><option value="0">Hariç</option></select></div>
+        <div class="s2"><label for="f_dep">Departman</label><input id="f_dep" inputmode="numeric" value="75"></div>
+        <div class="s2"><label for="f_disi">Duvar dışı montaj</label><select id="f_disi"><option value="0">Hayır</option><option value="1">Evet</option></select><div id="f_disi_uy" class="mini" style="color:#b00020;font-weight:bold;display:none">Eker eklendi mi?</div></div><!-- SOUM-ETUT -->
+        <div class="s2"><label for="f_petit">Ara nakliye</label><select id="f_petit"><option value="0">Hayır</option><option value="1">Evet</option></select></div>
+        <div class="s2"><label for="f_kamyon">Kamyon sayısı</label><input id="f_kamyon" inputmode="numeric"></div>
+        <div class="s2"><label for="f_ins_sure">Insertion süresi (saat) <a href="#" id="f_insSifirla" class="mini">hesapla</a></label><input id="f_ins_sure" inputmode="decimal"></div>
+        <div class="s2"><label for="f_ins_tut">Insertion tutarı</label><input id="f_ins_tut" readonly style="background:#f2f4f7"></div>
+        <div class="s2"><label for="f_pror">Prorata oranı (%)</label><input id="f_pror" inputmode="decimal" value="2"></div>
+        <div class="s4"><label>Prototip (birden fazla seçilebilir)</label><div id="f_proto" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-PROTO-COK -->
+        <div class="s4"><label>Örnek daire / Témoin (birden fazla seçilebilir)</label><div id="f_temoin" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-261125-MKB3B -->
+        <div class="s2"><label for="f_uretim">Üretim süresi (hafta) <a href="#" id="f_uretimSifirla" class="mini">hesapla</a></label><input id="f_uretim" inputmode="numeric"></div>
+        <div class="s4"><label>Vitrophanie — opsiyon (pozlar seçilebilir)</label><div id="f_vitro" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-ETUT -->
+      </div>
+      <div class="g" style="margin-top:6px"><!-- SOUM-OPSIYON-SEC -->
+        <div class="s2" style="display:none"><!-- SOUM-BASLIK-TR: Insertion süresi 0 → Insertion yok --><label for="f_op_ins">Opsiyon: Insertion tutarı</label><select id="f_op_ins"><option value="1">Var</option><option value="0">Yok</option></select></div><!-- SOUM-INDIRIM -->
+        <div class="s2"><label for="f_op_cam">Opsiyon: Kırık cam değişimi</label><select id="f_op_cam"><option value="1">Evet</option><option value="0">Hayır</option></select></div>
+        <div class="s2"><label for="f_op_mv">Opsiyon: OB → OF geçiş (MV)</label><select id="f_op_mv"><option value="1">Evet</option><option value="0">Hayır</option></select></div>
+        <div class="s2" style="display:none"><!-- SOUM-BASLIK-TR: PMR kol opsiyonu kaldırıldı --><label for="f_op_pmr">Opsiyon: PMR kol</label><select id="f_op_pmr"><option value="1">Evet</option><option value="0" selected>Hayır</option></select></div>
+        <div class="s2"><label for="f_op_cage">Opsiyon: Metal kasa</label><select id="f_op_cage"><option value="1">Evet</option><option value="0">Hayır</option></select></div>
+        <div class="s2"><label for="f_op_manitou">Opsiyon: Forklift</label><select id="f_op_manitou"><option value="1">Evet</option><option value="0">Hayır</option></select></div>
+        <div class="s2"><label for="f_op_grue">Opsiyon: Vinç ve iskele</label><select id="f_op_grue"><option value="1">Evet</option><option value="0">Hayır</option></select></div>
+      </div>
+      <div class="g" id="enAlan" style="margin-top:6px;display:none">
+        <div class="s2"><label for="f_kur">Kur € → £ <a href="#" id="f_kurSifirla" class="mini">güncel</a></label><input id="f_kur" inputmode="decimal" value=""></div>
+        <div class="s2"><label for="f_pas">PAS 24 (notlarda)</label><select id="f_pas"><option value="0">Hayır</option><option value="1">Evet</option></select></div><!-- SOUM-PAS-TERMIN -->
+        <div class="s2"><label>Denizlik <span class="mini">(çoklu)</span></label><div id="f_k_den" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="alu" style="width:auto;margin-right:5px">Alüminyum dış denizlik</label><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="ahs" style="width:auto;margin-right:5px">Ahşap dış denizlik</label><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="ic" style="width:auto;margin-right:5px">İç denizlik</label></div></div><!-- SOUM-EN-KAPSAM2 --><!-- SOUM-KAPSAM-COK: hiçbiri işaretli değilse dahil değil -->
+                <div class="s2"><label>Pervaz / pervaz çıtası <span class="mini">(çoklu)</span></label><div id="f_k_pervaz" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="ic" style="width:auto;margin-right:5px">İç pervaz</label><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="dis" style="width:auto;margin-right:5px">Dış pervaz</label></div></div>
+        <div class="s2"><label>Söve <span class="mini">(çoklu)</span></label><div id="f_k_sove" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="ic" style="width:auto;margin-right:5px">İç söve</label><label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="dis" style="width:auto;margin-right:5px">Dış söve</label></div></div>
+      </div>
+      <div class="mini" id="f_kur_h" style="margin-top:4px"></div>
+      <div class="mini" id="f_kat_h" style="margin-top:6px"></div>
+    </div>
+    <div class="kart"><div class="tit">3 · Pozlar <span>(beyaz kutular düzenlenebilir)</span></div><div class="res" id="pozlar"></div></div>
+    <div class="kart"><div class="tit">4 · Pencad ekstra malzemeleri <b id="ekTopBas" style="font-size:12px;color:#16324f"></b> <span>(Offre'de "PV …" satırı = Pencad tutarı × iskonto çarpanı × çarpan)</span></div><div class="res" id="ekstralar"></div></div>
+    <div class="kart"><div class="tit">5 · Toplamlar ve opsiyonlar</div><div class="res" id="ozet"></div></div>
+    <div class="kart"><div class="tit">Dipnotlar <span>(Fransızca teklifin altındaki Compris / Non compris; tikli → Compris, tiksiz → Non compris)</span></div><div class="res" id="dipnot"></div></div><!-- SOUM-DIPNOT -->
+    <div class="kart"><div class="tit">6 · Proje Notu</div>
+      <div class="g" id="pnAlan"></div>
+      <div id="pnDosya" style="margin:8px 0 4px"></div><!-- SOUM-261113-PNOT -->
+      <div class="uy" style="margin:8px 0 4px;color:#b00020;font-weight:bold">Motorlu ferme imposte fiyatlandırıldığında kontrol paneli kesinlikle fiyata dahil edilecek.</div>
+      <label for="pn_notlar">Müşteriye bildirilecek notlar — mail'de eklenecek bilgiler (her satır bir not)</label><textarea id="pn_notlar" rows="6"></textarea><div id="ng_notlar" tabindex="0" contenteditable="true" style="margin-top:4px;padding:6px 8px;border:1px dashed #9aa9b8;border-radius:6px;color:#6b7c8d;font-size:12px;min-height:30px;caret-color:transparent" onkeydown="if(!(event.ctrlKey||event.metaKey))event.preventDefault()" oninput="this.textContent='Görsel eklemek için buraya tıklayıp Ctrl+V'">Görsel eklemek için buraya tıklayıp Ctrl+V</div><div id="ngL_notlar"></div><!-- SOUM-NOT-GORSEL -->
+      <label for="pn_etut" style="display:block;margin-top:8px">Teklifle ilgili bildirilmesi gereken notlar (her satır bir not)</label><!-- SOUM-261127-MKB13 --><textarea id="pn_etut" rows="5"></textarea><!-- SOUM-ETUT --><div id="ng_etut" tabindex="0" contenteditable="true" style="margin-top:4px;padding:6px 8px;border:1px dashed #9aa9b8;border-radius:6px;color:#6b7c8d;font-size:12px;min-height:30px;caret-color:transparent" onkeydown="if(!(event.ctrlKey||event.metaKey))event.preventDefault()" oninput="this.textContent='Görsel eklemek için buraya tıklayıp Ctrl+V'">Görsel eklemek için buraya tıklayıp Ctrl+V</div><div id="ngL_etut"></div><!-- SOUM-NOT-GORSEL -->
+    </div>
+    <div class="kart"><div class="tit">Açıklamalar (Notes) geri bildirimi <span>(isteğe bağlı)</span><!-- SOUM-261127-MKB13 --></div><!-- SOUM-261126-MKB9-NOT -->
+      <label for="nk_metin" style="white-space:normal">Açıklamalarda neyi manuel değiştirmeye ihtiyaç duydunuz? Kural olarak eklemek istediğiniz açıklama metni var mı? (her satır bir madde)</label><textarea id="nk_metin" rows="4" style="width:100%;box-sizing:border-box"></textarea><div id="ng_nk" tabindex="0" contenteditable="true" style="margin-top:4px;padding:6px 8px;border:1px dashed #9aa9b8;border-radius:6px;color:#6b7c8d;font-size:12px;min-height:30px;caret-color:transparent" onkeydown="if(!(event.ctrlKey||event.metaKey))event.preventDefault()" oninput="this.textContent='Görsel eklemek için buraya tıklayıp Ctrl+V'">Görsel eklemek için buraya tıklayıp Ctrl+V</div><div id="ngL_nk"></div><!-- SOUM-261130-MKB19-NKGORSEL -->
+      <div style="margin-top:6px"><button type="button" class="btn2" id="nk_gonder">Gönder</button> <span class="mini" id="nk_durum">Formu kaydet'e basıldığında da iletilir.</span></div></div>
+    <button class="btn" id="btnExcel">Excel'i indir</button> <button class="btn" id="btnPdf" style="background:#16324f">PDF oluştur</button> <button class="btn" id="btnUwPdf" style="background:#16324f">Uw</button> <button class="btn" id="btnSwPdf" style="background:#16324f">Sfw – Tlw</button><!-- SOUM-PERF-PDF --> <button class="btn" id="btnKaydet" style="background:#7a4b00">Formu kaydet</button><span id="kaydetOk" style="color:#1a7f37;font-weight:800;font-size:18px;margin-left:4px"></span><!-- SOUM-261130-MKB19-TIK --> <button class="btn" id="btnKontrol" style="background:#b8860b" title="Kayıtlı formu Kontrol Bekleyen yapar">Kontrol İste</button> <button class="btn" id="btnDuzeltme" style="background:#c0392b;display:none" title="Kontrol Bekleyen formu düzeltme için Teklif Bekleniyor'a geri alır">Düzeltme</button><!-- SOUM-261202-MKB36-DUZELTME --><!-- SOUM-261126-ARSIV-KATEGORI --><!-- SOUM-261113-KAYDET --> <button class="btn" id="btnProjeMail" style="background:#0b5a7a;display:none">Projeyi mail at</button><!-- SOUM-261130-MKB19: kaldırıldı, gönderim Kontrol edildi ile --><!-- SOUM-PROJE-MAIL --> <button class="btn" id="btnTutanak" style="background:#086324;display:none">Etüt Tutanak PDF'i oluştur</button> <button class="btn" id="btnTT" style="background:#16324f;display:none" title="Bu teklifin YD satırına bağlı toplantı tutanakları (orijinal dil ve Türkçe PDF)">Toplantı tutanakları</button><!-- TT-DIL-TUR --><!-- SOUM-261130-MKB19: yalnız müşteriye gönderilen formlarda -->
+  </div>
+</div>
