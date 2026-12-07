@@ -244,8 +244,10 @@ let CAT=buildCat(LISTE_SNAP);
   for(const sk of ["arbform_cam","arbform_camlistesi","sb-zehysygpqxqmrzangvuc-auth-token"]){
     let t=null;try{t=JSON.parse(localStorage.getItem(sk)||"null");}catch(e){}
     if(!t||!t.access_token||!(t.expires_at*1000>Date.now()+30000))continue;
-    const r=await fetch(U+"/rest/v1/cam_listesi?select=sira,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur&order=sira",{headers:{apikey:PK,Authorization:"Bearer "+t.access_token},cache:"no-store"});
-    if(!r.ok)continue;const d=await r.json();if(Array.isArray(d)&&d.length){CAT=buildCat(d);calc();return;}
+    /* CAM-LISTE-SAYFALI (07.12.2026): 1000 satır sınırı — sayfalı okuma */
+    let d=[],ok=true;for(let o=0;;o+=1000){const r=await fetch(U+"/rest/v1/cam_listesi?select=sira,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur&order=sira.nullslast,id&offset="+o+"&limit=1000",{headers:{apikey:PK,Authorization:"Bearer "+t.access_token},cache:"no-store"});
+      if(!r.ok){ok=false;break;}const p=await r.json();if(!Array.isArray(p)){ok=false;break;}d=d.concat(p);if(p.length<1000)break;}
+    if(!ok)continue;if(Array.isArray(d)&&d.length){CAT=buildCat(d);calc();return;}
   }}catch(e){}})();
 /* CAM-V8 YAKIN-SATIRLAR: cam listesi / fiyat teklifleri en yakin kombinasyonlar */
 const nmT=s=>String(s).replace(/\s*\|\|\|.*$/,'').replace(/,?\s*Ug\s*=\s*[\d.,]+/i,'').replace(/\bacoustic\b/gi,'Akustik').trim(); /* CAM-AKUSTIK-TEK (17.11.2026, Melih): ekranda tek terim — Acoustic → Akustik */
