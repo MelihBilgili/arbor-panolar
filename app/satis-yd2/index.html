@@ -1481,7 +1481,8 @@ function ctxNeden(r,v){
   if(v==="Muhtemel" && String(r.ihale||"")!=="Alındı") return "İhale? sütunu \"Alındı\" olmalı"; /* MUHTEMEL-IHALE (01.12.2026, Melih): Muhtemel yalnız İhale? = Alındı iken */
   if(v==="Kazandık" && (r.adet==null||String(r.adet).trim()==="")) return "Adet boş — önce Adet sütununu doldurun"; /* YD-KAZANDIK-ADET */
   if(v==="Üretimde") return window.ARB_EM!==ARB_MB ? "Üretimde durumunu Claude verir (proje ERP PRJ raporunda görülünce)" : (r.durum==="Kazandık" ? "" : "Üretimde yalnız Kazandık satırda"); /* YD-URETIM-ERP (01.12.2026, Melih) */
-  if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(r.durum)<0) return "Teklif teslim edilmeden seçilemez";
+  if((v==="Kaybettik"||v==="Müşteri İşi Alamadı") && r.durum==="Teklif Bekleniyor" && window.ARB_EM===ARB_MB){ /* YD-KAYIP-TB (08.12.2026, Melih): Teklif Bekleniyor'da Melih Kaybettik / MİA seçebilir */ }
+  else if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(r.durum)<0) return "Teklif teslim edilmeden seçilemez";
   if(v==="Müşteri İşi Alamadı" && String(r.ihale||"")!=="Alınmadı") return "İhale? sütunu \"Alınmadı\" olmalı";
   return "";
 }
