@@ -52,9 +52,15 @@
     var r = await c.rpc("tk_dosya_liste", { p_satir: AKTIF.satir });
     if (r.error) { ic.innerHTML = "<div class='dur'>Hata: " + esc(r.error.message) + "</div>"; return; }
     var L = r.data || [], h = "";
-    if (!L.length) h = "<div class='dur'>Bu projede henüz dosya yok.</div>";
+    var ka = await c.rpc("tk_arsiv_klasorleri", { p_satir: AKTIF.satir }); /* TK-ARSIV-ONEDRIVE */
+    if (!ka.error && ka.data && ka.data.length) {
+      h += "<div style='margin-bottom:10px;padding:8px 10px;background:#fff8e6;border:1px solid #f0d58c;border-radius:6px'><b>Eski teklif arşivi (OneDrive)</b> — klasörü açıp dosya indirebilir ve ekleyebilirsiniz:";
+      ka.data.forEach(function (k) { h += "<div style='margin-top:4px'>📂 <a href='" + esc(k.link) + "' target='_blank' rel='noopener'>" + esc(k.klasor) + "</a> <span style='color:#6a7888'>(" + boy(k.boyut) + ")</span></div>"; });
+      h += "</div>";
+    }
+    if (!L.length) h += "<div class='dur'>Bu projede formda dosya yok.</div>";
     else {
-      h = "<table><thead><tr><th>Dosya</th><th style='width:90px'>Boyut</th><th style='width:110px'>Kaynak</th><th style='width:90px'>Tarih</th></tr></thead><tbody>";
+      h += "<table><thead><tr><th>Dosya</th><th style='width:90px'>Boyut</th><th style='width:110px'>Kaynak</th><th style='width:90px'>Tarih</th></tr></thead><tbody>";
       var onc = null;
       L.forEach(function (d) {
         var kl = d.klasor || (d.kaynak === "form" ? "Formdan eklenenler" : d.kaynak === "temas" ? "İlk temas maili ekleri" : "");
