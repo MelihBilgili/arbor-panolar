@@ -52,15 +52,15 @@
     var r = await c.rpc("tk_dosya_liste", { p_satir: AKTIF.satir });
     if (r.error) { ic.innerHTML = "<div class='dur'>Hata: " + esc(r.error.message) + "</div>"; return; }
     var L = r.data || [], h = "";
-    var ka = await c.rpc("tk_arsiv_klasorleri", { p_satir: AKTIF.satir }); /* TK-ARSIV-ONEDRIVE */
+    var ka = await c.rpc("tk_arsiv_klasorleri", { p_satir: AKTIF.satir }); /* TK-ARSIV-ONEDRIVE · TK-OD: dosyalar tek yer OneDrive */
     if (!ka.error && ka.data && ka.data.length) {
-      h += "<div style='margin-bottom:10px;padding:8px 10px;background:#fff8e6;border:1px solid #f0d58c;border-radius:6px'><b>Eski teklif arşivi (OneDrive)</b> — klasörü açıp dosya indirebilir ve ekleyebilirsiniz:";
+      h += "<div style='margin-bottom:10px;padding:8px 10px;background:#fff8e6;border:1px solid #f0d58c;border-radius:6px'><b>Proje dosyaları (OneDrive)</b> — klasörü açıp dosyaları görebilir, indirebilir ve ekleyebilirsiniz:";
       ka.data.forEach(function (k) { h += "<div style='margin-top:4px'>📂 <a href='" + esc(k.link) + "' target='_blank' rel='noopener'>" + esc(k.klasor) + "</a> <span style='color:#6a7888'>(" + boy(k.boyut) + ")</span></div>"; });
       h += "</div>";
     } else if (!ka.error) {
-      h += "<div style='margin-bottom:10px;color:#8a6d1f'>Eski teklif arşivinde (OneDrive) bu projenin klasörü henüz yok.</div>";
+      h += "<div style='margin-bottom:10px;color:#8a6d1f'>Bu projenin OneDrive klasörü henüz yok; ilk dosya eklendiğinde otomatik açılır.</div>";
     }
-    if (!L.length) h += "<div class='dur'>Bu projede formda dosya yok.</div>";
+    if (!L.length) h += "<div class='dur'></div>";
     else {
       h += "<table><thead><tr><th>Dosya</th><th style='width:90px'>Boyut</th><th style='width:110px'>Kaynak</th><th style='width:90px'>Tarih</th></tr></thead><tbody>";
       var onc = null;
@@ -71,7 +71,7 @@
       });
       h += "</tbody></table>";
     }
-    h += "<div class='drop'>Ek dosya eklemek için dosyaları buraya sürükleyin ya da tıklayın<input type='file' multiple style='display:none'></div><div class='dur' id='tkd-dur'></div>";
+    h += "<div class='drop'>Dosya eklemek için buraya sürükleyin ya da tıklayın — projenin OneDrive klasörüne kaydedilir<input type='file' multiple style='display:none'></div><div class='dur' id='tkd-dur'></div>";
     ic.innerHTML = h;
     ic.querySelectorAll("a[data-y]").forEach(function (a) { a.onclick = function () { indir(a.dataset.y, +a.dataset.p, a.dataset.a); }; });
     var dr = ic.querySelector(".drop"), inp = dr.querySelector("input");
