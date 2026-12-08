@@ -397,8 +397,8 @@ function raporCoz(R){
     ex.forEach(ey=>{ const sat=[]; let son=null, bitti=false; const e={y:ey};
       it.filter(i=>i.y>e.y+2).forEach(i=>{ const r=sat.find(r=>Math.abs(r.y-i.y)<3); if(r) r.c.push(i); else sat.push({y:i.y,c:[i]}); });
       for(const r of sat.sort((a,b)=>a.y-b.y)){ r.c.sort((a,b)=>a.x-b.x); const t=r.c.map(c=>c.s);
-        if(/^Stok No/.test(t[0])) continue; if(t.some(x=>/^Toplam/.test(x))) { bitti=true; break; }
-        const eur=r.c.filter(c=>/^€/.test(c.s)); if(eur.length<2) { if(son===null) continue; if(/Özet|Extra Malzemeler/.test(t.join(" "))) { bitti=true; break; }
+        if(/^Stok No/.test(t[0])) continue; if(t.some(x=>/^toplam/i.test(x))) { bitti=true; break; } /* SOUM-261208-OKA-EKSTRA (08.12.2026, Okan Altun / Melike Başaran, #492 Denfert - MR, Pencad 11530): Pencad tablo sonu artık «TOPLAM :» (büyük harf) — büyük/küçük harf duyarsız; yakalanmayınca sonraki sayfalardaki genel Özet (birim fiyata dahil malzemeler) ekstra okunuyordu */
+        const eur=r.c.filter(c=>/^€/.test(c.s)); if(eur.length<2) { if(son===null){ if(ey<-1e8&&/^Özet$/.test(String(t[0]).trim())) { bitti=true; break; } continue; } /* SOUM-261208-OKA-EKSTRA: önceki sayfadan süren tablo genel «Özet» başlığına gelirse biter */ if(/Özet|Extra Malzemeler/.test(t.join(" "))) { bitti=true; break; }
           const k0=r.c[0]; if(son.kod.endsWith("-")&&k0.x<son._x+20) son.kod+=k0.s; else if(son._ax!=null&&r.c.some(c=>Math.abs(c.x-son._ax)<20)) son.ad+=" "+r.c.filter(c=>Math.abs(c.x-son._ax)<20).map(c=>c.s).join(" "); continue; }
         const kod=t[0], ad=r.c.filter(c=>c.x>r.c[0].x+20&&!/^[€\d]/.test(c.s)&&!/^(mt|Ad|m²|l|m)$/.test(c.s)).map(c=>c.s)[0]||"";
         const miktar=trNum((r.c.find(c=>/^\d+([.,]\d+)?$/.test(c.s)&&c.x>r.c[0].x+60)||{}).s);
