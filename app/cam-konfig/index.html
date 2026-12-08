@@ -218,6 +218,9 @@ function ARB_BOOT(){ (async function(){
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ARB_BOOT); else ARB_BOOT();
 </script>
 <script type="text/plain" id="arbmain">
+/* CAM-LISTE-SAYFALI-2 (08.12.2026): cam_listesi 1000 satırı aştı (PostgREST sınırı) — tüm satırlar 1000'lik sayfalarla okunur */
+var camLstHepsi=window.camLstHepsi||(window.camLstHepsi=async function(cli,sel,f){ let o=[]; for(let a=0;;a+=1000){ let qq=cli.from("cam_listesi").select(sel); if(f) qq=f(qq); const r=await qq.order("sira").order("id").range(a,a+999); if(r.error) return {data:null,error:r.error}; o=o.concat(r.data||[]); if(!r.data||r.data.length<1000) break; } return {data:o,error:null}; });
+
 const sb = supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc");
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
@@ -295,7 +298,7 @@ async function modelYukle(){
     const code=[t.slice(t.indexOf("const DB="),t.indexOf("const CAMF=(function(){")) /* CAM-MODEL-DB-BLOK (26.11.2026): DB.fiyat artık çok satırlı */,seg("const CAMF=(function(){","return{feats,catRow,coat,low};})();"),ln("const LISTE_SNAP="),ln("const GADJ_NF="),ln("const KAT="),ln("const SEC_COAT=")].join("\n");
     CAMM=new Function(code+"\nreturn {DB,CAMF,LISTE_SNAP,GADJ_NF,KAT,SEC_COAT,SEC_K};")();
     let liste=CAMM.LISTE_SNAP;
-    try{ const q=await sb.from("cam_listesi").select("sira,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur").order("sira"); if(!q.error&&q.data&&q.data.length) liste=q.data; }catch(e){}
+    try{ const q=await camLstHepsi(sb,"sira,kombinasyon,ug,tl,rw,ctr,rw_ctr,sf,kalinlik,satis_eur"); if(!q.error&&q.data&&q.data.length) liste=q.data; }catch(e){}
     CAMM.LISTE=liste; CAMM.CAT=liste.map(CAMM.CAMF.catRow).filter(x=>x);
   }catch(e){ CAMM=null; console.warn("Cam fiyat modeli okunamadı",e); $("ozet").insertAdjacentHTML("beforeend",' · <span style="color:#b40000">Fiyat modeli okunamadı</span>'); }
 }
@@ -330,7 +333,7 @@ let PC_ID=new Set(), PC_AD=new Set();
 const pcAd=x=>String(x||"").replace(/,\s*Ug\s*=.*$/i,"").replace(/\s+/g," ").trim().toLowerCase();
 function pencad(r){ if(r._pc!==undefined) return r._pc; const m=/cam_listesi#(\d+)/.exec(r.kaynak_ref||"");
   r._pc=(m&&PC_ID.has(+m[1]))||PC_AD.has(pcAd(r.kombinasyon)); return r._pc; }
-async function pencadYukle(){ try{ const q=await sb.from("cam_listesi").select("id,kombinasyon,stok_kodu").like("stok_kodu","21%");
+async function pencadYukle(){ try{ const q=await camLstHepsi(sb,"id,kombinasyon,stok_kodu",qq=>qq.like("stok_kodu","21%"));
   if(!q.error&&q.data){ q.data.forEach(x=>{ PC_ID.add(+x.id); PC_AD.add(pcAd(x.kombinasyon)); }); } }catch(e){ console.warn("Pencad listesi okunamadı",e); } }
 async function load(){
   let all=[], from=0;
