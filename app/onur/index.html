@@ -348,6 +348,7 @@ function bosVar(){
    ve Sel-Arb "(Yüklenmiş) Yapılacak Situ"yu besler (SITU-YUKLEME). Zorunluluk yalnız yeni faturalarda (ihracat_fatura.proje_dagitim_zorunlu). */
 let FTP={}, FTPL=null;
 const FTP_DIGER="Arge ve diğer sebepler";
+const FTP_FRANSA="Fransa Ofis";   /* OE-FT-FRANSA-OFIS (08.12.2026, Melih): proje dışı (diger=true, proje='Fransa Ofis') */
 async function ftpYukle(){
   const {data,error}=await sb.from("ihracat_fatura_proje").select("id,fatura_id,sel_arb_sira,proje,diger,tutar").order("id");
   FTP={}; if(error) return; (data||[]).forEach(x=>{ (FTP[x.fatura_id]=FTP[x.fatura_id]||[]).push(x); });
@@ -357,7 +358,7 @@ function ftpDurum(r){ const L=FTP[r.id]||[], t=L.reduce((a,x)=>a+Number(x.tutar|
 function ftpHucre(r){ const d=ftpDurum(r);
   if(!r.proje_dagitim_zorunlu) return '<span class="ftp-eski" title="Önceki fatura — proje seçimi yalnız yeni faturalarda">—</span>';   /* OE-FT-PROJE-ESKI-STATIK */
   if(!d.L.length) return '<button class="ftp-btn ftp-eksik" title="Faturayı projelere dağıtın">Proje dağıt</button>';
-  const ad=d.L.map(x=>x.diger?FTP_DIGER:x.proje).join(" + ");
+  const ad=d.L.map(x=>x.diger?(x.proje||FTP_DIGER):x.proje).join(" + ");
   return '<button class="ftp-btn'+(d.tamam?'':' ftp-eksik')+'" title="'+esc(ad)+(d.tamam?'':' — toplam fatura tutarına eşit değil')+'">'+esc(ad)+'</button>'; }
 async function ftpListe(){ if(FTPL) return FTPL;
   const {data,error}=await sb.from("sel_arb_proje").select("sira,firma,proje").order("proje"); if(error) throw error;
@@ -369,7 +370,7 @@ async function ftpAc(fid){
   let L; try{ L=await ftpListe(); }catch(e){ alert("Sel-Arb proje listesi okunamadı: "+(e.message||e)); return; }
   const old=document.getElementById("ftp-modal"); if(old) old.remove();
   const ft=Number(r.tutar), pb=r.para_birimi||"EUR";
-  let S=(FTP[r.id]||[]).map(x=>({v:x.diger?"__diger":String(x.sel_arb_sira||""),t:Number(x.tutar)}));
+  let S=(FTP[r.id]||[]).map(x=>({v:x.diger?(x.proje===FTP_FRANSA?"__fransa":"__diger"):String(x.sel_arb_sira||""),t:Number(x.tutar)}));
   if(!S.length) S=[{v:"",t:ft}];
   const ov=document.createElement("div"); ov.id="ftp-modal";
   ov.style.cssText="position:fixed;inset:0;z-index:9998;background:rgba(10,25,45,.45);display:flex;align-items:flex-start;justify-content:center;padding:9vh 12px";
@@ -386,7 +387,7 @@ async function ftpAc(fid){
   const kapat=()=>ov.remove();
   ov.addEventListener("mousedown",e=>{ if(e.target===ov) kapat(); });
   document.getElementById("ftp-v").onclick=kapat;
-  const opsH=v=>'<option value=""></option><option value="__diger"'+(v==="__diger"?" selected":"")+'>'+FTP_DIGER+'</option>'
+  const opsH=v=>'<option value=""></option><option value="__diger"'+(v==="__diger"?" selected":"")+'>'+FTP_DIGER+'</option><option value="__fransa"'+(v==="__fransa"?" selected":"")+'>'+FTP_FRANSA+'</option>'
     +L.map(p=>'<option value="'+p.sira+'"'+(String(p.sira)===v?" selected":"")+'>'+esc(p.proje)+(p.firma?' · '+esc(p.firma):'')+'</option>').join("");
   const ls=document.getElementById("ftp-ls"), topEl=document.getElementById("ftp-top");
   const ciz=()=>{
@@ -408,7 +409,7 @@ async function ftpAc(fid){
     if(S.some(s=>s.t==null||isNaN(s.t)||!(Number(s.t)>0))){ m.textContent="Her satırda tutar 0'dan büyük olmalı."; return; }
     const t=S.reduce((a,s)=>a+Number(s.t),0);
     if(Math.abs(t-ft)>0.01){ m.textContent="Tutarların toplamı ("+fmt2(t)+") fatura tutarına ("+fmt2(ft)+") eşit olmalı."; return; }
-    const sat=S.map(s=>s.v==="__diger"?{diger:true,tutar:Number(s.t)}:{sira:Number(s.v),tutar:Number(s.t)});
+    const sat=S.map(s=>s.v==="__diger"?{diger:true,tutar:Number(s.t)}:s.v==="__fransa"?{diger:true,ofis:FTP_FRANSA,tutar:Number(s.t)}:{sira:Number(s.v),tutar:Number(s.t)});
     const {error}=await sb.rpc("ihracat_fatura_proje_kaydet",{p_fatura:Number(r.id),p_satirlar:sat,p_kim:"OE"});
     if(error){ m.textContent="Kaydedilemedi: "+error.message; return; }
     kapat(); fmsg("mf","Proje dağıtımı kaydedildi.",true); await ftpYukle(); ftpGuncelHucre(r.id);
