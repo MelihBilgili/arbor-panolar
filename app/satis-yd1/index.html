@@ -1466,6 +1466,7 @@ function ctxNeden(r,v){
   if(v==="__ac") return r.durum==="İptal"?"":"Yalnız İptal satırı yeniden açılır"; /* IPTAL-GERI-AL */
   if(v==="__siki") return sikiListede(r)?"":((r.durum==="Teklif Teslim Edildi"||r.durum==="Takip Bekleniyor")?"":"Yalnız Teklif Teslim Edildi / Takip Bekleniyor satırında"); /* SIKI-TAKIP */
   if(r.durum===v) return "Satır zaten bu durumda";
+  if(["Kaybettik","Müşteri İşi Alamadı","İptal"].indexOf(v)>=0 && window.ARB_EM!==ARB_MB) return "Bu durumu yalnız Melih Bilgili verebilir"; /* YD-KAYIP-MB (08.12.2026, Melih) */
   if(v==="İptal") return "";
   if(v==="Revizyon İstendi"){
     if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık"].indexOf(r.durum)<0) return "Revizyon yalnız Teklif Teslim Edildi, Takip Bekleniyor, Muhtemel veya Kazandık satırda"; /* REV-KAZANDIK (23.11.2026, Melih — MN talebi): Kazandık satırda revize talebi → özgün Revizyon İstendi, kopya Teklif Bekleniyor */
@@ -1533,6 +1534,44 @@ async function ctxNedenNotu(r,v){
   if(error){ setMsg("Not kaydedilemedi: "+error.message,false); return false; }
   Object.assign(r,payload); return true;
 }
+/* YD-KAYIP-MB (08.12.2026, Melih): Kaybettik için kaybetme sebebi seçimi (kaybetme_sebebi sütunu); Diğer'de açıklama zorunlu.
+   Sebep + açıklama takip notlarına (Görevli: Hiç Kimse) da yazılır. İptal/Kaybettik/Müşteri İşi Alamadı yalnız Melih (DB: yd_iptal_kaybettik_kilit). */
+const KAYBET_SEBEP=["Fiyat","Proje termini","Teklif termini","Dönüşlerimiz yavaşlığı","İstenen nitelikleri karşılayamamamız","Diğer"];
+function ctxKaybetKutu(){
+  return new Promise(res=>{
+    const ov=document.createElement("div");
+    ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:10001";
+    ov.innerHTML='<div style="background:#fff;border-radius:10px;padding:18px 20px;max-width:440px;width:90%;box-shadow:0 8px 30px rgba(0,0,0,.25)">'
+      +'<div style="font-weight:700;margin-bottom:10px">Kaybettik — kaybetme sebebi (zorunlu)</div>'
+      +KAYBET_SEBEP.map((o,k)=>'<label style="display:flex;gap:8px;align-items:center;margin:5px 0;cursor:pointer"><input type="radio" name="kbs" value="'+esc(o)+'"'+(k?'':'')+'> '+esc(o)+'</label>').join('')
+      +'<div style="margin-top:8px;font-size:13px;color:#445">Açıklama <span id="kbs-zr">(isteğe bağlı)</span></div>'
+      +'<textarea id="kbs-not" rows="3" style="width:100%;box-sizing:border-box;font:inherit;border:1px solid #cdd6df;border-radius:6px;padding:6px 8px"></textarea>'
+      +'<div id="kbs-uy" style="color:#b40000;font-size:12px;min-height:16px;margin:4px 0"></div>'
+      +'<div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-s="0" style="padding:7px 14px;border:1px solid #cdd6df;border-radius:8px;background:#f5f7f9;cursor:pointer;font:inherit">Vazgeç</button>'
+      +'<button type="button" data-s="1" style="padding:7px 14px;border:1px solid #2e7d54;border-radius:8px;background:#eaf5ee;cursor:pointer;font:inherit;font-weight:700">Kaybettik</button></div></div>';
+    const ta=ov.querySelector("#kbs-not"), uy=ov.querySelector("#kbs-uy");
+    ov.querySelectorAll('input[name=kbs]').forEach(x=>x.onchange=()=>{ ov.querySelector("#kbs-zr").textContent=x.value==="Diğer"?"(zorunlu)":"(isteğe bağlı)"; uy.textContent=""; });
+    ov.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      if(b.dataset.s==="0"){ ov.remove(); res(null); return; }
+      const sx=ov.querySelector('input[name=kbs]:checked'); const t=ta.value.trim();
+      if(!sx){ uy.textContent="Kaybetme sebebi seçilmeden devam edilemez."; return; }
+      if(sx.value==="Diğer" && !t){ uy.textContent="Diğer seçildiğinde açıklama yazılmalı."; ta.focus(); return; }
+      ov.remove(); res({sebep:sx.value,not:t});
+    });
+    ov.addEventListener("keydown",e=>{ if(e.key==="Escape"){ ov.remove(); res(null); } });
+    document.body.appendChild(ov);
+  });
+}
+async function ctxKaybetSebep(r){
+  const s=await ctxKaybetKutu(); if(!s) return false;
+  const iso=todayISO(), ek=ARB_EKLEYEN||"";
+  const n=(ek?ek+": ":"")+"Kaybettik — Sebep: "+s.sebep+(s.not?" — "+s.not:"");
+  const log=tkParseLog(r.son_takip_notlari,r.son_takip_tarihi); log.unshift({t:iso,e:ek,g:"Hiç Kimse",n:n});
+  const payload={kaybetme_sebebi:s.sebep,son_takip_notlari:JSON.stringify(log),son_takip_tarihi:iso};
+  const {error}=await sb.from("satis_yd_akis").update(payload).eq("id",r.id);
+  if(error){ setMsg("Sebep kaydedilemedi: "+error.message,false); return false; }
+  Object.assign(r,payload); return true;
+}
 function ctxAc(i,x,y){
   ctxKapat(); const r=ROWS[i]; if(!r||!r.id) return; if(karolajKilit(r)){ setMsg("Karolajlı proje — bu aşamada satır değiştirilemez.",false); return; } /* YD1-KAROLAJ-KILIT */
   const m=document.createElement("div"); m.id="ctx-menu";
@@ -1547,7 +1586,8 @@ function ctxAc(i,x,y){
     if(v==="__ttg"){ window.open("../tutanak/?satir="+encodeURIComponent(r.id),"_blank"); return; } /* TT-GORUNTULE */
     if(v==="__tt"){ window.open("../tutanak/?satir="+encodeURIComponent(r.id)+"&yeni=1","_blank"); return; } /* TOPLANTI-TUTANAK (02.12.2026, Melih): tutanak sayfası satır bilgileriyle ön doldurulmuş açılır */
     if(v==="__siki"){ await sikiDegis(r); return; } /* SIKI-TAKIP */
-    if(v==="Kaybettik"||v==="İptal"){ if(!(await ctxNedenNotu(r,v))) return; } /* DURUM-SAGTIK2 */
+    if(v==="Kaybettik"){ if(!(await ctxKaybetSebep(r))) return; } /* YD-KAYIP-MB: sebep seçimi zorunlu */
+    else if(v==="İptal"){ if(!(await ctxNedenNotu(r,v))) return; } /* DURUM-SAGTIK2 */
     await saveRow(String(i),"durum",v,{value:"",classList:{toggle(){}}});
   });
 }
