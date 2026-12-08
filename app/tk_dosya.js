@@ -57,6 +57,8 @@
       h += "<div style='margin-bottom:10px;padding:8px 10px;background:#fff8e6;border:1px solid #f0d58c;border-radius:6px'><b>Eski teklif arşivi (OneDrive)</b> — klasörü açıp dosya indirebilir ve ekleyebilirsiniz:";
       ka.data.forEach(function (k) { h += "<div style='margin-top:4px'>📂 <a href='" + esc(k.link) + "' target='_blank' rel='noopener'>" + esc(k.klasor) + "</a> <span style='color:#6a7888'>(" + boy(k.boyut) + ")</span></div>"; });
       h += "</div>";
+    } else if (!ka.error) {
+      h += "<div style='margin-bottom:10px;color:#8a6d1f'>Eski teklif arşivinde (OneDrive) bu projenin klasörü henüz yok.</div>";
     }
     if (!L.length) h += "<div class='dur'>Bu projede formda dosya yok.</div>";
     else {
