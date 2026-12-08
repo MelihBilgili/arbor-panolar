@@ -589,15 +589,15 @@ let ARSIV_L=null;
 function arsTr(t){ return String(t||"").toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/[^a-z0-9]+/g," ").trim(); }
 function arsIsk(x){ const k=Number(x); return (x==null||!isFinite(k))?null:String(Math.round((1-k)*1000)/10).replace(".",","); }
 function arsTutar(v,pb){ return v==null?"":Number(v).toLocaleString("tr-TR",{maximumFractionDigits:0})+" "+(pb||""); }
-async function arsAc(key){
+async function arsAc(key,o){ const KZ=!!(o&&o.kazandik); /* YD-KAZANDIK-ARSIV (08.12.2026, Melih): Kazandık için arşivden teklif seçimi zorunlu, herkes seçer */
   /* YD-ARSIV-CLAUDE (17.11.2026, Melih): arşivden seçim personelde kapalı; Claude, müşteriye giden teklif mailinden ("Claude:" mailine ekli) işler */
-  setMsg("Teklif arşivinden seçimi Claude yapar: müşteriye gönderdiğiniz teklif mailini \"Claude:\" konulu bir maile ekleyerek int@arbor.com.tr adresine iletiniz.",false); return;
+  if(!KZ){ setMsg("Teklif arşivinden seçimi Claude yapar: müşteriye gönderdiğiniz teklif mailini \"Claude:\" konulu bir maile ekleyerek int@arbor.com.tr adresine iletiniz.",false); return; }
   const r=getRow(key); if(!r||key==="draft"){ setMsg("Önce satırı kaydedin; arşiv seçimi kayıtlı satırda yapılır.",false); return; }
   /* YD-ARSIV-HERKES (17.11.2026, Melih): arşivi tüm personel açar ve seçer (OBL dahil; ALAN_YASAK yalnız elle girişte) */
   const ov=document.createElement("div");
   ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:10003";
   ov.innerHTML='<div style="background:#fff;border-radius:10px;padding:14px 16px;width:min(980px,95vw);max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.25)">'
-    +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b>Teklif arşivinden seç</b><span style="color:#5b6b7b;font-size:12px">— '+esc(r.proje||"")+'</span><span style="flex:1"></span><button type="button" data-x style="border:0;background:none;font-size:18px;cursor:pointer">✕</button></div>'
+    +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b>'+(KZ?'Kazandık — kazanılan teklifi arşivden seçin':'Teklif arşivinden seç')+'</b><span style="color:#5b6b7b;font-size:12px">— '+esc(r.proje||"")+'</span><span style="flex:1"></span><button type="button" data-x style="border:0;background:none;font-size:18px;cursor:pointer">✕</button></div>'
     +'<input data-q placeholder="Proje, firma, ref…" style="padding:6px 8px;border:1px solid #cdd6df;border-radius:6px;margin-bottom:8px;font:inherit">'
     +'<div data-l style="overflow:auto;flex:1">Yükleniyor…</div>'
     +'<div style="color:#5b6b7b;font-size:11.5px;margin-top:6px">Ağaç, İskonto %, Montaj Hariç Net Tutar ve Para Birimi yalnız buradan gelir. Gri satırlar eski arşiv kaydıdır (Ağaç/Net bilgisi yok): Teklif Hazırlama formunda <b>Formu aç</b> → yeniden kaydet ya da Excel\'i yeniden üret.</div></div>';
@@ -612,10 +612,17 @@ async function arsAc(key){
     const M=ARSIV_L.filter(x=>{ const t=arsTr([x.proje,x.firma,x.ref,x.dosya_adi].join(" ")); return w.every(k=>t.includes(k)); });
     L.innerHTML=M.length?'<table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="text-align:left;background:#f2f5f8"><th style="padding:4px">Tarih</th><th>Proje</th><th>Firma</th><th>Ref</th><th>Tür</th><th>Ağaç</th><th style="text-align:right">İsk. %</th><th style="text-align:right">Montaj Hariç Net</th><th></th></tr></thead><tbody>'
       +M.map(x=>{ const ok=x.net_montaj_haric!=null&&x.agac; const sec=String(r.soum_teklif_id)===String(x.id);
-        return '<tr style="border-top:1px solid #e3e8ee;'+(ok?'':'color:#9aa6b2;')+(sec?'background:#eaf5ee;':'')+'"><td style="padding:4px;white-space:nowrap">'+esc(fmtDate(x.tarih||String(x.olusturma||"").slice(0,10)))+'</td><td>'+esc(x.proje||"")+'</td><td>'+esc(x.firma||"")+'</td><td>'+esc(x.ref||"")+'</td><td>'+(x.form_yolu?"Form":"Excel")+'</td><td>'+esc(x.agac||"—")+'</td><td style="text-align:right">'+esc(arsIsk(x.iskonto)||"")+'</td><td style="text-align:right;white-space:nowrap">'+esc(ok?arsTutar(x.net_montaj_haric,x.para_birimi):"—")+'</td><td style="text-align:right">'+(ok?'<button type="button" data-s="'+x.id+'" style="padding:3px 10px;border:1px solid #2e7d54;border-radius:6px;background:#eaf5ee;cursor:pointer;font:inherit">'+(sec?"Seçili":"Seç")+'</button>':'')+'</td></tr>'; }).join('')+'</tbody></table>'
+        return '<tr style="border-top:1px solid #e3e8ee;'+(ok?'':'color:#9aa6b2;')+(sec?'background:#eaf5ee;':'')+'"><td style="padding:4px;white-space:nowrap">'+esc(fmtDate(x.tarih||String(x.olusturma||"").slice(0,10)))+'</td><td>'+esc(x.proje||"")+'</td><td>'+esc(x.firma||"")+'</td><td>'+esc(x.ref||"")+'</td><td>'+(x.form_yolu?"Form":"Excel")+'</td><td>'+esc(x.agac||"—")+'</td><td style="text-align:right">'+esc(arsIsk(x.iskonto)||"")+'</td><td style="text-align:right;white-space:nowrap">'+esc(ok?arsTutar(x.net_montaj_haric,x.para_birimi):"—")+'</td><td style="text-align:right">'+((ok||KZ)?'<button type="button" data-s="'+x.id+'" style="padding:3px 10px;border:1px solid #2e7d54;border-radius:6px;background:#eaf5ee;cursor:pointer;font:inherit">'+(sec?"Seçili":"Seç")+'</button>':'')+'</td></tr>'; }).join('')+'</tbody></table>'
       :'<div style="color:#5b6b7b">Aramaya uyan arşiv teklifi yok.</div>';
-    L.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{ const x=ARSIV_L.find(y=>String(y.id)===b.dataset.s); if(x&&await arsSec(r,x)) kap(); }); };
+    L.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{ const x=ARSIV_L.find(y=>String(y.id)===b.dataset.s); if(x&&(KZ?await arsKazandik(r,x):await arsSec(r,x))) kap(); }); };
   q.oninput=ciz; ciz(); q.focus();
+}
+async function arsKazandik(r,x){ /* YD-KAZANDIK-ARSIV: önce teklif bağlanır, sonra durum Kazandık */
+  const upd={soum_teklif_id:x.id}; /* tutar alanlari YD-TUTAR-CLAUDE geregi Claude yazar */
+  const {error}=await sb.from("satis_yd_akis").update(upd).eq("id",r.id);
+  if(error){ setMsg("Kayıt hatası: "+error.message,false); return false; }
+  Object.assign(r,upd);
+  await saveRow(String(ROWS.indexOf(r)),"durum","Kazandık",{value:"",classList:{toggle(){}}}); return true;
 }
 async function arsSec(r,x){
   const agac=String(x.agac||"").split(",")[0].trim()||null;
@@ -1057,6 +1064,7 @@ async function saveRow(key,f,val,el){
   if(f==='durum' && key!=="draft" && r.muhtemel_kaynak_id && v==="Teklif Teslim Edildi" && rangeFilled(r,1,6)){ if(await muhtemelRevTamam(r)){ render(); return; } }
   if(f==='adet' && key!=="draft" && ["Kazandık","Üretimde"].indexOf(r.durum)>=0 && (v==null||String(v).trim()==="")){ if(el) el.value=(r.adet==null?"":r.adet); setMsg("Kazandık/Üretimde satırında Adet boş bırakılamaz.",false); return; } /* YD-KAZANDIK-ADET (02.12.2026, Melih) */
   if(f==='durum' && v==="Kazandık" && (r.adet==null||String(r.adet).trim()==="")){ if(el) el.value=r.durum||""; setMsg("Adet boşken Kazandık'a geçilemez — önce Adet sütununu doldurun.",false); return; } /* YD-KAZANDIK-ADET */
+  if(f==='durum' && v==="Kazandık" && r.durum!=="Kazandık" && !r.soum_teklif_id){ if(el) el.value=r.durum||""; if(key!=="draft"){ await arsAc(key,{kazandik:true}); } else setMsg("Kazandık için önce satırı kaydedin; ardından kazanılan teklif Teklif arşivinden seçilir.",false); return; } /* YD-KAZANDIK-ARSIV */
   if(f==='durum' && v && v!=="İptal"){  /* YD-IPTAL: iptal için ön koşul yok */
     const tier=DURUM_SIRA[v];
     if(tier>=1 && tier<=4 && !rangeFilled(r,1,6)){ el.value=r.durum||""; setMsg("Bu durum için ilk 6 sütun (Proje, Müşteri, Müşteri Önem Sınıfı, Gelen Tarih, İstenen Tarih, İhale?) dolu olmalı.",false); return; }
