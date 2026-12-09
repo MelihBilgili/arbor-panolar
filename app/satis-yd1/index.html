@@ -1372,7 +1372,9 @@ async function takipSoru(r){
   const s=await takipSoruKutu();
   if(s!=="1") return false;
   if(r.id){ const {error}=await sb.from("satis_yd_akis").update({durum:"Teklif Teslim Edildi"}).eq("id",r.id); if(error) return false; }
-  r.durum="Teklif Teslim Edildi"; return true;
+  r.durum="Teklif Teslim Edildi";
+  if(sikiListede(r)){ const x=SIKI.find(y=>y.k===sikiKey(r)); if(x){ await sb.from("yd_siki_takip").update({aktif:false}).eq("id",x.id); } await sikiYukle(); } /* SIKI-TAKIPTEN-CIKAR (09.12.2026, MK): "Takipten çıkar" seçilince satır Sıkı Takip listesinden de çıkar */
+  return true;
 }
 async function tkCommitEntry(key){
   const r=getRow(key); if(!r) return; const m=document.getElementById("msg");
