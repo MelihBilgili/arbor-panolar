@@ -209,12 +209,12 @@ const COLS=["ŞEMA","PROJE NUMARASI","POZ NO","MÜŞTERİ POZ NO","KILITLI","CAM
 "PANJUR RAY RENGİ","NOTLAR","REPER NUMARASI","CALCUL POZ FİYATI","OTOMATİK AÇILIM","KONTROL PANELİ NUMARASI"];
 /* Etüt'ün dolduracağı (mimari plan/kesit, ERP part) sütunlar — PGD kuralları 2, 3, 5, 6 */
 const ZORUNLU=["PROJE NUMARASI","KAT","MAHAL","DUVARA MONTAJ ŞEKLİ","İZOLASYON","IZOLASYON KALINLIĞI + KAPLAMA","DUVAR KALINLIĞI",
-"BRÜT BETON GENİŞLİĞİ","NET BETON GENİŞLİĞİ","BRÜT BETON YÜKSEKLİĞİ","NET BETON YÜKSEKLİĞİ","BETON PARAPET YÜKSEKLİĞİ","HSP","LENTO"];
-const GORUNEN=["PROJE NUMARASI","POZ NO","MÜŞTERİ POZ NO","BİNA","KAT","DAİRE","MAHAL","DOĞRAMA GENİŞLİĞİ","DOĞRAMA YÜKSEKLİĞİ","SERİ","AĞAÇ",
+"BRÜT BETON GENİŞLİĞİ","NET BETON GENİŞLİĞİ","BRÜT BETON YÜKSEKLİĞİ","NET BETON YÜKSEKLİĞİ","BETON PARAPET YÜKSEKLİĞİ","HSP","LENTO","CEPHE"];/* ISIL-KIRILMA: CEPHE */
+const GORUNEN=["PROJE NUMARASI","POZ NO","MÜŞTERİ POZ NO","BİNA","KAT","DAİRE","MAHAL","CEPHE","DOĞRAMA GENİŞLİĞİ","DOĞRAMA YÜKSEKLİĞİ","SERİ","AĞAÇ",
 "AÇILIM TİPİ","CAM İÇERİK","KOL MODEL RENGİ","DUVARA MONTAJ ŞEKLİ","İZOLASYON","IZOLASYON KALINLIĞI + KAPLAMA","DUVAR KALINLIĞI",
 "BRÜT BETON GENİŞLİĞİ","NET BETON GENİŞLİĞİ","BRÜT BETON YÜKSEKLİĞİ","NET BETON YÜKSEKLİĞİ","BETON PARAPET YÜKSEKLİĞİ","HSP","LENTO",
 "ALU KAPLAMA RENGİ","DAMLALIK","MENFEZ","PANJUR AÇILIM","NOTLAR"];
-const DUZ=new Set(COLS.filter(c=>!["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI"].includes(c)));
+const DUZ=new Set(COLS.filter(c=>!["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI"].includes(c)).concat(["CEPHE"]));
 const DURUMLAR=["Hazırlanıyor","Etüt Kontrolünde","Hazır","Üretime Gönderildi"];
 let L=[], CUR=null, SEC=new Set(), kayTm=null;
 
@@ -222,7 +222,7 @@ function satirlar(p){ const d=(p&&p.duzeltme)||{}; return ((p&&p.satirlar)||[]).
 function eksikSay(p){ let n=0; satirlar(p).forEach(r=>ZORUNLU.forEach(c=>{ if(r[c]===""||r[c]==null) n++; })); return n; }
 
 async function listele(){
-  const {data,error}=await sb.from("pgd_hazirlik").select("id,yd_satir_id,soum_teklif_id,blok,proje,musteri,ulke,dil,yd_durum,durum,eksik,hazirlama_at,hazirlama_hata,updated_at,updated_by").order("id",{ascending:false});
+  const {data,error}=await sb.from("pgd_hazirlik").select("id,yd_satir_id,soum_teklif_id,blok,proje,musteri,ulke,dil,yd_durum,durum,eksik,isil_kirilma,hazirlama_at,hazirlama_hata,updated_at,updated_by").order("id",{ascending:false});
   if(error){ $("msg").className="msg err"; $("msg").textContent="Liste alınamadı: "+error.message; return; }
   L=data||[]; ciz();
 }
@@ -234,11 +234,12 @@ function ciz(){
     const u=p.eksik&&p.eksik.ust; const kay=p.soum_teklif_id?("Teklif #"+p.soum_teklif_id):(u&&u.kaynak?u.kaynak:"");
     const hz=p.hazirlama_hata?'<span class="kir">'+esc(p.hazirlama_hata)+'</span>':(u?'<b>'+u.urun+'</b> ürün · '+u.poz+' poz':'<span class="gri">Bekliyor</span>');
     return '<tr data-id="'+p.id+'"><td>'+esc(p.blok)+' #'+p.yd_satir_id+'</td><td class="ad">'+esc(p.proje)+'</td><td>'+esc(p.musteri)+'</td><td>'+esc(p.yd_durum)+'</td><td>'+esc(kay)+'</td><td>'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span></td>'
-      +'<td class="bt"><button data-ac="'+p.id+'">Aç</button> <button data-xl="'+p.id+'"'+(u?'':' disabled')+'>⬇ Excel</button></td></tr>';
+      +'<td class="bt"><button data-ac="'+p.id+'">Aç</button> <button data-xl="'+p.id+'"'+(u?'':' disabled')+'>⬇ Excel</button>'+(isilN(p)?' <button data-ik="'+p.id+'" title="Isıl kırılma checklist — Güney cephesi">🌡 '+isilN(p)+'</button>':'')+'</td></tr>';
   }).join("")||'<tr><td colspan="8">Kayıt yok.</td></tr>';
 }
 $("liste").onclick=async e=>{ const b=e.target.closest("button"); if(!b) return;
-  if(b.dataset.ac) ac(+b.dataset.ac); if(b.dataset.xl){ const p=await getir(+b.dataset.xl); if(p) excel(p); } };
+  if(b.dataset.ac) ac(+b.dataset.ac); if(b.dataset.xl){ const p=await getir(+b.dataset.xl); if(p) excel(p); } if(b.dataset.ik) isilExcel(+b.dataset.ik); };
+function isilN(p){ const k=p&&p.isil_kirilma; return k&&k.form?k.form.length:0; }
 async function getir(id){ const {data,error}=await sb.from("pgd_hazirlik").select("*").eq("id",id).single(); if(error){ alert("Kayıt alınamadı: "+error.message); return null; } return data; }
 
 async function ac(id){
@@ -258,7 +259,8 @@ function pdCiz(){
     +'<div class="row" style="margin-bottom:8px">Durum <select class="t" id="pd-dur">'+DURUMLAR.map(d=>'<option'+(d===p.durum?' selected':'')+'>'+d+'</option>').join("")+'</select>'
     +'<button class="b" id="pd-tek">Teklif seç</button><button class="b" id="pd-yen"'+(p.soum_teklif_id?'':' disabled')+'>↻ Teklifden yeniden hazırla</button>'
     +'<label class="b">Soum Excel yükle<input type="file" id="pd-xls" accept=".xls,.xlsx,.xlsm" hidden></label>'
-    +'<button class="b g" id="pd-xl"'+(S.length?'':' disabled')+'>⬇ PGD Excel</button><span class="msg" id="pd-msg"></span></div>'
+    +'<button class="b g" id="pd-xl"'+(S.length?'':' disabled')+'>⬇ PGD Excel</button>'
+    +'<button class="b" id="pd-ik"'+(S.length?'':' disabled')+' title="Güney cephesine bakan pozlar için Thermal Safety checklist (CEPHE sütunundan, otomatik)">🌡 Isıl kırılma (Güney)'+(isilN(p)?': '+isilN(p)+' form':'')+'</button><span class="msg" id="pd-msg"></span></div>'
     +(p.hazirlama_hata?'<div class="msg err">Hazırlama hatası: '+esc(p.hazirlama_hata)+'</div>':'')
     +(S.length?'<div class="hint">'+S.length+' ürün satırı'+(u.montaj_teklif?' · Teklifteki montaj: <b>'+esc(u.montaj_teklif)+'</b> (poz bazında teyit edilmeli)':'')+'</div>':'<div class="hint">PGD satırı yok. Teklif Hazırlama formundaki teklif bağlıysa otomatik hazırlanır; eski tekliflerde Soum Excel dosyasını yükleyin.</div>')
     +(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
@@ -275,7 +277,7 @@ function pdCiz(){
   $("pd-tek").onclick=teklifSec; if(p.soum_teklif_id) $("pd-yen").onclick=yeniden;
   $("pd-xls").onchange=e=>{ const f=e.target.files[0]; if(f) soumYukle(f); e.target.value=""; };
   if(S.length){
-    $("pd-xl").onclick=()=>excel(CUR);
+    $("pd-xl").onclick=()=>excel(CUR); $("pd-ik").onclick=()=>isilExcel(CUR.id);
     const tb=$("pd").querySelector("table.g tbody");
     tb.addEventListener("change",e=>{ const i=e.target.closest("input[data-c]"); if(i){ duz(+i.closest("tr").dataset.n,i.dataset.c,i.value); i.closest("td").classList.toggle("bos",ZORUNLU.includes(i.dataset.c)&&!i.value); return; }
       if(e.target.classList.contains("cs")){ const n=+e.target.closest("tr").dataset.n; e.target.checked?SEC.add(n):SEC.delete(n); e.target.closest("tr").classList.toggle("sec",e.target.checked); $("pd-sn").textContent=SEC.size; } });
@@ -373,6 +375,53 @@ async function excel(p){
   const buf=await wb.xlsx.writeBuffer(), d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   a.download=ymd+".PGD - "+String(p.proje||"Proje").replace(/[\\/:*?"<>|]+/g," ").trim()+".xlsx"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+}
+/* ISIL-KIRILMA: Güney cephesindeki pozlar için Thermal Safety Analysis checklist (Vitrage Decision) — veri DB tetikleyicisi pgd_isil_kirilma() */
+async function isilExcel(id){
+  const p=await getir(id); if(!p) return; const k=p.isil_kirilma||{}, F=k.form||[];
+  if(!F.length){ alert("Güney cephesine bakan poz yok."+(k.cephe_bos?" CEPHE sütunu "+k.cephe_bos+" satırda boş.":"")); return; }
+  const B=b=>b?"☒":"☐", wb=new ExcelJS.Workbook(), bugun=new Date().toLocaleDateString("tr-TR");
+  const ozet=wb.addWorksheet("Özet"); ozet.getColumn(1).width=26; ozet.getColumn(2).width=90;
+  [["Proje",p.proje],["Cephe","Güney (South) — "+F.length+" form"],["CEPHE boş satır",String(k.cephe_bos||0)+" / "+(k.satir||0)],["Hazırlanma",bugun]].forEach(x=>ozet.addRow(x));
+  ozet.addRow([]); ozet.addRow(["Eksik / teyit"]).font={bold:true}; (k.eksik||[]).forEach(e=>ozet.addRow(["",e]));
+  ozet.addRow([]); ozet.addRow(["Form","Reper · pozlar · adet · ölçü"]).font={bold:true};
+  F.forEach((f,i)=>ozet.addRow(["TS-"+(i+1),f.reper+" · "+f.pozlar+" · "+f.adet+" adet · "+f.en+"×"+f.boy+" mm"]));
+  const YON=["North","South","East","West","North-East","North-West","South-East","South-West"];
+  F.forEach((f,i)=>{
+    const ws=wb.addWorksheet(("TS-"+(i+1)+" "+(f.reper||"")).replace(/[\\\/?*\[\]:]/g," ").slice(0,31));
+    ws.getColumn(1).width=30; ws.getColumn(2).width=70; ws.getColumn(3).width=16; ws.getColumn(4).width=30;
+    const H=t=>{ const r=ws.addRow([t]); r.font={bold:true,color:{argb:"FFFFFFFF"}}; r.getCell(1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF2E7D54"}}; ws.mergeCells(r.number,1,r.number,4); };
+    const L=(a,b,c,d)=>{ const r=ws.addRow([a,b==null?"":b,c||"",d==null?"":d]); r.alignment={vertical:"top",wrapText:true}; r.getCell(1).font={bold:true}; if(c) r.getCell(3).font={bold:true}; return r; };
+    const t=ws.addRow(["Thermal Safety Analysis. Request check list"]); t.font={bold:true,size:14}; ws.mergeCells(t.number,1,t.number,4);
+    L("Company","ARBOR Ahşap Pencere | SELECTRON Ltd. Şti.","Date",bugun);
+    L("Contact name",KISI.ad||KISI.kod||"","Tel. number","+90 212 736 08 01");
+    L("Email",window.ARB_EM||"");
+    H("Building Information");
+    L("Project name and size",p.proje,"m² (approx.)",k.alan_m2||"");
+    L("Location",[p.ulke,f.yer].filter(Boolean).join(" — "));
+    L("Orientation(s) taken into consideration",YON.map(y=>B((f.yon||[]).includes(y))+" "+y).join("   "));
+    const r=f.risk||{};
+    L("Risk factors",[B(r.A)+" A. Blind",B(r.B)+" B. Partial backup",B(r.C)+" C. Fully painted glass / full backup",B(r.D)+" D. Third-party film",B(r.E)+" E. Radiator"].join("\n"));
+    H("Glazing composition"); const c=f.cam||{camlar:[],bosluklar:[]};
+    L("Type",B(c.tip==="Double glazing")+" Double glazing   "+B(c.tip==="Triple glazing")+" Triple glazing   ☐ Sliding unit (DGU + DGU)");
+    (c.camlar||[]).forEach((g,j)=>{
+      L("Glass "+(j+1)+(j===0?" (External)":j===c.camlar.length-1?" (Internal)":""),g.tanim,"Coating",g.kaplama?g.kaplama+" — position #"+g.poz:"None");
+      const v=(c.bosluklar||[])[j]; if(v) L("Cavity "+(j+1),v.mm+" mm","Gas",["90% Argon, 10% Air","100% Air","90% Krypton, 10% Air"].map(x=>B(x===v.gaz)+" "+x).join("\n"));
+    });
+    H("Dimensions and support");
+    L("Dimensions","Width "+(f.en||"")+" mm × Height "+(f.boy||"")+" mm (overall frame size)");
+    L("Glazing inclination","☒ Vertical 90°   ☐ other");
+    L("Support","☒ 4 supported sides   ☐ 3 supported sides   ☐ 2 supported sides","Structural glazing","☐ Yes   ☒ No");
+    L("Framing","☒ Wood   ☐ uPVC   ☐ Aluminium   ☐ Steel");
+    L("Additional comments for glazing composition and support",[f.yorum].concat(c.not||[]).join("\n"));
+    if(r.A){ H("Factor A. Blind"); L("Position","☒ External   ☐ Internal   ☐ Integral"); L("Type","Roller shutter — "+(f.panjur||"")); L("Distance, gaps, colour, transmission/reflexion","To be confirmed (Etüt)"); }
+    H("Additional comments");
+    L("","Worst case external shading is calculated automatically by the software. Source: Arbor PGD «"+p.proje+"», glass: "+(c.kaynak||""));
+    ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0};
+  });
+  const buf=await wb.xlsx.writeBuffer(), d=new Date(), ymd=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  a.download=ymd+".Isil Kirilma Guney - "+String(p.proje||"Proje").replace(/[\\/:*?"<>|]+/g," ").trim()+".xlsx"; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
 }
 let tm; $("f-ara").oninput=()=>{ clearTimeout(tm); tm=setTimeout(ciz,150); }; $("f-dur").onchange=ciz;
 listele();
