@@ -150,3 +150,104 @@
   function basla() { calis(); mo.observe(document.body, { childList: true, subtree: true }); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", basla); else basla();
 })();
+
+/* TK-DEGER (09.12.2026, Melih): proje değer kayıtları (tablo tk_proje_deger, rpc tk_deger_liste / tk_deger_satirlar).
+   Teklif Hazırlama «Proje bilgileri» kutularının değerleri ve kaynakları (belge, sayfa, alıntı); Claude ve birim (form) değeri yan yana.
+   Erişim: Teklif Hazırlama (📋 düğmesi + kutu yanında ⓘ), YD1/YD2 No hücresi (📋, yalnız kaydı olan satırda), Projeler formu penceresi (📋). */
+(function () {
+  "use strict";
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  async function istemci() {
+    var c = null;
+    try { if (typeof ARB_GATE_SB !== "undefined" && ARB_GATE_SB) c = ARB_GATE_SB; } catch (e) {}
+    try { if (!c && typeof sb !== "undefined" && sb) c = sb; } catch (e) {}
+    try { if (c) { var s = await c.auth.getSession(); if (s && s.data && s.data.session) return c; } } catch (e) {}
+    try { if (typeof ARB_MB_SB !== "undefined" && ARB_MB_SB) return ARB_MB_SB; } catch (e) {}
+    return c;
+  }
+  var css = document.createElement("style");
+  css.textContent = "#tkv-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9998;display:none}" +
+    "#tkv{position:fixed;left:50%;top:5vh;transform:translateX(-50%);width:min(1000px,96vw);max-height:88vh;overflow:auto;background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.3);z-index:9999;display:none;font:13px system-ui,Segoe UI,sans-serif;color:#1d2b3a}" +
+    "#tkv h3{margin:0;padding:12px 16px;background:#1f3a5a;color:#fff;font-size:15px;display:flex;justify-content:space-between;align-items:center;border-radius:10px 10px 0 0;position:sticky;top:0}" +
+    "#tkv h3 button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer}#tkv .ic{padding:12px 16px}" +
+    "#tkv table{width:100%;border-collapse:collapse}#tkv td,#tkv th{border-bottom:1px solid #e3e8ee;padding:5px 6px;text-align:left;vertical-align:top}" +
+    "#tkv th{background:#f3f6f9;font-weight:600}#tkv .fark{background:#fff3d6}#tkv .ayni{background:#eaf7ee}#tkv .k{color:#5a6b7c;font-size:12px}#tkv .al{font-style:italic;color:#4a5866}" +
+    ".tkv-i{cursor:pointer;color:#1f5fa8;font-size:11px;margin-left:3px;text-decoration:none}.tkv-btn{cursor:pointer;font-size:12px;margin-left:3px;text-decoration:none}";
+  document.head.appendChild(css);
+  var bg = document.createElement("div"); bg.id = "tkv-bg"; var pn = document.createElement("div"); pn.id = "tkv";
+  function tak() { if (!bg.parentNode && document.body) { document.body.appendChild(bg); document.body.appendChild(pn); } }
+  bg.onclick = kapat; function kapat() { bg.style.display = "none"; pn.style.display = "none"; }
+  var ONB = {};
+  async function liste(satir, taze) {
+    if (!taze && ONB[satir] && Date.now() - ONB[satir].t < 60000) return ONB[satir].d;
+    var c = await istemci(); if (!c) return [];
+    var r = await c.rpc("tk_deger_liste", { p_satir: +satir }); var d = (r && r.data) || [];
+    ONB[satir] = { t: Date.now(), d: d }; return d;
+  }
+  function grupla(L) {
+    var M = new Map();
+    L.forEach(function (x) { var g = M.get(x.alan); if (!g) { g = { alan: x.alan, etiket: x.etiket || x.alan, claude: null, form: null, elle: null }; M.set(x.alan, g); } g[x.kaynak] = x; if (x.etiket) g.etiket = x.etiket; });
+    return Array.from(M.values());
+  }
+  function norm(s) { return String(s || "").toLowerCase().replace(/\s+/g, ""); }
+  async function ac(satir, baslik, odak) {
+    tak(); bg.style.display = "block"; pn.style.display = "block";
+    pn.innerHTML = "<h3><span>📋 Proje değerleri — #" + esc(satir) + (baslik ? " · " + esc(baslik) : "") + "</span><button title='Kapat'>✕</button></h3><div class='ic'>Yükleniyor…</div>";
+    pn.querySelector("h3 button").onclick = kapat;
+    var G = grupla(await liste(satir, true)), ic = pn.querySelector(".ic");
+    if (!G.length) { ic.innerHTML = "<div class='k'>Bu proje için değer kaydı yok.</div>"; return; }
+    var h = "<div class='k' style='margin-bottom:8px'>Claude değerleri müşteri belgelerinden çıkarılır (kaynak: belge · sayfa · alıntı); birim değeri Teklif Hazırlama formundan. Sarı: farklı, yeşil: aynı.</div>" +
+      "<table><thead><tr><th style='width:150px'>Alan</th><th>Claude</th><th>Birim (form)</th><th>Kaynak</th></tr></thead><tbody>";
+    G.forEach(function (g) {
+      var c = g.claude || g.elle, f = g.form, sin = c && f ? (norm(c.deger) === norm(f.deger) ? "ayni" : "fark") : "";
+      var kay = c ? [c.dosya ? "📄 " + esc(c.dosya) : "", c.sayfa ? "s. " + esc(c.sayfa) : "", c.alinti ? "<div class='al'>«" + esc(c.alinti) + "»</div>" : ""].filter(Boolean).join(" ") : "";
+      h += "<tr data-alan='" + esc(g.alan) + "'" + (odak === g.alan ? " style='outline:2px solid #1f5fa8'" : "") + "><td><b>" + esc(g.etiket) + "</b><div class='k'>" + esc(g.alan) + "</div></td>" +
+        "<td class='" + sin + "'>" + esc(c ? c.deger : "") + "</td><td class='" + sin + "'>" + esc(f ? f.deger : "") + "</td><td>" + kay + "</td></tr>";
+    });
+    ic.innerHTML = h + "</tbody></table>";
+    if (odak) { var tr = ic.querySelector("tr[data-alan='" + odak + "']"); if (tr) tr.scrollIntoView({ block: "center" }); }
+  }
+  window.TK_DEGER = { ac: ac, liste: liste };
+
+  /* Teklif Hazırlama: «📋 Değer kayıtları» düğmesi + Proje bilgileri kutularında ⓘ */
+  var SON = { id: null, t: 0 };
+  function soumId() { var id = null; try { id = typeof ydId === "function" ? ydId() : null; } catch (e) {} return id; }
+  function soumAd() { try { return (S.ydSec && S.ydSec.proje) || (S.yd && S.yd.proje) || ""; } catch (e) { return ""; } }
+  async function soumSusle() {
+    var k = document.getElementById("kfInline"); if (!k) return;
+    if (!document.getElementById("tkv-soum")) {
+      var b = document.createElement("button"); b.id = "tkv-soum"; b.type = "button"; b.textContent = "📋 Değer kayıtları";
+      b.style.cssText = "margin:4px 0 8px 6px;padding:5px 10px;border:1px solid #9db3c8;border-radius:6px;background:#f3f7fb;cursor:pointer;font-size:12px";
+      b.onclick = function () { var id = soumId(); if (!id) { alert("Önce Yurt Dışı Satış satırını (projeyi) seçin."); return; } ac(id, soumAd()); };
+      var d = document.getElementById("tkd-soum"); if (d) d.insertAdjacentElement("afterend", b); else k.parentNode.insertBefore(b, k);
+    }
+    var id = soumId(); if (!id) return;
+    if (SON.id === id && Date.now() - SON.t < 60000 && k.querySelector(".tkv-i")) return;
+    SON = { id: id, t: Date.now() };
+    var G = grupla(await liste(id)), M = {}; G.forEach(function (g) { M[g.alan] = g; });
+    k.querySelectorAll(".tkv-i").forEach(function (x) { x.remove(); });
+    k.querySelectorAll("[data-kf]").forEach(function (inp) {
+      var g = M[inp.getAttribute("data-kf")]; if (!g) return; var c = g.claude || g.elle;
+      var a = document.createElement("a"); a.className = "tkv-i"; a.textContent = "ⓘ";
+      a.title = (c ? "Claude: " + c.deger + (c.dosya ? " — " + c.dosya + (c.sayfa ? " s. " + c.sayfa : "") : "") : "") + (g.form ? "\nBirim: " + g.form.deger : "");
+      a.onclick = function (e) { e.preventDefault(); e.stopPropagation(); ac(id, soumAd(), g.alan); };
+      inp.insertAdjacentElement("afterend", a);
+    });
+  }
+  /* YD1/YD2: kaydı olan satırın No hücresinde 📋 */
+  var SAT = null, SATT = 0;
+  async function ydSusle() {
+    var list = document.getElementById("list"); if (!list || !/satis-yd/.test(location.pathname)) return;
+    if (!SAT || Date.now() - SATT > 120000) { SATT = Date.now(); var c = await istemci(); if (!c) return; var r = await c.rpc("tk_deger_satirlar"); SAT = new Set(((r && r.data) || []).map(function (x) { return String(x.yd_satir_id); })); }
+    list.querySelectorAll("tr[data-i] td.ydno").forEach(function (td) {
+      if (td.querySelector(".tkv-btn")) return; var m = /#(\d+)/.exec(td.textContent || ""); if (!m || !SAT.has(m[1])) return;
+      var tr = td.closest("tr"), pr = tr.querySelector('input[data-f="proje"]');
+      var a = document.createElement("a"); a.className = "tkv-btn"; a.textContent = "📋"; a.title = "Proje değerleri (Claude / birim, kaynaklarıyla)";
+      a.onclick = function (e) { e.stopPropagation(); ac(m[1], pr ? pr.value : ""); }; td.appendChild(a);
+    });
+  }
+  var TM = null;
+  function calis() { clearTimeout(TM); TM = setTimeout(function () { soumSusle(); ydSusle(); }, 400); }
+  function basla() { tak(); calis(); new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var n = ms[i].target; if (n && n.closest && n.closest("#tkv,.tkv-i,.tkv-btn")) continue; calis(); return; } }).observe(document.body, { childList: true, subtree: true }); document.addEventListener("change", calis, true); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", basla); else basla();
+})();
