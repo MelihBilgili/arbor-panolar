@@ -1125,6 +1125,7 @@ async function revizyonKopyasi(r,kaynakId){ /* MUHTEMEL-REV-INS: kaynakId = Muht
   rec.son_takip_notlari=r.son_takip_notlari||null; rec.son_takip_tarihi=r.son_takip_tarihi||null; /* REV-NOT-KOPYA (15.10.2026, Melih): Talebe İlişkin, Teklif Birimi ve Takip notları revizyon kopyasına aynen geçer (takip notu Teklif Bekleniyor'da kilitli görünür, teslimden sonra açılır) */
   ILG_F.forEach(k=>{ rec[k]=r[k]||null; }); rec.ilgili_id=r.ilgili_id||null; /* YD-ILGILI: ilgili bilgisi kopyaya geçer (MUSTERI-COKLU: ilgili_id de) */
   if(kaynakId) rec.muhtemel_kaynak_id=kaynakId;
+  else { const tt=r.teklif_teslim_tarihi?String(r.teklif_teslim_tarihi).slice(0,10).split("-").reverse().join("."):""; rec.teklif_birimi_notlari="Revizyon — #"+r.id+(tt?" ("+tt+" teklifi)":"")+(rec.teklif_birimi_notlari?"\n"+rec.teklif_birimi_notlari:""); } /* REV-KAYNAK-NOT (09.12.2026, Melih): revizyon kopyası tarihsiz "Revizyon — #özgün" satırıyla işaretlenir (REV-NOT-TARIHLI-YOK sonrası kopyalar revizyon görünmüyordu) */
   const {data,error}=await sb.from("satis_yd_akis").insert(rec).select();
   if(error){ m.className="msg err"; m.textContent="Revizyon kopyası oluşturulamadı: "+error.message; return false; }
   ROWS.push(data[0]);
