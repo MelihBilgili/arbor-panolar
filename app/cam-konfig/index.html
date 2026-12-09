@@ -489,7 +489,16 @@ function cfTalimat(w){ const d=w.document, o=d.getElementById("out"), ur=o&&o.qu
   $("cfUnit").innerHTML=ur?ur.outerHTML:"";
   $("cfDif").textContent=rd?rd.textContent:"–"; $("cfDif").className=rd?rd.className:"refdif";
   $("cfOk").style.display=ok&&ok.style.display!=="none"?"":"none";
-  $("cfRef").disabled=$("cfPc").value!=="evet"; }
+  $("cfRef").disabled=true; $("cfPc").disabled=true; /* CFO-PENCAD-OTO */ }
+/* CFO-PENCAD-OTO (09.12.2026, Melih): Pencad fiyatını kullanıcı girmez; form camın Ana Cam Listesi'ndeki güncel Pencad satış fiyatını kendisi alır */
+function cfPencadBul(r){ const L=window._LST||(typeof CAMM!=="undefined"&&CAMM&&CAMM.LISTE)||[], C=(r&&r.C)||{};
+  const nk=s=>String(s||"").split("|||")[0].split(", Ug=")[0].toLowerCase().replace(/akustik/g,"acoustic").replace(/\bar\s*we\b/g,"ar-we").replace(/\btemper(?:ed|li)?\b/g,"temper").replace(/[\s,]/g,"");
+  const ugOf=x=>{ const v=x.ug!=null&&x.ug!==""?+x.ug:(/Ug=\s*([\d,.]+)/.exec(String(x.kombinasyon||""))||[])[1]; return v==null||v===""?null:+String(v).replace(",","."); };
+  const sat=x=>{ const v=+x.satis_eur; return v>0?v:null; };
+  if(C.komb){ const e=L.find(x=>String(x.kombinasyon||"")===String(C.komb)); if(e) return sat(e); }
+  const ad=nk(C.c||C.komb), ug=C.ug==null?null:+C.ug; if(!ad) return null;
+  const A=L.filter(x=>nk(x.kombinasyon)===ad&&(ug==null||ugOf(x)==null||Math.abs(ugOf(x)-ug)<0.001));
+  const s=A.map(sat).filter(v=>v); return s.length?s[0]:null; }
 function cfKapat(){ const p=$("cfPop"); if(p) p.remove(); }
 async function cfAc(r){
   cfKapat();
@@ -498,7 +507,7 @@ async function cfAc(r){
     +'<div id="cfAlt"><div class="lv">Hesaplanıyor…</div></div>'
     +'<button class="cfbtn" id="cfBtn">Fiyat kullanım talimatı al</button>'
     +'<div class="cft" id="cfT" style="display:none"><div class="cfrow"><div><label for="cfPc">Pencad\'de Fiyat Var mı?</label><select id="cfPc"><option value=""></option><option value="evet">Evet</option><option value="hayir">Hayır</option></select></div>'
-    +'<div><label for="cfRef">Referans Fiyat (€/m²)</label><input id="cfRef" type="number" step="0.01" min="0" disabled></div>'
+    +'<div><label for="cfRef">Referans Fiyat (€/m²)</label><input id="cfRef" type="number" step="0.01" min="0" disabled title="Ana Cam Listesi\'ndeki güncel Pencad satış fiyatı (otomatik)"></div>'
     +'<span id="cfOk" class="pencadok" style="display:none">Pencad fiyatıyla devam ediniz!</span><span style="color:#cfe0f0;align-self:center">Birim fiyata göre fark</span><span id="cfDif" class="refdif" style="align-self:center">–</span></div>'
     +'<div id="cfUnit"></div></div></div></div>');
   const P=$("cfPop");
@@ -507,11 +516,12 @@ async function cfAc(r){
   if(!$("cfPop")) return;
   if(!cfIsle(w,r)){ $("cfAlt").innerHTML='<div class="no">Bu kombinasyon Cam Fiyatlandırma formuna işlenemedi.</div>'; $("cfBtn").style.display="none"; return; }
   $("cfAlt").innerHTML=cfAlt(w);
-  $("cfBtn").onclick=()=>{ $("cfT").style.display=""; $("cfBtn").style.display="none"; cfTalimat(w); };
+  
   const gonder=()=>{ const d=w.document, pc=d.getElementById("pencad"), rf=d.getElementById("ref");
     pc.value=$("cfPc").value; if(pc.value!=="evet") $("cfRef").value="";
     rf.value=$("cfRef").value; rf.dispatchEvent(new w.Event("input",{bubbles:true})); w.refUpd(); cfTalimat(w); };
-  $("cfPc").addEventListener("change",gonder); $("cfRef").addEventListener("input",gonder);
+  const _pf=cfPencadBul(r); $("cfPc").value=_pf?"evet":"hayir"; $("cfRef").value=_pf?String(_pf):""; $("cfPc").disabled=true; $("cfRef").disabled=true; /* CFO-PENCAD-OTO */
+  $("cfBtn").onclick=()=>{ $("cfT").style.display=""; $("cfBtn").style.display="none"; gonder(); };
 }
 document.getElementById("res").addEventListener("contextmenu",e=>{ const tr=e.target.closest("tbody tr[data-i]"); if(!tr) return;
   const r=(window._ROWS||[])[+tr.getAttribute("data-i")]; if(!r) return; e.preventDefault(); cfAc(r); });
