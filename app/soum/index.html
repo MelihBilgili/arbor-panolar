@@ -2725,7 +2725,7 @@ function csCiz(){ const el=$("camSecim"); if(!el) return; const D=csD(), h=D.h;
   el.querySelectorAll("[data-csalt]").forEach(sp=>sp.onclick=()=>{ const i=+sp.dataset.csalt, r=R[i], k=el.querySelector('[data-csalts="'+i+'"]'); if(!r||r.aday.length<2||!k) return;
     if(k.style.display!=="none"){ k.style.display="none"; return; }
     k.innerHTML='<select size="'+Math.min(8,r.aday.length)+'" style="margin-top:4px;max-width:100%;font-size:12px">'+r.aday.map((a,j)=>'<option value="'+j+'"'+(j===r.sec?' selected':'')+(a.s?' style="color:#1565c0;font-weight:600"':'')+'>'+esc(a.c)+(a.s?' (sertifikalı)':'')+' — Ug '+fN(a.ug,2)+' · '+(isFinite(a.fy)?fN(a.fy,2)+' €/m²':'fiyat yok')+'</option>').join("")+'</select>';
-    k.style.display=""; const s=k.querySelector("select"); s.focus(); s.onchange=()=>{ r.sec=+s.value; r.secAd=(r.aday[r.sec]||{}).c||null; csCiz(); }; }); } /* SOUM-261207-MKB51-SEC: elle seçilen alternatif cam kaydedilir */
+    k.style.display=""; const s=k.querySelector("select"); s.focus(); s.onchange=()=>{ r.sec=+s.value; r.secAd=(r.aday[r.sec]||{}).c||null; CS_OTO_BEKLE=true; /* CFO-TALEP-SOUM */ csCiz(); }; }); } /* SOUM-261207-MKB51-SEC: elle seçilen alternatif cam kaydedilir */
 /* SOUM-261130-MKB23-CAMONAY (30.11.2026, Melike Başaran; Melih: teklif.form@ okuma politikası teklif_form_read): Cam Seçimi'nde önerilen camın yanında Ürün Konfigürasyonu
    «Cam fiyatı ve talimat» onay durumu — cam_fiyat_onay'da aynı kombinasyonun (aynı seri varsa o) en yeni kaydı: pencad/hesaplanan → «Cam onaylandı», bekliyor → «Cam onay bekleniyor»;
    kayıt yoksa ya da yenilendi ise ibare yok. Önbellek 60 sn; sağ tık penceresi kapanınca yenilenir. */
@@ -2741,7 +2741,28 @@ async function csOnayCiz(el){ const D=csD(), R=D.sonuc&&D.sonuc.satir||[]; if(!R
     let ok=!!o&&(o.durum==="pencad"||o.durum==="hesaplanan"), bk=!!o&&o.durum==="bekliyor";
     if(ok||bk){ r.onay=ok?"ok":"bk"; r.onayCam=x.c; } else if(r.onay&&r.onayCam===x.c){ ok=r.onay==="ok"; bk=r.onay==="bk"; }
     if(!ok&&!bk) return;
-    sp.innerHTML=' <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;'+(ok?'background:#e3f4e8;color:#1f6b45':'background:#fff1dc;color:#9a5a00')+'">'+(ok?'Onaylandı':'Onay bekliyor')+'</span>'; }); } /* SOUM-261207-MKB51-ONAY */
+    sp.innerHTML=' <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:11px;font-weight:600;'+(ok?'background:#e3f4e8;color:#1f6b45':'background:#fff1dc;color:#9a5a00')+'">'+(ok?'Onaylandı':'Onay bekliyor')+'</span>'; }); if(CS_OTO_BEKLE){ CS_OTO_BEKLE=false; csOtoTalep(); } /* CFO-TALEP-SOUM */ } /* SOUM-261207-MKB51-ONAY */
+/* CFO-TALEP-SOUM (09.12.2026, Melih «B»): Cam Seçimi bitince (ya da alternatif cam seçilince) önerilen her cam için onay kaydı (bekliyor/pencad/hesaplanan) yoksa
+   Ürün Konfigürasyonu'nun cam fiyat talimatı gizli çerçevede kendiliğinden çalışır; «Onaysız Kullanmayınız» çıkarsa onay talebi otomatik gider (sağ tık gerekmez, CFO-TALEP-OTO + CFO-PENCAD-OTO).
+   Camlar sırayla işlenir (her biri ~6 sn); kullanıcı o sırada sağ tıkla pencere açarsa onun penceresi kapatılmaz. Talep sahibi Teklif Hazırlama oturumundaki kişi. */
+let CS_OTO_BEKLE=false, CS_OTO_IS=false; const CS_OTO_YAPILDI=new Set();
+async function csOtoTalep(){ if(CS_OTO_IS) return; CS_OTO_IS=true;
+  try{ const D=csD(), R=D.sonuc&&D.sonuc.satir||[]; if(!R.length) return; CS_ONAY=null; const L=await csOnayYukle(); let w=null, n=0;
+    for(let i=0;i<R.length;i++){ const r0=R[i], x=r0&&r0.aday&&r0.aday[r0.sec], c=D.camlar[i]; if(!x||!c) continue;
+      const k=csOnayAd(x.c), key=k+"|"+x.ug+"|"+String((c.h&&c.h.seri)||"").toLowerCase(); if(CS_OTO_YAPILDI.has(key)) continue;
+      if(L.some(o=>csOnayAd(o.komb)===k&&(o.durum==="bekliyor"||o.durum==="pencad"||o.durum==="hesaplanan"))){ CS_OTO_YAPILDI.add(key); continue; }
+      if(!w){ try{ w=await csCerceve(); }catch(e){ return; } }
+      if(w.document.getElementById("cfPop")) return;
+      try{ csAdaylar(w,c.h,D.arWe!==false,csKfDeger("g")==null&&!String(c.h.g||"").trim()); }catch(e){ console.warn(e); }
+      const ad0=C=>String(C.c||C.komb||"").split(", Ug=")[0], Lr=(w._SRT||[]).filter(r=>r&&r.ok&&r.C), r=Lr.find(r=>ad0(r.C)===x.c&&r.C.ug===x.ug)||Lr.find(r=>ad0(r.C)===x.c);
+      if(!r||typeof w.cfAc!=="function") continue;
+      CS_OTO_YAPILDI.add(key); n++; durum("Cam fiyat onayı kontrol ediliyor ("+n+")…");
+      try{ await w.cfAc(r); }catch(e){ console.warn(e); continue; }
+      await new Promise(z=>setTimeout(z,6000));
+      try{ if(w._CFR===r&&w.document.getElementById("cfPop")&&w.frameElement.style.visibility!=="visible") w.cfKapat(); }catch(e){} }
+    if(n){ durum(""); CS_ONAY=null; try{ csCiz(); }catch(e){} }
+  }catch(e){ console.warn(e); } finally { CS_OTO_IS=false; } }
+
 /* SOUM-261130-MKB22-CAMFIYAT (30.11.2026, Melike Başaran; ONAY-MKB-OTO): Cam Seçimi'nde önerilen camın üstüne sağ tık → Ürün Konfigürasyonu'ndaki
    «Cam fiyatı ve talimat» penceresi (3 alternatif + «Fiyat kullanım talimatı al», Pencad/referans fiyat, onay talebi kuralları). Tek kaynak: gizli çerçevedeki Ürün Konfigürasyonu'nun
    kendi cfAc()'si; pencere açıkken çerçeve tam ekran (yalnız #cfPop görünür) gösterilir, pencere kapanınca yeniden gizlenir. */
@@ -2762,7 +2783,7 @@ function csCerceve(){ if(CS_P) return CS_P;
     let hm=t.replace(/<script>\/\* SERT-YENILE \*\/[\s\S]*?<\/script>/,"");
     const a=hm.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>'), b=hm.indexOf('<script type="text/plain" id="arbmain">');
     if(a<0||b<a) throw new Error("Ürün Konfigürasyonu sayfası çözülemedi");
-    hm=hm.slice(0,a)+'<script>var ARB_ACTIVE=parent.ARB_ACTIVE, ARB_GATE_SB=ARB_ACTIVE, ARB_EMAIL="int@arbor.com.tr"; addEventListener("DOMContentLoaded",function(){ (0,eval)(document.getElementById("arbmain").textContent.replace("const TAVAN=400","window._SRT=ok.slice(); const TAVAN=400")+";window.__cs={get CAMM(){return CAMM},get LISTE(){return LISTE}};"); }); /* SOUM-261130-MKB20B: let CAMM/LISTE dolaylı eval kapsamında kalıyordu; __cs ile dışarı açılır */<\/script>'+hm.slice(b);
+    hm=hm.slice(0,a)+'<script>var ARB_ACTIVE=parent.ARB_ACTIVE, ARB_GATE_SB=ARB_ACTIVE, ARB_EMAIL="int@arbor.com.tr"; addEventListener("DOMContentLoaded",function(){ (0,eval)(document.getElementById("arbmain").textContent.replace("const TAVAN=400","window._SRT=ok.slice(); const TAVAN=400").replace("const CFO_KISI=()=>{","const CFO_KISI=()=>{ try{ const pk=parent.ARB_KISI_AL&&parent.ARB_KISI_AL(parent.ARB_EMAIL); if(pk&&pk.kod) return {kod:pk.kod,ad:pk.ad}; }catch(e){} /* CFO-TALEP-SOUM */")+";window.__cs={get CAMM(){return CAMM},get LISTE(){return LISTE}};"); }); /* SOUM-261130-MKB20B: let CAMM/LISTE dolaylı eval kapsamında kalıyordu; __cs ile dışarı açılır */<\/script>'+hm.slice(b);
     const f=document.createElement("iframe"); f.setAttribute("aria-hidden","true"); f.tabIndex=-1; f.style.cssText="position:absolute;left:-10000px;top:0;width:1200px;height:800px;visibility:hidden;border:0";
     document.body.appendChild(f); f.srcdoc=hm;
     const w=await new Promise((ok,no)=>{ const t0=Date.now(); const bak=()=>{ let r=false; try{ r=f.contentWindow.eval("!!window.__cs&&!!__cs.CAMM&&!!__cs.LISTE&&__cs.LISTE.length>0&&typeof ciz==='function'"); }catch(e){}
@@ -2800,7 +2821,7 @@ function csNeden(w,h,arWe,solarYok){ const E=[], ad={uw:"Uw",ug:"Ug",db:"Ürün 
   if(!E.length&&h.seri){ const n=csAdaylar(w,Object.assign({},h,{seri:""}),arWe,solarYok).length; if(n) return h.seri+" serisinde uygun cam yok; seri «Hepsi» iken "+n+" cam var"; }
   if(!E.length) return "tek bir hedef kaldırılınca da cam çıkmıyor; hedefler birlikte karşılanamıyor";
   return E.map(([k,n,m])=>m?m:k==="db"&&h.seri?ad[k]+" ≥ "+h[k]+" dB engelliyor: "+h.seri+" serisinde bu değeri belgeleyen ürün akustik sertifikası yok (hedef kaldırılınca "+n+" cam var)":ad[k]+" hedefi engelliyor (kaldırılınca "+n+" cam var)").join("; "); }
-async function csBitir(el){ const D=csD(), dur=el.querySelector("[data-csdur]"); if(!D.camlar.length) return;
+async function csBitir(el){ CS_OTO_BEKLE=true; /* CFO-TALEP-SOUM */ const D=csD(), dur=el.querySelector("[data-csdur]"); if(!D.camlar.length) return;
   if(D.sertsiz&&!String(D.sertNot||"").trim()){ const n=el.querySelector("[data-cssertnot]"); if(n){ n.style.outline="2px solid #b00020"; n.focus(); } durum("«Sertifikasız camı kullanma sebebiniz nedir?» alanını doldurunuz.","hata"); return; } /* SOUM-261208-MKB53-SERTSIZ: zorunlu not */ const ESKI_SEC=((D.sonuc&&D.sonuc.satir)||[]).map(r=>r&&r.secAd?{c:r.secAd,onay:r.onay,onayCam:r.onayCam}:null); /* SOUM-261207-MKB51-SEC */
   dur.textContent="Ürün Konfigürasyonu verisi yükleniyor…"; let w;
   try{ w=await csCerceve(); }catch(e){ dur.textContent=""; durum("Cam Seçimi: "+esc(e.message||e),"hata"); return; }
