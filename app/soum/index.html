@@ -1591,7 +1591,7 @@ function ydId(){ return (S.ydSec&&S.ydSec.id)||S.ydIdK||null; }
 function ydZorunlu(){ if(ydId()) return true; durum("Teklif yalnız YD Satış 1/2'deki bir proje satırı için hazırlanabilir. Açılan listeden projeyi seçiniz; listede yoksa önce YD Satış formunda proje satırını açtırınız.","hata"); ydSecAc(); return false; }
 /* SOUM-261118-NGKORU (18.11.2026, Melike Başaran): kayıtlı/devam eden formda (pozlar dolu) aynı proje yeniden seçilirse (ör. Pencad'i yeniden okumak için) not görselleri, Sayım ve Proje bilgileri silinmez;
    yalnız yeni ya da farklı proje seçiminde sıfırlanır. YD seçimi Formu kaydet JSON'una (ydSec) girer, Formu aç ile geri gelir. */
-function ydSifir(id){ const ayni=((S.poz&&S.poz.length)||(S.kaynak&&S.kaynak.pnSadece))&&(S.ydSec?String(S.ydSec.id)===String(id):true); /* SOUM-261130-MKB19 */ if(ayni) return; S.kf=null; S.sayim=[]; S.notGorsel={notlar:[],etut:[]}; S.camSecim=null; try{ csCiz(); }catch(e){} /* SOUM-261130-MKB20 */ }
+function ydSifir(id){ const ayni=((S.poz&&S.poz.length)||(S.kaynak&&S.kaynak.pnSadece))&&(S.ydSec?String(S.ydSec.id)===String(id):true); /* SOUM-261130-MKB19 */ if(ayni) return; S.kf=null; S.kfSon={}; /* SOUM-261210-MKB54-MONT */ S.sayim=[]; S.notGorsel={notlar:[],etut:[]}; S.camSecim=null; try{ csCiz(); }catch(e){} /* SOUM-261130-MKB20 */ }
 async function ydSecAc(){
   let L=[]; try{ const q=await SB.rpc("soum_yd_bekleyen"); if(!q.error) L=q.data||[]; }catch(e){}
   const ov=document.createElement("div"); ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:10003";
@@ -2076,6 +2076,7 @@ function formYukle(J){ const X=J.S||{};
   Object.keys(J.alan||{}).forEach(id=>{ const e=$(id), a=J.alan[id]; if(!e||!a) return; e.value=a.v; if(a.e) e.dataset.elle=a.e; else delete e.dataset.elle; });
   FORM_GRUP.forEach(g=>{ const L=(J.grup||{})[g]||[]; document.querySelectorAll("#"+g+" input").forEach(x=>x.checked=L.includes(x.value)); });
   { const P=$("iskPanel"); if(P){ P.dataset.acik=""; P.dataset.anah=""; } $("f_kat").readOnly=false; } /* SOUM-ISK-ONAY */
+  S.kfSon={}; kfForm(true); /* SOUM-261210-MKB54-MONT */
   enGoster(); revGoster(); pozCiz(); hesapla(); notDoldur(); pnotCiz(); dipCiz(); iskKontrol(); }
 $("arsivBas").onclick=()=>{ const ic=$("arsivIc"), ac=ic.style.display==="none"; ic.style.display=ac?"":"none"; $("arsivBas").firstChild.textContent=(ac?"▾":"▸")+" Teklif arşivi "; if(ac&&!ARSIV.length) arsivYukle(); };
 $("arsivYenile").onclick=arsivYukle; $("arsivAra").oninput=arsivCiz;
@@ -2341,7 +2342,8 @@ function kfVr(o){ if(o.vr_var==="Yok") return "Yok"; /* SOUM-261118-SAYIMPOZ: Pa
 function kfVrIlk(K,ilk){ if(K.vr_var) return K.vr_var; if(KF[7][1].some(([,id])=>String(ilk(id)||"").trim())) return "Var"; return /^\s*(yok|non|no|-)?\s*$/i.test(String(ilk("pn_vr")||""))?"Yok":"Var"; } /* SOUM-261118-SAYIMPOZ */
 /* SOUM-261120-MKB2-PB (20.11.2026, Melike Başaran): Proje bilgilerine girilen değerler formun ilgili alanlarını da doldurur — Proje ismi → Proje, Firma → Firma,
    Bina durumu → Renovasyon (Renovasyon = Evet, Yeni Bina = Hayır), Montaj tipi → Montaj (Montaj dahil değil = Hariç, diğerleri Dahil) ve Dış montaj → Dışarıdan montaj Evet */
-function kfForm(){ const K=S.kf; if(!K) return; let d=0; const set=(id,v)=>{ const e=$(id); if(!e||v==null||String(e.value)===String(v)) return; if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===String(v))) return; e.value=v; d=1; };
+/* SOUM-261210-MKB54-MONT (10.12.2026, Melike Başaran): Proje bilgilerindeki değer forma yalnız o değer DEĞİŞTİĞİNDE yazılır (S.kfSon); kullanıcı sonradan Montaj Hariç vb. seçerse her kfUygula'da ezilmez; kayıtlı form açılınca o anki değerler uygulanmış sayılır */
+function kfForm(kayit){ const K=S.kf; if(!K) return; let d=0; S.kfSon=S.kfSon||{}; const set=(id,v)=>{ if(v==null) return; const sv=String(v); if(kayit||S.kfSon[id]===sv){ S.kfSon[id]=sv; return; } S.kfSon[id]=sv; const e=$(id); if(!e||String(e.value)===sv) return; if(e.tagName==="SELECT"&&![...e.options].some(o=>o.value===String(v))) return; e.value=v; d=1; };
   if(K.pn_proje&&!S.ydSec) set("f_proje",String(K.pn_proje).toUpperCase()); if(K.pn_firma&&!S.ydSec) set("f_firma",K.pn_firma);
   if(K.pn_bina) set("f_reno",K.pn_bina==="Renovasyon"?"1":K.pn_bina==="Yeni Bina"?"0":null);
   if(K.pn_pose){ set("f_mont",K.pn_pose==="Montaj dahil değil"?"0":"1"); if(K.pn_pose==="Dış montaj") set("f_disi","1"); }
