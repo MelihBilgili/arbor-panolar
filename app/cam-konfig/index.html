@@ -495,10 +495,12 @@ function cfPencadBul(r){ const L=window._LST||(typeof CAMM!=="undefined"&&CAMM&&
   const nk=s=>String(s||"").split("|||")[0].split(", Ug=")[0].toLowerCase().replace(/akustik/g,"acoustic").replace(/\bar\s*we\b/g,"ar-we").replace(/\btemper(?:ed|li)?\b/g,"temper").replace(/[\s,]/g,"");
   const ugOf=x=>{ const v=x.ug!=null&&x.ug!==""?+x.ug:(/Ug=\s*([\d,.]+)/.exec(String(x.kombinasyon||""))||[])[1]; return v==null||v===""?null:+String(v).replace(",","."); };
   const sat=x=>{ const v=+x.satis_eur; return v>0?v:null; };
-  if(C.komb){ const e=L.find(x=>String(x.kombinasyon||"")===String(C.komb)); if(e) return sat(e); }
+  /* CFO-PENCAD-REF (10.12.2026, Melih): eşleşen Pencad satırının stok referansı window._CFPC'ye yazılır; pencerede gösterilir, onay talebiyle gider */
+  const ref=e=>{ window._CFPC=e?{stok:String(e.stok_kodu||"").trim()||null,ad:e.kombinasyon||null}:null; return e?sat(e):null; }; window._CFPC=null;
+  if(C.komb){ const e=L.find(x=>String(x.kombinasyon||"")===String(C.komb)&&sat(x)); if(e) return ref(e); }
   const ad=nk(C.c||C.komb), ug=C.ug==null?null:+C.ug; if(!ad) return null;
   const A=L.filter(x=>nk(x.kombinasyon)===ad&&(ug==null||ugOf(x)==null||Math.abs(ugOf(x)-ug)<0.001));
-  const s=A.map(sat).filter(v=>v); return s.length?s[0]:null; }
+  const e=A.find(x=>sat(x)); return ref(e||null); }
 function cfKapat(){ const p=$("cfPop"); if(p) p.remove(); }
 async function cfAc(r){
   cfKapat();
@@ -521,6 +523,7 @@ async function cfAc(r){
     pc.value=$("cfPc").value; if(pc.value!=="evet") $("cfRef").value="";
     rf.value=$("cfRef").value; rf.dispatchEvent(new w.Event("input",{bubbles:true})); w.refUpd(); cfTalimat(w); };
   const _pf=cfPencadBul(r); $("cfPc").value=_pf?"evet":"hayir"; $("cfRef").value=_pf?String(_pf):""; $("cfPc").disabled=true; $("cfRef").disabled=true; /* CFO-PENCAD-OTO */
+  { const pr=document.createElement("div"); pr.id="cfPRef"; pr.style.cssText="margin:6px 0 2px;color:#cfe0f0;font-size:12.5px"; const P_=window._CFPC; pr.innerHTML=P_&&P_.stok?("Pencad cam referansı: <b>"+esc(P_.stok)+"</b> · "+esc(P_.ad||"")):"Pencad cam referansı: <b>listede yok</b>"; const T_=$("cfT"); if(T_) T_.insertBefore(pr,T_.firstChild); } /* CFO-PENCAD-REF */
   $("cfBtn").onclick=()=>{ $("cfT").style.display=""; $("cfBtn").style.display="none"; gonder(); }; if(!window._CFONAY){ $("cfT").style.display=""; $("cfBtn").style.display="none"; gonder(); } /* CFO-TALEP-OTO (09.12.2026, Melih): talimat ve gerekirse onay talebi pencere açılınca kendiliğinden; kullanıcı düğmeye basmaz */
 }
 document.getElementById("res").addEventListener("contextmenu",e=>{ const tr=e.target.closest("tbody tr[data-i]"); if(!tr) return;

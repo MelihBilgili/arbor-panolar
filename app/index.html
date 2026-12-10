@@ -1035,7 +1035,7 @@ async function grNot(){
    "Pencad Fiyatını Onayla" / "Hesaplanan Fiyatı Onayla" → durum pencad/hesaplanan; talep edenin formunda "Cam Fiyat Onayınız Var" belirir. */
 async function grCfo(){
   const b=grEl("gr-cfo"); if(!b) return;
-  const {data,error}=await sb.from("cam_fiyat_onay").select("id,created_at,kisi_kod,kisi_ad,seri,komb,birim,pencad,fark,mesaj,pencere").eq("durum","bekliyor").order("id");
+  const {data,error}=await sb.from("cam_fiyat_onay").select("id,created_at,kisi_kod,kisi_ad,seri,komb,birim,pencad,fark,mesaj,pencere,pencad_stok,pencad_ad").eq("durum","bekliyor").order("id");
   const L=error?[]:(data||[]);
   /* CFO-AD-KIYAS: Pencad adı stok kodundan */try{ const sk=[...new Set(L.map(o=>(String(o.mesaj||"").match(/Pencad cam listesi: stok ([^,\s]+)/)||[])[1]).filter(Boolean))]; if(sk.length){ const {data:pc}=await sb.from("pencad_cam").select("stok_kodu,kombinasyon").in("stok_kodu",sk); const A={}; (pc||[]).forEach(r=>A[r.stok_kodu]=r.kombinasyon); L.forEach(o=>{ const s=(String(o.mesaj||"").match(/Pencad cam listesi: stok ([^,\s]+)/)||[])[1]; if(s&&A[s]) o.pencad_ad=A[s]; }); } }catch(e){}
   b.disabled=!L.length; b.classList.toggle("gr-onc-var",L.length>0);
@@ -1100,7 +1100,7 @@ function cfoAc(L){
   let p=document.getElementById("cfoPop"); if(p) p.remove();
   p=document.createElement("div"); p.id="cfoPop";
   p.innerHTML='<div class="cfoK"><div class="cfoH"><b>Cam Fiyat Onayı</b><button class="cfoX" title="Kapat">✕</button></div>'
-    +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><div class="cfoT">'/* CFO-AD-TEK (30.11.2026, Melih): talep edilen / Pencad / model (= fiyatlanan) adı yalnız Model hesabı üstündeki Kombinasyon satırında; CFO-TALEP-CAM talep adı orada */+'<div class="cfoM">'+(fmt3(o)||fmt(o))+'</div></div><div class="cfoB"><button data-k="pencad">Pencad Fiyatını Onayla ('+tr2(o.pencad)+' €/m²)</button>'
+    +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><div class="cfoT">'/* CFO-AD-TEK (30.11.2026, Melih): talep edilen / Pencad / model (= fiyatlanan) adı yalnız Model hesabı üstündeki Kombinasyon satırında; CFO-TALEP-CAM talep adı orada */+'<div class="cfoM">'+'<div class="cfoRef" style="margin:0 0 6px;font-size:12.5px;color:#16324f">Pencad cam referansı: '+(o.pencad_stok?'<b>'+esc(o.pencad_stok)+'</b> · '+esc(o.pencad_ad||""):'<b>listede yok</b> (stok açılacak)')+'</div>'/* CFO-PENCAD-REF */+(fmt3(o)||fmt(o))+'</div></div><div class="cfoB"><button data-k="pencad">Pencad Fiyatını Onayla ('+tr2(o.pencad)+' €/m²)</button>'
       /* CFO-HESAP-YOK (10.11.2026, Melih): "Hesaplanan Fiyatı Onayla" seçeneği kaldırıldı */+'<button data-k="yenilendi">Pencad Fiyatını Yenile</button><span class="cfoS"></span></div></div>'/* CFO-PENCAD-YENILE */).join("")+'</div>';
   document.body.appendChild(p);
   /* CAM-FIYAT-ONAY-PENCERE: talep anındaki fiyat penceresi, betiksiz iframe'de aynen */
@@ -1125,7 +1125,15 @@ function cfoAc(L){
     else ({error}=await sb.from("cam_fiyat_onay").update({durum:bt.dataset.k,karar_at:new Date().toISOString()}).eq("id",id).eq("durum","bekliyor"));
     if(error){ S.textContent="KAYDEDİLEMEDİ: "+error.message; R.querySelectorAll("button").forEach(x=>x.disabled=false); return; }
     if(yv!==null){ const ys=R.querySelector(".cfoYI"); if(ys) ys.disabled=true;
-      S.textContent="Pencad fiyatı yenilendi: "+tr2(yv)+" €/m²"+(yr&&yr.stok?" (stok "+yr.stok+"; Pencad'e Salı/Perşembe 20:00 girişinde yazılacak)":" (Pencad listesinde stok yok; Pencad'de stok açılacak)"); }
+      /* CFO-PENCAD-HEMEN (10.12.2026, Melih): Kaydet'te fiyat Pencad'e API ile hemen yazılır (edge pencad-api fiyat_yaz: PUT PriceLists/6263/Prices + doğrulama),
+         yazılınca talep sahibine mail gider; yazılamazsa kuyrukta kalır, Salı/Perşembe görevi yeniden dener */
+      if(yr&&yr.stok){ S.textContent="Pencad'e yazılıyor: stok "+yr.stok+" → "+tr2(yv)+" €/m²…";
+        try{ const {data:pw,error:pe}=await sb.functions.invoke("pencad-api",{body:{islem:"fiyat_yaz",kuyruk_id:yr.kuyruk}});
+          const r0=pw&&pw.sonuc&&pw.sonuc[0];
+          if(pe||!pw||!pw.ok||!r0||!r0.ok) throw new Error((r0&&r0.hata)||(pw&&pw.hata)||(pe&&pe.message)||"bilinmeyen hata");
+          S.textContent="Pencad'e yazıldı: stok "+yr.stok+" satış "+tr2(yv)+" €/m², maliyet "+tr2(yr.maliyet)+" €/m²"+(r0.bildirim?" · "+r0.bildirim:"");
+        }catch(e2){ S.textContent="Fiyat kaydedildi ama Pencad'e yazılamadı ("+e2.message+"); Salı/Perşembe görevi yeniden deneyecek."; } }
+      else S.textContent="Pencad fiyatı kaydedildi: "+tr2(yv)+" €/m² (Pencad listesinde stok yok; Pencad'de stok açılacak)"; }
     else S.textContent="Onaylandı: "+(bt.dataset.k==="pencad"?"Pencad fiyatı":"Hesaplanan fiyat");
     L=L.filter(o=>o.id!==id);
     if(!L.length){ const g=grEl("gr-cfo"); if(g){ g.disabled=true; g.classList.remove("gr-onc-var"); g.textContent="Cam Fiyat Onayı Ver"; } setTimeout(kapat,2500); } });
