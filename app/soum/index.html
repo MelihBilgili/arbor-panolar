@@ -1665,17 +1665,18 @@ async function pcPdf(R,ortam){ ortam=ortam||{};
     else if(ws.every(w=>w===ws[0])){ const dh=[...new Set(hs)]; H=dh.reduce((t,v)=>t+v,0); W=ws[0]*Math.max(1,Math.round(a.length/dh.length)); }
     else { const mh=Math.max(...hs), ana=a.filter(x=>+x.height===mh), yan=a.filter(x=>+x.height!==mh); const yh=yan.reduce((t,x)=>t+(+x.height||0),0);
       W=ana.reduce((t,x)=>t+(+x.width||0),0)+(yh>mh*1.02?yan.reduce((t,x)=>t+(+x.width||0),0):Math.max(0,...yan.map(x=>+x.width||0))); H=mh; }
+    if(+p0.combinedWidth>0&&+p0.combinedHeight>0){ W=+p0.combinedWidth; H=+p0.combinedHeight; } /* SOUM-261210-PCAPI-ABT: ABT birleşik dış ölçü (combinedWidth/Height; ara kayıt payı dahil, 11525 poz 9/19 +80 mm) — varsa tahmin yerine */
     const adlar=[...new Set(a.map(x=>String(x.name||"").trim()).filter(Boolean))];
     return Object.assign({},p0,{width:W,height:H,name:adlar.join(","),unitPrice:a.reduce((t,x)=>t+(+x.unitPrice||0),0),amount:a.reduce((t,x)=>t+(+x.amount||0),0),
-      mats:[...new Set([].concat(...a.map(x=>x.mats||[])))],items:[].concat(...a.map(x=>x.items||[])),openings:[...new Set(a.map(x=>String(x.openings||"").trim()).filter(Boolean))].join(", "),
+      mats:[...new Set([].concat(...a.map(x=>x.mats||[])))],hasShutter:a.some(x=>x.hasShutter===true)?true:(a.every(x=>x.hasShutter===false)?false:null),shutterType:a.map(x=>x.shutterType).find(Boolean)||null,shutterControl:a.map(x=>x.shutterControl).find(Boolean)||null,items:[].concat(...a.map(x=>x.items||[])),openings:[...new Set(a.map(x=>String(x.openings||"").trim()).filter(Boolean))].join(", "),
       remarks:[...new Set(a.map(x=>String(x.remarks||"").trim()).filter(Boolean))].join(" / "),kombine:a.length}); });
   let Y=206, adetTop=0, alanTop=0; const gorPoz=new Set();
   for(const p of POZ){
     let img=null; try{ img=ortam.img?ortam.img(p):await pcSvgPng(p.image); }catch(e){ img=null; }
     const piece=+p.piece||1, alan=(+p.width||0)*(+p.height||0)/1e6*piece; alanTop+=alan;
     if(!gorPoz.has(p.poseNo)){ gorPoz.add(p.poseNo); adetTop+=piece*(p.kombine||1); } /* Pencad Doğrama Adeti kombine parçaları ayrı sayar (11525: 7.366) */
-    const lab=[["Alan:",alan.toFixed(3)+" m²"],["Ağaç Türü:",p.frameColor||""],["Cam:",String(p.glass||"").trim()],["Açılım:",String(p.openings||"").trim()],
-      ["Panjur:",(p.mats||[]).some(m=>PCAPI.PANJUR.includes(+m))?"Var":"Yok"],["Açıklama:",String(p.remarks||"").trim()]].filter(l=>l[1]);
+    const lab=[["Alan:",alan.toFixed(3)+" m²"],["Ağaç Türü:",p.woodType||p.frameColor||""],["Cam:",String(p.glass||"").trim()],["Açılım:",String(p.openings||"").trim()],
+      ["Panjur:",(typeof p.hasShutter==="boolean"?p.hasShutter:(p.mats||[]).some(m=>PCAPI.PANJUR.includes(+m)))?"Var":"Yok"]/* SOUM-261210-PCAPI-ABT: hasShutter (yoksa malzeme türü) */,["Açıklama:",String(p.remarks||"").trim()]].filter(l=>l[1]);
     d.setFont("ArbPdf","normal"); d.setFontSize(10);
     const L=lab.map(l=>[l[0],d.splitTextToSize(l[1],104)]), nSat=L.reduce((a,l)=>a+l[1].length,0);
     const iW=178, iH=img?Math.min(190,iW*img.h/img.w):0, BH=Math.max(176,62+nSat*12,52+iH+8);
@@ -1702,9 +1703,9 @@ async function pcPdf(R,ortam){ ortam=ortam||{};
     ex.forEach(e=>{ T(e.k,48,Y,8.2); T(String(e.ad||e.k).slice(0,30),152,Y,8.2); T(pcMik(e.m),309,Y,8.2); T(e.b,345,Y,8.2); T(pcEur(e.f),372,Y,8.2); T(pcEur(e.t),412,Y,8.2); T("0",477,Y,8.2); T(pcEur(e.t),511,Y,8.2); Y+=12; });
     T("Toplam : "+pcEur(ex.reduce((a,e)=>a+e.t,0)),466,Y,8.2,1); Y+=14; }
   Y+=6;
-  const net=POZ.reduce((a,p)=>a+(+p.amount||0),0)+ex.reduce((a,e)=>a+e.t,0), brt=+q.totalAmount||0; /* totalAmount KDV dahil (11525: 9.986.551,89 × 1,2) */
+  const net=+q.netAmount>0?+q.netAmount:POZ.reduce((a,p)=>a+(+p.amount||0),0)+ex.reduce((a,e)=>a+e.t,0), brt=+q.totalAmount||0; /* SOUM-261210-PCAPI-ABT: netAmount/taxRate ABT'den */ /* totalAmount KDV dahil (11525: 9.986.551,89 × 1,2) */
   T("TOPLAM:",414,Y,8.2,1); T(pcEur(net),512,Y,8.2);
-  if(brt>net+0.01){ T("KDV ("+Math.round((brt/net-1)*100)+"%):",400,Y+22,8.2,1); T(pcEur(brt-net),512,Y+22,8.2); T("G.Tutar:",404,Y+34,11.2,1); T(pcEur(brt),495,Y+34,11.2); }
+  if(brt>net+0.01){ T("KDV ("+(+q.taxRate>0?+q.taxRate:Math.round((brt/net-1)*100))+"%):",400,Y+22,8.2,1); T(pcEur(brt-net),512,Y+22,8.2); T("G.Tutar:",404,Y+34,11.2,1); T(pcEur(brt),495,Y+34,11.2); }
   T("Poz Adeti: "+gorPoz.size,99,Y,8.2,1);
   T("Doğrama Adeti:",76,Y+10,8.2,1); T(pcTr(adetTop,0),142,Y+10,8.2,1);
   T("Toplam Alan:",229,Y+10,8.2,1); T(pcTr(alanTop,2)+" m²",298,Y+10,8.2,1);
@@ -1722,7 +1723,7 @@ async function pcApiUret(){ const no=String(($("pcNo")||{}).value||"").replace(/
     const f=new File([blob],"Rapor_PenCAD_"+no+".pdf",{type:"application/pdf"});
     S.dosya=S.dosya.filter(x=>x.f.name!==f.name); S.dosya.forEach(x=>{ if(x.rol==="rapor") x.rol="yok"; });
     S.dosya.push({f,rol:"rapor"}); dosyaCiz();
-    const not="PenCAD API · sipariş "+no+" · teklif #"+data.teklif.id+" ("+pcTarih(data.teklif.createDate)+(data.teklifSayisi>1?"; en yenisi, "+data.teklifSayisi+" teklif var":"")+"). Panjur Var/Yok malzeme türünden okunur; butonlu/motorlu panjur, sineklik, havalandırma ve Detaylı Rapor malzeme listesi API'de yok.";
+    const not="PenCAD API · sipariş "+no+" · teklif #"+data.teklif.id+" ("+pcTarih(data.teklif.createDate)+(data.teklifSayisi>1?"; en yenisi, "+data.teklifSayisi+" teklif var":"")+")."; /* SOUM-261210-PCAPI-ABT: panjur/ölçü/net-KDV artık ABT alanlarından */
     if(S.dosya.some(x=>x.rol==="detay")){ durum(esc(not)+" Detaylı Rapor da seçili; <b>Oku</b>'ya basınız.","uyari"); return; }
     await oku(); const e=$("durum"); if(e) e.insertAdjacentHTML("beforeend",'<div class="uy">'+esc(not)+'</div>');
   }catch(e){ console.error(e); durum("PenCAD raporu üretilemedi: "+esc(e.message||e),"hata"); } finally{ if(b) b.disabled=false; } }
