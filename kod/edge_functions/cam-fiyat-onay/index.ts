@@ -1,8 +1,8 @@
 // Supabase Edge Function: cam-fiyat-onay  (06.11.2026, Melih) — marker CAM-FIYAT-ONAY
 // Ürün Konfigürasyonu'nda "Fiyat kullanım talimatı al" sonucu "Onaysız Kullanmayınız" çıkınca form çağırır.
-//  islem "talep"   (cam.form@ / int@): cam_fiyat_onay'a satır + Melih'e WhatsApp (WA-WHAPI 18.11.2026: Whapi.Cloud, sistem_anahtar 'wa_whapi'; CallMeBot kotası bitti).
+//  islem "talep"   (cam.form@ / int@ / teklif.form@): cam_fiyat_onay'a satır + Melih'e WhatsApp (WA-WHAPI 18.11.2026: Whapi.Cloud, sistem_anahtar 'wa_whapi'; CallMeBot kotası bitti).
 //                  Aynı kişi + seri + cam + Pencad fiyatı için bekleyen/kararlı satır varsa yeni satır ve WA yok.
-//  islem "goruldu" (cam.form@ / int@): kullanıcının onay penceresini gördüğünü işaretler.
+//  islem "goruldu" (cam.form@ / int@ / teklif.form@): kullanıcının onay penceresini gördüğünü işaretler.
 // Karar (Pencad / Hesaplanan) app Giriş panosundaki "Cam Fiyat Onayı Ver" düğmesinden doğrudan tabloya yazılır (int@, RLS arb_rw).
 // CAM-FIYAT-ONAY-KISA (13.11.2026, Melih): WA mesajı etiketli satırlara indirildi — seri, yorum cümleleri,
 //   "Fark neden büyük" başlığı ve "Onay: App › Giriş › Cam Fiyat Onayı Ver" satırı kaldırıldı.
@@ -15,6 +15,10 @@
 // CAM-ONAY-GUNCELLE (27.11.2026, Melih, v12): aynı kişi + seri + cam + Pencad fiyatı için BEKLEYEN talep varsa ve formun birim fiyatı
 //   değiştiyse (ör. model düzeltildi) yeni satır açılmaz; bekleyen satır yeni birim/fark/mesajla güncellenir, WhatsApp yeniden gider,
 //   form pencere görüntüsünü yeniden kaydeder (tekrar:false döner). Birim aynıysa eskisi gibi tekrar:true.
+// CAM-ONAY-WA-SADE (04.12.2026, Melih, v14): WhatsApp'a ayrıntı yerine yalnız büyük harfle "CAM FİYAT ONAYI BEKLENİYOR" gider
+//   (yeni ve güncellenen talepte aynı); mesajYaz metni cam_fiyat_onay.mesaj'a yazılmaya devam eder. Geri alma: v13.
+// CAM-ONAY-TEKLIF-FORM (09.12.2026, MKB talebi, v15): Teklif formu (teklif.form@) da onay talebi gönderebilir;
+//   önceden IZIN'de olmadığı için 401 → "Onay talebi iletilemedi (non-2xx)". Geri alma: v14.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const SB = Deno.env.get("SUPABASE_URL") || "";
@@ -26,7 +30,8 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
-const IZIN = ["cam.form@arbor.com.tr", "int@arbor.com.tr"];
+const IZIN = ["cam.form@arbor.com.tr", "int@arbor.com.tr", "teklif.form@arbor.com.tr"]; // CAM-ONAY-TEKLIF-FORM
+const WA_METIN = "CAM FİYAT ONAYI BEKLENİYOR"; // CAM-ONAY-WA-SADE
 
 async function rest(path: string, init: RequestInit = {}) {
   const r = await fetch(`${SB}/rest/v1/${path}`, { ...init, headers: { ...H, ...((init.headers as Record<string, string>) || {}) } });
@@ -183,7 +188,7 @@ serve(async (req) => {
       const sonT = son && son[0] ? new Date(son[0].wa_at).getTime() : 0;
       const at = Math.max(Date.now(), sonT + 5000), gecik = at - Date.now();
       await rest(`cam_fiyat_onay?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ wa_at: new Date(at).toISOString(), wa_durum: gecik > 0 ? "sırada" : "gönderiliyor" }) });
-      const wt = guncelle ? "*Güncellendi* · " + text : text;
+      const wt = WA_METIN; // CAM-ONAY-WA-SADE (04.12.2026): ayrıntı WA'ya gitmez; tabloda (mesaj) ve app'te kalır
       const is = (async () => { if (gecik > 0) await new Promise((r) => setTimeout(r, gecik)); const w = await wa(wt);
         await rest(`cam_fiyat_onay?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ wa_durum: w }) }); })();
       // deno-lint-ignore no-explicit-any
