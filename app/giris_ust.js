@@ -382,7 +382,7 @@ async function selArb(o,el){
     const DS=[alD,odD,ftD(2,"ihracat_fatura"),ftD(3,"arbor_kesilen_fatura"),kyD];
     { /* MK-GRAFIK-BIRLES / GIRIS-GRAFIK-BIRLES: Güncel Alacak ayrı, diğer 4 kutu tek grafikte (MK + Giriş) */
       el.innerHTML=`<div class="gru-boxes">`/* GIRIS-ALACAK-GRAFIK-YOK (10.11.2026): ayrı Güncel Alacak kutusu+grafiği kaldırıldı (Giriş + MK); değer Selectron kartında */
-        +mkart("Selectron",[1,2,3,4,0].map(i=>({ad:K[i][0],pts:sP(i),renk:i===1?"#1f9d55":(i===3?"#2e6da4":(i===0?"#e83e8c":undefined)),sag:false/* GIRIS-SELARB-TEK-EKSEN (15.11.2026, Melih): Giriş'te tek eksen · MK-SELARB-KOPYA (23.11.2026, Melih): MK'da da Giriş'teki kopyası */})),/* SELARB-GON-YESIL · SELARB-FT-SAG · GIRIS-ALACAK-PEMBE (09.11.2026): Güncel Alacak pembe çizgi */[1,2,3,4,0].map(i=>K[i][1]),v=>v==null?"—":money(v)+" €",{hK:1.7,hEk:14,wK:o.grafik==="mk"?1.1:1/* MK-SEL-GENIS (23.11.2026, Melih): MK'da %10 geniş */}/* GRAFIK-ESIT-BOY (23.11.2026, Melih): Prj grafiği ile aynı boy (lejant 6−5 satır) */).replace('class="gru-card gru-mk"','class="gru-box gru-mk gru-o-sel"')+`</div>`;
+        +mkart("Selectron",[1,2,3,4,0].map(i=>({ad:K[i][0],pts:sP(i),det:DS[i],renk:i===1?"#1f9d55":(i===3?"#2e6da4":(i===0?"#e83e8c":undefined)),sag:false/* GIRIS-SELARB-TEK-EKSEN (15.11.2026, Melih): Giriş'te tek eksen · MK-SELARB-KOPYA (23.11.2026, Melih): MK'da da Giriş'teki kopyası */})),/* SELARB-GON-YESIL · SELARB-FT-SAG · GIRIS-ALACAK-PEMBE (09.11.2026): Güncel Alacak pembe çizgi */[1,2,3,4,0].map(i=>K[i][1]),v=>v==null?"—":money(v)+" €",{hK:1.7,hEk:14,wK:o.grafik==="mk"?1.1:1/* MK-SEL-GENIS (23.11.2026, Melih): MK'da %10 geniş */}/* GRAFIK-ESIT-BOY (23.11.2026, Melih): Prj grafiği ile aynı boy (lejant 6−5 satır) */).replace('class="gru-card gru-mk"','class="gru-box gru-mk gru-o-sel"')+`</div>`;
       return; }
     el.innerHTML=`<div class="gru-boxes">${K.map(([a,v],i)=>`<div class="gru-box"><div class="gru-ct">${esc(a)}</div><div class="gru-cv">${v==null?"—":money(v)+" €"}</div>${spark(sP(i))}</div>`).join("")}</div>`;
     return; }
@@ -414,8 +414,14 @@ async function cari(o,el){
     G=[ser(f2,"tarih",ev),ser(o2,"odeme_tarihi",ev),ser(t2,"tarih",r=>Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0)];
   }
   const K=[["Selectron'un Yurt Dışı Birimlerine Kestiği Faturalar",eur(ft),"OE Faaliyet"],["Yurt Dışı Birimlerden Selectron'a Yapılan Ödemeler",eur(od),"ÖB Faaliyet"],["Yurt Dışı Birimlerin müşterilerden yaptığı Tahsilat",thT,"ÖB Faaliyet"]];
+  const cD=[]; /* GRAFIK-AY-DETAY: cari ay kartı — ay içindeki (belge tarihine göre) kayıtlar */
+  if(G){ const tQ=async(tablo,sel,tk,a)=>{ const [b,e]=ayBS(a); const r=await sb.from(tablo).select(sel).gte(tk,b).lt(tk,e).order(tk); if(r.error) throw r.error; return r.data||[]; };
+    cD[0]=detK(o.grafik===true?"Selectron'un yükleme faturaları":"Selectron'un YD birimlerine kestiği faturalar",async a=>{ const L=await tQ("ihracat_fatura","tarih,ft_no,projeler,yd_birim,tutar,para_birimi,tutar_eur","tarih",a); return {ozet:`Ay toplamı: <b>${e2(L.reduce((x,r)=>x+evr(r),0))} €</b> (${L.length} fatura)`,kol:FTKOL,sat:L.map(ftSat),top:topE(L,6),not:"OE Faaliyet formu"}; });
+    cD[1]=detK("YD birimlerden Selectron'a ödemeler",async a=>{ const L=await tQ("sel_odeme","odeme_tarihi,gonderen_banka,alici_banka,yd_birim,tutar,para_birimi,tutar_eur","odeme_tarihi",a); return {ozet:`Ay toplamı: <b>${e2(L.reduce((x,r)=>x+evr(r),0))} €</b> (${L.length} ödeme)`,kol:ODKOL,sat:L.map(odSat),top:topE(L,6),not:"ÖB Faaliyet formu"}; });
+    cD[2]=detK("YD birimlerin müşterilerden tahsilatı",async a=>{ const L=await tQ("ob_tahsilat","tarih,proje,aciklama,tutar,para_birimi,tutar_eur","tarih",a), te=r=>Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0;
+      return {ozet:`Ay toplamı: <b>${e2(L.reduce((x,r)=>x+te(r),0))} €</b> (${L.length} tahsilat)`,kol:[{b:"Tarih"},{b:"Proje",w:1},{b:"Açıklama",w:1},{b:"Tutar",n:1},{b:"Tutar €",n:1}],sat:L.map(r=>[fdate(r.tarih),r.proje||"",r.aciklama||"",tPB(r),e2(te(r))]),top:["Toplam","","","",e2(L.reduce((x,r)=>x+te(r),0))],not:"ÖB Faaliyet formu"}; }); }
   if(G){ /* MK-GRAFIK-BIRLES / GIRIS-GRAFIK-BIRLES + CARI-TEK-GRAFIK (29.10.2026): faturalar + ödemeler + tahsilat tek grafikte */ /* GIRIS-CARI-TAMSAYI (15.11.2026, Melih): Giriş'te bu kartın tutarları tam sayı */
-    el.innerHTML=`<div class="gru-boxes">`+mkart(ay,[{ad:o.grafik===true?"Selectron'un yükleme faturaları":"Selectron'un YD birimlerine kestiği faturalar"/* GIRIS-YUKLEME-FT (15.11.2026, Melih) */,pts:G[0]},{ad:"YD birimlerden Selectron'a ödemeler",pts:G[1]},{ad:"YD birimlerin müşterilerden tahsilatı",pts:G[2]}],[eur(ft),eur(od),thT],o.grafik===true?(v=>v==null?"—":Math.round(v).toLocaleString("tr-TR")+" €"):f,o.grafik===true?{hK:1.7,hEk:46}:{wK:1.1/* MK-CARI-GENIS (23.11.2026, Melih): MK'da 1,25×1,1 geniş · MK-SAG-DAR: sonra %20 dar (1,375×0,8) */}/* GRAFIK-ESIT-BOY: Giriş'te Prj ile aynı boy (lejant 6−3 satır) */).replace('class="gru-card gru-mk"','class="gru-box gru-box3 gru-gr gru-mk gru-o-cari"')+`</div>`;
+    el.innerHTML=`<div class="gru-boxes">`+mkart(ay,[{ad:o.grafik===true?"Selectron'un yükleme faturaları":"Selectron'un YD birimlerine kestiği faturalar"/* GIRIS-YUKLEME-FT (15.11.2026, Melih) */,pts:G[0],det:cD[0]},{ad:"YD birimlerden Selectron'a ödemeler",pts:G[1],det:cD[1]},{ad:"YD birimlerin müşterilerden tahsilatı",pts:G[2],det:cD[2]}],[eur(ft),eur(od),thT],o.grafik===true?(v=>v==null?"—":Math.round(v).toLocaleString("tr-TR")+" €"):f,o.grafik===true?{hK:1.7,hEk:46}:{wK:1.1/* MK-CARI-GENIS (23.11.2026, Melih): MK'da 1,25×1,1 geniş · MK-SAG-DAR: sonra %20 dar (1,375×0,8) */}/* GRAFIK-ESIT-BOY: Giriş'te Prj ile aynı boy (lejant 6−3 satır) */).replace('class="gru-card gru-mk"','class="gru-box gru-box3 gru-gr gru-mk gru-o-cari"')+`</div>`;
     return; }
   el.innerHTML=`<div class="gru-boxes">${K.map(([a,v,kay])=>`<div class="gru-box gru-box3 gru-gr" title="${esc(ay)} · ${kay}"><div class="gru-ct">${esc(a)}</div><div class="gru-cv">${f(v)}</div>${G?bars(G[K.findIndex(k=>k[0]===a)]):""}</div>`).join("")}</div>`;
 }
@@ -427,8 +433,8 @@ async function cari(o,el){
 async function ek(o,el){
   const sb=o.sb, NA=24, today=now(); today.setHours(0,0,0,0);
   const [an,yd,st,es,sa]=await Promise.all([
-    sb.from("musteri_anket").select("puan,yanit_at,durum").eq("durum","Yanıtlandı"),
-    sb.from("satis_yd_akis").select("blok,gelen_tarih,created_at,muhtemel_kaynak_id,talebe_iliskin_notlar,teklif_birimi_notlari"),
+    sb.from("musteri_anket").select("puan,yanit_at,durum,proje,firma").eq("durum","Yanıtlandı"),
+    sb.from("satis_yd_akis").select("blok,proje,musteri,durum,gelen_tarih,created_at,muhtemel_kaynak_id,talebe_iliskin_notlar,teklif_birimi_notlari"),
     sb.from("santiye").select("id,santiye,durum,ilk_kayit,sel_arb_sira"),
     sb.rpc("giris_ek_seri"),
     (async()=>{ let d=[],f=0; for(;;){ const r=await sb.from("sel_arb_snapshot").select("tarih,sira,proje,alacak").order("tarih").order("sira").order("id").range(f,f+999); if(r.error) return r; d=d.concat(r.data||[]); if((r.data||[]).length<1000) return {data:d,error:null}; f+=1000; } })()
@@ -439,19 +445,23 @@ async function ek(o,el){
   const ilkAy=AYS[0].k;
   const kartE=(baslik,S,vals,fmt,opt)=>mkart(baslik,S,vals,fmt,Object.assign({hK:0.75},opt||{}));
   /* 1 · Memnuniyet */
-  const AN=D(an).filter(r=>r.puan!=null&&r.yanit_at).map(r=>({a:String(r.yanit_at).slice(0,7),p:Number(r.puan)})).filter(r=>isFinite(r.p));
+  const AN=D(an).filter(r=>r.puan!=null&&r.yanit_at).map(r=>({a:String(r.yanit_at).slice(0,7),p:Number(r.puan),r})).filter(r=>isFinite(r.p));
   const mAy={}; AN.forEach(r=>{ (mAy[r.a]=mAy[r.a]||[]).push(r.p); });
   const ort=a=>a&&a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const kay=i=>{ const lo=AYS[Math.max(0,i-11)].k, hi=AYS[i].k; return ort(AN.filter(r=>r.a>=lo&&r.a<=hi).map(r=>r.p)); };
   const mS1=AYS.map(m=>({x:m.x,y:ort(mAy[m.k]),cur:m.cur})), mS2=AYS.map((m,i)=>({x:m.x,y:kay(i),cur:m.cur}));
   const son12=AN.filter(r=>r.a>=AYS[NA-11].k);
   const pf=v=>v==null?"—":v.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
-  const k1=AN.length?kartE("Müşteri Memnuniyeti (4 üzerinden)",[{ad:"Aylık ortalama",pts:mS1,renk:"#2e6da4"},{ad:"12 ay kayan ort. ("+son12.length+" anket)",pts:mS2,renk:"#e07b00",kesik:true}],[mS1[NA].y,mS2[NA].y],pf,{birim:" / 4",dec:2}):`<div class="gru-card"><div class="gru-ct">Müşteri Memnuniyeti</div><div class="gru-muted">Veri yok</div></div>`;
+  const memD=kay=>detK(kay?"Müşteri Memnuniyeti — 12 ay kayan ort.":"Müşteri Memnuniyeti — aylık ort.",async ay=>{ const lo=kay?ayKay(ay,-11):ay, L=AN.filter(z=>z.a>=lo&&z.a<=ay).sort((x,y)=>String(x.r.yanit_at).localeCompare(String(y.r.yanit_at))); /* GRAFIK-AY-DETAY */
+    return {ozet:`${kay?"12 ay ("+ayAd(lo)+" – "+ayAd(ay)+")":"Ay"} ortalaması: <b>${pf(ort(L.map(z=>z.p)))}</b> · ${L.length} anket`,kol:[{b:"Yanıt"},{b:"Proje",w:1},{b:"Firma",w:1},{b:"Puan",n:1}],sat:L.map(z=>[fdate(z.r.yanit_at),z.r.proje||"",z.r.firma||"",pf(z.p)]),bos:"Bu dönemde yanıtlanan anket yok"}; });
+  const k1=AN.length?kartE("Müşteri Memnuniyeti (4 üzerinden)",[{ad:"Aylık ortalama",pts:mS1,renk:"#2e6da4",det:memD(false)},{ad:"12 ay kayan ort. ("+son12.length+" anket)",pts:mS2,renk:"#e07b00",kesik:true,det:memD(true)}],[mS1[NA].y,mS2[NA].y],pf,{birim:" / 4",dec:2}):`<div class="gru-card"><div class="gru-ct">Müşteri Memnuniyeti</div><div class="gru-muted">Veri yok</div></div>`;
   /* 2 · İlk temas / revizyon */
   const revMi=r=>!!r.muhtemel_kaynak_id||(String(r.talebe_iliskin_notlar||"")+"\n"+String(r.teklif_birimi_notlari||"")).split(/\r?\n/).some(x=>/^(\d{2}\/\d{2}\/\d{2} [^:]{1,15}: )?Revizyon(\s*—.*)?$/i.test(x.trim()));
   const tI={}, tR={}; D(yd).filter(r=>r.blok==="YD1"||r.blok==="YD2").forEach(r=>{ const a=String(r.gelen_tarih||r.created_at||"").slice(0,7); if(!/^\d{4}-\d{2}$/.test(a)) return; const m=revMi(r)?tR:tI; m[a]=(m[a]||0)+1; });
   const tS1=AYS.map(m=>({x:m.x,y:tI[m.k]||0,cur:m.cur})), tS2=AYS.map(m=>({x:m.x,y:tR[m.k]||0,cur:m.cur}));
-  const k2=kartE("İlk Temas · Revizyon Talebi (adet/ay, YD1+YD2)",[{ad:"İlk temas",pts:tS1,renk:"#2e6da4"},{ad:"Revizyon talebi",pts:tS2,renk:"#e07b00"}],[tS1[NA].y,tS2[NA].y],v=>money(v),{birim:" adet"});
+  const tmD=rev=>detK(rev?"Revizyon talepleri (YD1+YD2)":"İlk temaslar (YD1+YD2)",async ay=>{ const L=D(yd).filter(r=>(r.blok==="YD1"||r.blok==="YD2")&&String(r.gelen_tarih||r.created_at||"").slice(0,7)===ay&&revMi(r)===rev).sort((x,y)=>String(x.gelen_tarih||x.created_at).localeCompare(String(y.gelen_tarih||y.created_at)));
+    return {ozet:`Ay içinde <b>${L.length}</b> adet`,kol:[{b:"Blok"},{b:"Gelen"},{b:"Proje",w:1},{b:"Müşteri",w:1},{b:"Durum"}],sat:L.map(r=>[r.blok,fdate(r.gelen_tarih||r.created_at),r.proje||"",r.musteri||"",r.durum||""])}; });
+  const k2=kartE("İlk Temas · Revizyon Talebi (adet/ay, YD1+YD2)",[{ad:"İlk temas",pts:tS1,renk:"#2e6da4",det:tmD(false)},{ad:"Revizyon talebi",pts:tS2,renk:"#e07b00",det:tmD(true)}],[tS1[NA].y,tS2[NA].y],v=>money(v),{birim:" adet"});
   /* 3 · Tıkanmış proje tutarı */
   const SR=D(st).filter(r=>r.durum!=="Çözüldü"), SA=D(sa);
   const norm=t=>String(t==null?"":t).toLocaleLowerCase("tr").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
@@ -464,15 +474,25 @@ async function ek(o,el){
       keys.forEach(k=>{ const x=saBy[k]; if(x) top+=Number(x.alacak)||0; }); }); return top; };
   const dl=t=>t.slice(8,10)+"."+t.slice(5,7)+"."+t.slice(2,4);
   const kS3=tar.map((t,i)=>({x:dl(t),y:tikOf(t),cur:i===tar.length-1}));
-  const k3=kS3.length?kartE("Tıkanmış Proje Tutarı (€, "+SR.length+" açık)",[{ad:"Arbor SAS alacak",pts:kS3,renk:"#b23a2e"}],[kS3[kS3.length-1].y],v=>money(v)+" €"):`<div class="gru-card"><div class="gru-ct">Tıkanmış Proje Tutarı</div><div class="gru-muted">Veri yok</div></div>`;
+  const tik1=(r,t)=>{ const saBy=byT[t]||{}; if(r.ilk_kayit&&String(r.ilk_kayit).slice(0,10)>t) return 0; let keys=Array.isArray(r.sel_arb_sira)?r.sel_arb_sira.map(Number):[];
+    if(!keys.length){ const kel=norm(r.santiye).split(" ").filter(w=>w.length>=5); if(kel.length) keys=Object.keys(saBy).filter(k=>{ const pw=norm(saBy[k].proje).split(" "); return kel.some(w=>pw.some(p=>p.startsWith(w)||w.startsWith(p))); }).map(Number); }
+    let top=0; keys.forEach(k=>{ const x=saBy[k]; if(x) top+=Number(x.alacak)||0; }); return top; };
+  const tikD=detK("Tıkanmış Proje Tutarı",async ay=>{ const [b,e]=ayBS(ay); let tA=null,tB=null; Object.keys(byT).sort().forEach(t=>{ if(t<b) tA=t; else if(t<e) tB=t; }); /* GRAFIK-AY-DETAY */
+    if(!tB) return {bos:"Bu ay SEL-ARB çekimi yok"}; const L=[]; let ta=0,tb=0;
+    SR.forEach(r=>{ const a=tA?tik1(r,tA):0, z=tik1(r,tB); ta+=a; tb+=z; if(Math.round(a)===Math.round(z)&&String(r.ilk_kayit||"").slice(0,7)!==ay) return; L.push([r.santiye||"",r.durum||"",fdate(r.ilk_kayit),money(a),money(z),money(z-a)]); });
+    return {ozet:`${tA?fdate(tA):"—"}: <b>${money(ta)} €</b> → ${fdate(tB)}: <b>${money(tb)} €</b> · Değişim: <b>${money(tb-ta)} €</b>`,kol:[{b:"Şantiye",w:1},{b:"Durum"},{b:"İlk kayıt"},{b:"Önceki €",n:1},{b:"Sonraki €",n:1},{b:"Değişim €",n:1}],sat:L,bos:"Bu ay değişiklik yok",not:"Açık (çözülmemiş) şantiye sorunları; yalnız tutarı değişen ya da bu ay eklenenler."}; },()=>{ const t=Object.keys(byT).sort().pop(); return t?t.slice(0,7):null; }); /* varsayılan: son SEL-ARB çekiminin ayı */
+  const k3=kS3.length?kartE("Tıkanmış Proje Tutarı (€, "+SR.length+" açık)",[{ad:"Arbor SAS alacak",det:tikD,pts:kS3,renk:"#b23a2e"}],[kS3[kS3.length-1].y],v=>money(v)+" €"):`<div class="gru-card"><div class="gru-ct">Tıkanmış Proje Tutarı</div><div class="gru-muted">Veri yok</div></div>`;
   /* 4-5 · ERP serileri: ayın son çekimi */
   const ES=D(es), eAy={}; ES.forEach(r=>{ const d=String(r.damga||""); if(!/^\d{6}$/.test(d)) return; const a="20"+d.slice(0,2)+"-"+d.slice(2,4); if(!eAy[a]||d>eAy[a].damga) eAy[a]=r; });
   const eP=f=>AYS.map(m=>{ const r=eAy[m.k]; return {x:m.x,y:r&&m.k>=ilkAy?Number(r[f]):null,cur:m.cur}; });
   const eSon=ES.length?ES[ES.length-1]:null, eDam=eSon?" · ERP "+eSon.damga.slice(4,6)+"."+eSon.damga.slice(2,4)+"."+eSon.damga.slice(0,2):"";
   const h1=eP("hazir_adet"), h2=eP("pem_adet"), h3=eP("ileri_adet");
   if(eSon){ h1[NA].y=Number(eSon.hazir_adet); h2[NA].y=Number(eSon.pem_adet); h3[NA].y=Number(eSon.ileri_adet); }
-  const k4=eSon?kartE("Sevke Hazır"+eDam,[{ad:"Ürün adedi (PRJ 8/8.1)",pts:h1,renk:"#0a6b57"},{ad:"PEM adedi",pts:h2,renk:"#e07b00",sag:true}],[h1[NA].y,h2[NA].y],v=>money(v),{birim:" adet"}):`<div class="gru-card"><div class="gru-ct">Sevke Hazır</div><div class="gru-muted">Veri yok</div></div>`;
-  const k5=eSon?kartE("4.1 ve İleri Durumdaki Projeler — Ürün Adedi"+eDam,[{ad:"4.1–8.1 toplam adet",pts:h3,renk:"#2e6da4"}],[h3[NA].y],v=>money(v),{birim:" adet"}):`<div class="gru-card"><div class="gru-ct">4.1+ Projeler</div><div class="gru-muted">Veri yok</div></div>`;
+  const erpD=(ad,tur)=>detK(ad,async ay=>{ const q=await sb.rpc("grafik_erp_detay",{p_tur:tur,p_ay:ay}); if(q.error) throw q.error; const L=q.data||[], d=L.reduce((a,r)=>a+(Number(r.sonraki_adet)-Number(r.onceki_adet)),0); /* GRAFIK-AY-DETAY */
+    return {ozet:`Önceki ayın son ERP çekimine göre değişim: <b>${d>0?"+":""}${money(d)}</b> ${tur==="pem"?"PEM":"adet"}`,kol:[{b:tur==="pem"?"PEM No":"Proje No"},{b:tur==="pem"?"Proje — Talep":"Proje",w:1},{b:"Önceki durum"},{b:"Sonraki durum"},{b:"Önceki",n:1},{b:"Sonraki",n:1},{b:"Değişim",n:1}],
+      sat:L.map(r=>[r.anahtar||"",r.ad||"",r.onceki||"—",r.sonraki||"—",money(r.onceki_adet),money(r.sonraki_adet),money(Number(r.sonraki_adet)-Number(r.onceki_adet))]),bos:"Bu ay değişiklik yok (ya da ERP çekimi yok)"}; });
+  const k4=eSon?kartE("Sevke Hazır"+eDam,[{ad:"Ürün adedi (PRJ 8/8.1)",det:erpD("Sevke hazır ürün adedi (PRJ 8/8.1)","hazir"),pts:h1,renk:"#0a6b57"},{ad:"PEM adedi",det:erpD("Sevke hazır PEM","pem"),pts:h2,renk:"#e07b00",sag:true}],[h1[NA].y,h2[NA].y],v=>money(v),{birim:" adet"}):`<div class="gru-card"><div class="gru-ct">Sevke Hazır</div><div class="gru-muted">Veri yok</div></div>`;
+  const k5=eSon?kartE("4.1 ve İleri Durumdaki Projeler — Ürün Adedi"+eDam,[{ad:"4.1–8.1 toplam adet",det:erpD("4.1–8.1 projeler ürün adedi","ileri"),pts:h3,renk:"#2e6da4"}],[h3[NA].y],v=>money(v),{birim:" adet"}):`<div class="gru-card"><div class="gru-ct">4.1+ Projeler</div><div class="gru-muted">Veri yok</div></div>`;
   el.innerHTML=k1+k2+k3+k4+k5;
 }
 /* ---- Eğitim: bu ay / bu yıl (Eğitim panosu EGITIM-OZET ile aynı sayım) ---- */
@@ -504,7 +524,9 @@ async function render(kap,o){
 /* GRAFIK-TIK-DEGER (02.11.2026, Melih): grafikte tıklanan noktaya en yakın ay/değer(ler) küçük kutuda gösterilir; çok serili grafikte o aydaki tüm seriler */
 function tikKur(){ if(window.__gruTik) return; window.__gruTik=true;
   const pop=document.createElement("div"); pop.className="gru-pop"; pop.style.display="none"; document.body.appendChild(pop);
+  document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ const d=document.getElementById("gru-det"); if(d) d.remove(); } }); /* GRAFIK-AY-DETAY */
   document.addEventListener("click",e=>{
+    const dt=e.target&&e.target.closest?e.target.closest("[data-det]"):null; if(dt&&DET[dt.dataset.det]){ pop.style.display="none"; detAc(dt.dataset.det); return; } /* GRAFIK-AY-DETAY */
     const svg=e.target&&e.target.closest?e.target.closest("svg.gru-svg"):null;
     if(!svg){ pop.style.display="none"; return; }
     const P=[...svg.querySelectorAll("circle,rect")].filter(n=>n.querySelector("title"));
