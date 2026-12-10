@@ -1881,12 +1881,19 @@ async function iskTalepGonder(b){ if(!iskKontrolde()){ durum("Yönetim onayı «
     S.iskId=data.id; S.iskAcik=t; S.fyBek=FL.length?FL.join(" | "):null; $("iskPanel").dataset.acik=""; if(m==="1"||m==="bekliyor") $("f_kat").dataset.elle="bekliyor"; hesapla(); iskBantYenile();
     durum("Onay talebi yönetime iletildi (#"+data.id+"). Onaylanana kadar PDF / Excel / Projeyi mail at kapalı; <b>Formu kaydet</b> ile formu arşive alabilirsiniz.","ok");
   }catch(e){ if(b) b.disabled=false; durum("Onay talebi gönderilemedi: "+esc(e.message||e),"hata"); } }
-async function iskKontrol(){ const e=$("f_kat"); if(!e||!S.iskId||(e.dataset.elle!=="bekliyor"&&!S.fyBek)) return;
+async function iskKontrol(){ const e=$("f_kat"); if(!e) return; await iskOnayBagla(); /* SOUM-261210-MKB55 */ if(!S.iskId||(e.dataset.elle!=="bekliyor"&&!S.fyBek)) return;
   const r=await SB.from("soum_iskonto_onay").select("id,durum,talep,onay_carpan,brut,aciklama").eq("id",S.iskId).maybeSingle(); if(r.error||!r.data||r.data.durum==="bekliyor") return; if(r.data.durum==="onaylandi"||r.data.durum==="yeni") iskNotYaz(r.data.id,r.data.aciklama||S.iskAcik); /* SOUM-261210-MKB54 */ const d=r.data, bek=e.dataset.elle==="bekliyor"; if(d.durum==="onaylandi"||d.durum==="yeni"){ S.iskOnayBrut=d.brut!=null?+d.brut:null; S.iskOBY=1; } /* SOUM-261207-ONAYBRUT */
   if(d.durum==="onaylandi"){ if(bek){ e.value=iskF(d.talep); e.dataset.elle="onay"; } if(S.fyBek) S.fyOnay=S.fyBek; durum("Özel iskonto / fiyat talebiniz onaylandı. PDF / Excel / Projeyi mail at açıldı.","ok"); }
   else if(d.durum==="yeni"){ e.value=iskF(d.onay_carpan); e.dataset.elle="onay"; S.indElle=null; if(S.fyBek) S.fyOnay=S.fyBek; durum("Yönetim yeni iskonto çarpanı belirledi: <b>"+iskF(d.onay_carpan)+"</b>. PDF / Excel / Projeyi mail at açıldı.","ok"); }
   else { if(bek) delete e.dataset.elle; S.iskId=null; S.iskAcik=""; durum("Onay talebi iptal edilmiş.","uyari"); }
   S.fyBek=null; e.readOnly=false; hesapla(); iskBantYenile(); if(d.durum!=="iptal") SB.functions.invoke("soum-iskonto-onay",{body:{islem:"goruldu",id:d.id}}).catch(()=>{}); }
+/* SOUM-261210-MKB55 (10.12.2026, Melike Başaran): elle iskonto («1»/«bekliyor») kayıtlı formda, aynı ref+firma+brüt+çarpan için onaylanmış talep (başka kullanıcıdan da) varsa forma bağlanır; Kontrol edildi onay sorgusunu bekler; kilit nedeni yazılır. */
+async function iskOnayBagla(){ const e=$("f_kat"); if(!e||!H||H.brut==null) return; const m=e.dataset.elle||""; if(m!=="1"&&m!=="bekliyor") return; const ref=String(($("f_ref")||{}).value||"").trim(); if(!ref) return; const v=+String(e.value).replace(",","."); if(!isFinite(v)) return;
+  try{ const r=await SB.from("soum_iskonto_onay").select("id,durum,talep,onay_carpan,brut,aciklama,firma").eq("ref",ref).in("durum",["onaylandi","yeni"]).order("id",{ascending:false}); if(r.error||!r.data) return; const nf=nrmTxt(($("f_firma")||{}).value||"");
+    const d=r.data.find(x=>nrmTxt(x.firma||"")===nf&&x.brut!=null&&Math.abs(+x.brut-n2(H.brut))<=0.01&&Math.abs(+(x.durum==="yeni"?x.onay_carpan:x.talep)-v)<0.00005); if(!d) return;
+    if(m==="bekliyor"&&S.iskId&&S.iskId!==d.id){ const q=await SB.from("soum_iskonto_onay").select("durum").eq("id",S.iskId).maybeSingle(); if(q.data&&q.data.durum==="bekliyor") return; }
+    S.iskId=d.id; S.iskAcik=d.aciklama||S.iskAcik; e.dataset.elle="bekliyor"; }catch(_e){} }
+function iskNeden(){ const e=$("f_kat")||{dataset:{}}, m=e.dataset.elle||""; if(iskOnayBozuk()) return "onaydan sonra brüt tutar değişti ("+frN(S.iskOnayBrut,2)+" → "+frN(n2(H.brut),2)+"); yeniden Yönetim Onayı İste gerekir"; if(m==="bekliyor") return "iskonto talebi (#"+(S.iskId||"?")+") henüz onaylanmamış"; if(m==="1") return "elle girilen iskonto ("+e.value+") için onaylanmış talep bulunamadı (aynı brüt ve çarpanla)"; if(fyBekliyor()) return "fiyat değişikliği onayı bekliyor"; if(fyAcik()) return "onaylanmamış fiyat değişikliği var: "+fyListe().join(" | "); return ""; }
 async function iskBantYenile(){ const el=$("iskBant"); if(!el) return; const kod=iskKod(); if(!kod){ el.textContent=""; return; }
   try{ const r=await SB.from("soum_iskonto_onay").select("id",{count:"exact",head:true}).eq("durum","bekliyor").eq("kisi_kod",kod); const n=r.error?0:(r.count||0);
     el.textContent=n?"Onay bekleyen "+n+" adet iskonto talebiniz var":""; }catch(e){} }
@@ -1939,13 +1946,13 @@ function kontrolYetki(){ return true; } /* SOUM-261127-MKB14 */ /* SOUM-261127-M
 function ayoMi(){ const k=xlKisi(); return !!(k&&String(k.kod||"").toUpperCase()===YONETIM_KOD); }
 async function kontrolEdildi(r,yon){ if(!r) return; if(yon&&!ayoMi()){ alert("Yönetim onayını yalnız "+YONETIM_AD+" verebilir."); return; }
   if(yon){ if(!confirm("#"+formNo(r)+" "+(r.proje||"")+"\n\nYönetim onayı verilecek; teklif PDF'i ve notlar önizlenip gönderimi onaylarsanız proje maili gidecek ve kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına geçecek. Devam edilsin mi?")) return;
-    if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); if(iskKilitli()){ durum("Özel iskonto / fiyat onayı beklendiği için mail gönderilmedi.","hata"); return; }
+    if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */ if(iskKilitli()){ durum("Özel iskonto / fiyat onayı beklendiği için mail gönderilmedi. Neden: "+esc(iskNeden()),"hata"); return; }
     const ok=await projeMail({oto:1}); if(ok===false) return; if(!ok){ durum("Proje maili gönderilemediği için kayıt Yönetim Onayı Bekliyor'da kaldı.","hata"); return; }
     const x=await SB.rpc("soum_durum_ata",{p_id:+r.id,p_durum:"gonderilecek",p_kisi:dzKisi(r)}); /* SOUM-261202-MKB38 */ if(x.error){ alert("Durum kaydedilemedi: "+x.error.message); return; }
     if(S.kaynak) S.kaynak.durum="gonderilecek"; $("durum").insertAdjacentHTML("beforeend",' <span class="mini">· Yönetim onayı verildi; kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına alındı.</span>'); arsivYukle(); return; } if(!kontrolYetki()){ alert("Kontrol edildi yalnız OBL, MN ve MKB içindir."); return; } if(!r.form_yolu){ alert("Bu kaydın formu yok; önce formu kaydediniz."); return; }
   if(!confirm("#"+formNo(r)+" "+(r.proje||"")+"\n\nTeklif kontrol edildi olarak işaretlenecek, teklif PDF'i proje maili ile gönderilecek ve kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına geçecek. Devam edilsin mi?")) return;
-  if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400));
-  if(iskKilitli()){ durum("Özel iskonto / fiyat onayı beklendiği için mail gönderilmedi; kayıt Kontrol Bekleyen'de kaldı.","hata"); return; }
+  if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */
+  if(iskKilitli()){ durum("Özel iskonto / fiyat onayı beklendiği için mail gönderilmedi; kayıt Kontrol Bekleyen'de kaldı. Neden: "+esc(iskNeden()),"hata"); return; }
   { const E=pnEksik(); if(E.length){ E.forEach(e=>e.style.outline="2px solid #b00020"); durum("Proje bilgilerinde zorunlu alanlar eksik; mail gönderilmedi, kayıt Kontrol Bekleyen'de kaldı.","hata"); return; } }
   { const bl=String((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase(); if(bl==="YD1"&&(r.revize||$("f_revize").value==="1"||(S.kaynak&&S.kaynak.revize))){ /* SOUM-261130-MKB19-YONETIM */
     const x=await SB.rpc("soum_durum_ata",{p_id:+r.id,p_durum:"yonetim",p_kisi:dzKisi(r)}); /* SOUM-261202-MKB38 */ if(x.error){ alert("Durum kaydedilemedi: "+x.error.message); return; }
@@ -2077,7 +2084,7 @@ function formYukle(J){ const X=J.S||{};
   FORM_GRUP.forEach(g=>{ const L=(J.grup||{})[g]||[]; document.querySelectorAll("#"+g+" input").forEach(x=>x.checked=L.includes(x.value)); });
   { const P=$("iskPanel"); if(P){ P.dataset.acik=""; P.dataset.anah=""; } $("f_kat").readOnly=false; } /* SOUM-ISK-ONAY */
   S.kfSon={}; kfForm(true); /* SOUM-261210-MKB54-MONT */
-  enGoster(); revGoster(); pozCiz(); hesapla(); notDoldur(); pnotCiz(); dipCiz(); iskKontrol(); }
+  enGoster(); revGoster(); pozCiz(); hesapla(); notDoldur(); pnotCiz(); dipCiz(); S.iskKP=iskKontrol(); /* SOUM-261210-MKB55 */ }
 $("arsivBas").onclick=()=>{ const ic=$("arsivIc"), ac=ic.style.display==="none"; ic.style.display=ac?"":"none"; $("arsivBas").firstChild.textContent=(ac?"▾":"▸")+" Teklif arşivi "; if(ac&&!ARSIV.length) arsivYukle(); };
 $("arsivYenile").onclick=arsivYukle; $("arsivAra").oninput=arsivCiz;
 setTimeout(dipCiz,0); /* SOUM-DIPNOT */
