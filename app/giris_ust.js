@@ -59,6 +59,40 @@ function bars(pts,opt){
 }
 /* MK-GRAFIK-BIRLES (29.10.2026, Melih): MK formu ve Giriş panosunda birden çok seri tek grafikte ayrı renkli çizgilerle (GIRIS-GRAFIK-BIRLES) */
 const MRENK=["#2e6da4","#e07b00","#0a6b57","#b23a2e"];
+/* GRAFIK-AY-DETAY (10.12.2026, Melih): grafik lejantındaki maddeye (ve tek serili kartın başlığına) tıklayınca o kalemin
+   ilgili ay içindeki değişikliklerinin ayrıntısı açılır; varsayılan cari ay, ◂ ▸ ile önceki aylar. Giriş + MK + CTP (tek kaynak). */
+const DET={}; let DSEQ=0;
+const detK=(ad,f,def)=>{ const k="gd"+(++DSEQ); DET[k]={ad,f,def}; return k; }; /* def: varsayılan ay (yoksa cari ay) */
+const AYT=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const curAy=()=>{ const t=now(); return t.getFullYear()+"-"+p2(t.getMonth()+1); };
+const ayKay=(a,n)=>{ const d=new Date(+a.slice(0,4),+a.slice(5,7)-1+n,1); return d.getFullYear()+"-"+p2(d.getMonth()+1); };
+const ayBS=a=>[a+"-01",ayKay(a,1)+"-01"];
+const ayAd=a=>AYT[+a.slice(5,7)-1]+" "+a.slice(0,4);
+const e2=v=>(v==null||v==="")?"":Number(v).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
+const pAy=(pts,ay)=>{ const L=ay.slice(5,7)+"."+ay.slice(2,4), z=(pts||[]).find(q=>String(q.x).slice(0,5)===L); return z&&z.y!=null?Number(z.y):null; };
+const degH=(pts,ay,fm)=>{ const a=pAy(pts,ayKay(ay,-1)), b=pAy(pts,ay); if(a==null&&b==null) return ""; return `Önceki ay: <b>${esc(fm(a))}</b> → ${ay===curAy()?"Cari":"Bu ay"}: <b>${esc(fm(b))}</b>`+(a!=null&&b!=null?` · Değişim: <b>${esc(fm(b-a))}</b>`:""); };
+function detHtml(R){ R=R||{}; const K=R.kol||[], S=R.sat||[];
+  const td=(v,i,st)=>`<td class="${K[i]&&K[i].n?'n':''}${K[i]&&K[i].w?' w':''}"${st||''} title="${esc(v)}">${esc(v==null?"":v)}</td>`;
+  return (R.ozet?`<div class="gru-det-o">${R.ozet}</div>`:"")
+    +(S.length?`<div class="gru-det-t"><table class="grt"><thead><tr>${K.map(c=>`<th${c.n?' class="n"':''}>${esc(c.b)}</th>`).join("")}</tr></thead><tbody>${S.map(r=>`<tr>${r.map((v,i)=>td(v,i)).join("")}</tr>`).join("")}</tbody>${R.top?`<tfoot><tr>${R.top.map((v,i)=>td(v,i,' style="font-weight:700;border-top:1px solid #9fb3c8"')).join("")}</tr></tfoot>`:""}</table></div>`
+      :`<div class="gru-muted" style="margin-top:6px">${esc(R.bos||"Bu ay için kayıt yok")}</div>`)
+    +(R.not?`<div class="gru-muted" style="margin-top:6px;font-size:11px">${esc(R.not)}</div>`:""); }
+function detAc(k,ay){ const D=DET[k]; if(!D) return; ay=ay||(typeof D.def==="function"?D.def():D.def)||curAy();
+  let ov=document.getElementById("gru-det"); if(ov) ov.remove();
+  ov=document.createElement("div"); ov.id="gru-det"; ov.className="gru-det-ov";
+  ov.innerHTML=`<div class="gru gru-det"><div class="gru-det-h"><button class="gru-det-n" data-n="-1" title="Önceki ay">◂</button><b>${esc(D.ad)} — ${esc(ayAd(ay))}</b><button class="gru-det-n" data-n="1" title="Sonraki ay"${ay>=curAy()?" disabled":""}>▸</button><span style="flex:1"></span><button class="gru-det-x" title="Kapat">✕</button></div><div class="gru-det-b"><div class="gru-muted">Yükleniyor…</div></div></div>`;
+  document.body.appendChild(ov);
+  ov.onclick=e=>{ if(e.target===ov||e.target.closest(".gru-det-x")){ ov.remove(); return; } const n=e.target.closest(".gru-det-n"); if(n&&!n.disabled) detAc(k,ayKay(ay,+n.dataset.n)); };
+  const b=ov.querySelector(".gru-det-b");
+  Promise.resolve().then(()=>D.f(ay)).then(R=>{ if(document.body.contains(ov)) b.innerHTML=detHtml(R); })
+    .catch(e=>{ b.innerHTML='<div style="color:#b23a2e">Yüklenemedi: '+esc((e&&e.message)||e)+'</div>'; }); }
+const evr=r=>r.tutar_eur!=null?Number(r.tutar_eur)||0:((r.para_birimi||"EUR")==="EUR"?Number(r.tutar)||0:0);
+const tPB=r=>e2(r.tutar)+" "+(r.para_birimi||"EUR");
+const FTKOL=[{b:"Tarih"},{b:"Ft No"},{b:"Projeler",w:1},{b:"YD Birim"},{b:"Tutar",n:1},{b:"Tutar €",n:1}];
+const ftSat=r=>[fdate(r.tarih),r.ft_no||"",r.projeler||"",r.yd_birim||"",tPB(r),e2(evr(r))];
+const ODKOL=[{b:"Ödeme Tarihi"},{b:"Gönderen Banka"},{b:"Alıcı Banka"},{b:"YD Birim"},{b:"Tutar",n:1},{b:"Tutar €",n:1}];
+const odSat=r=>[fdate(r.odeme_tarihi),r.gonderen_banka||"",r.alici_banka||"",r.yd_birim||"",tPB(r),e2(evr(r))];
+const topE=(L,n)=>{ const a=Array(n).fill(""); a[0]="Toplam"; a[n-1]=e2(L.reduce((x,r)=>x+evr(r),0)); return a; };
 function multi(S,opt){
   /* SELARB-FT-SAG (09.11.2026): s.sag=true olan seri kendi ölçeğiyle sağ eksende (küçük değerler düz çizgi görünmesin); s.renk seri rengi */
   opt=opt||{}; const anySag=S.some(s=>s.sag), W=Math.round((330+(anySag?34:0))*(opt.wK||1)) /* MK-SEL-GENIS: opt.wK genişlik katı */,H=Math.round(72*YK*(opt.hK||1))+24+(opt.hEk||0) /* GIRIS-PRJ-YUKSEK: opt.hK yükseklik katı · GRAFIK-ESIT-BOY: opt.hEk ek px (lejant satırı farkı) */,L=40,R=anySag?40:6,T=8,B=16, birim=opt.birim||" €";
@@ -79,12 +113,18 @@ function multi(S,opt){
 }
 function mkart(baslik,S,vals,fmt,opt){
   return `<div class="gru-card gru-mk"><div class="gru-ct">${esc(baslik)}</div>`
-    +S.map((s,k)=>`<div class="gru-ml"><span class="gru-mn" style="${s.kesik?`background:none;border-top:2px dashed ${s.renk||MRENK[k%MRENK.length]};height:0`:`background:${s.renk||MRENK[k%MRENK.length]}`}"></span>${esc(s.ad)}${s.sag?' <span style="color:#7b8794">(sağ eksen)</span>':''}: <b>${fmt(vals[k])}</b></div>`).join("")
+    +S.map((s,k)=>`<div class="gru-ml${s.det?' gru-mlk':''}"${s.det?` data-det="${s.det}" title="Tıklayın: ay içindeki değişikliklerin ayrıntısı"`:''}><span class="gru-mn" style="${s.kesik?`background:none;border-top:2px dashed ${s.renk||MRENK[k%MRENK.length]};height:0`:`background:${s.renk||MRENK[k%MRENK.length]}`}"></span>${esc(s.ad)}${s.sag?' <span style="color:#7b8794">(sağ eksen)</span>':''}: <b>${fmt(vals[k])}</b></div>`).join("")
     +multi(S,opt)+`</div>`;
 }
 const CSS=`
 .gru-ml{font-size:11.5px;color:#4a5a6a;line-height:16px}.gru-ml b{color:#16324f}.gru-mn{display:inline-block;width:10px;height:3px;border-radius:2px;margin:0 5px 3px 0;vertical-align:middle}
 .gru{font-size:12.5px;color:#16324f}
+.gru-mlk{cursor:pointer;border-radius:3px}.gru-mlk:hover{background:#eef5ff;text-decoration:underline} /* GRAFIK-AY-DETAY */
+.gru-det-ov{position:fixed;inset:0;background:rgba(10,25,45,.35);z-index:99980;display:flex;align-items:center;justify-content:center}
+.gru-det{background:#fff;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.25);width:min(1000px,95vw);max-height:86vh;display:flex;flex-direction:column;padding:10px 14px}
+.gru-det-h{display:flex;align-items:center;gap:8px;font-size:13.5px;margin-bottom:6px}
+.gru-det-n,.gru-det-x{border:1px solid #9fb3c8;background:#fff;border-radius:5px;cursor:pointer;padding:1px 9px;font:inherit;color:#16324f}.gru-det-n:disabled{opacity:.35;cursor:default}
+.gru-det-b{overflow:auto;min-height:60px}.gru-det-o{margin:2px 0 8px;line-height:18px}.gru-det .grt tfoot td{background:#f6f9fc}
 .gru-svg{cursor:pointer}.gru-pop{position:fixed;z-index:9999;background:#fff;border:1px solid #9fb3c8;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:5px 9px;font-size:12px;color:#16324f;white-space:nowrap;pointer-events:none}
 .gru h3.gru-h{margin:16px 0 6px;font-size:13.5px;font-weight:700;color:#16324f}
 .gru details.gru-bant{border:1px solid #dfe5ec;border-radius:6px;margin:12px 0 6px;background:#fff}.gru details.gru-bant>summary{cursor:pointer;list-style:none;padding:5px 10px;background:#f6f9fc;border-radius:6px}.gru details.gru-bant>summary::-webkit-details-marker{display:none}.gru details.gru-bant>summary h3.gru-h{margin:0;display:inline}.gru details.gru-bant>summary h3.gru-h::before{content:"▸ ";color:#5a6b7d}.gru details.gru-bant[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gru details.gru-bant[open]>summary h3.gru-h::before{content:"▾ "}.gru details.gru-bant>.gru-sc,.gru details.gru-bant>.gru-muted{margin:6px 8px 8px} /* GIRIS-SIKI-BANT */
@@ -130,7 +170,7 @@ async function satis(o,elT,elG){
     sb.from("satis_yd_akis").select("*"),
     sb.from("yd_siki_takip").select("blok,proje,musteri").eq("aktif",true), /* SIKI-AKTIF-GIRIS (19.10.2026): çıkarılanlar Giriş'te görünmesin */
     sb.from("icmal_satir").select("donem,is_total,so_alinan_eur,so_muht_eur,fa_alinan_eur,fy2_alinan_eur,fa_muht_eur,fy2_muht_eur,fr_isk_pct,dig_isk_pct"),
-    sb.from("etut_dk").select("erp_damga,tarih,created_at,dk1,dk2,dk3,dk4,yurt_ici"),
+    sb.from("etut_dk").select("erp_damga,tarih,created_at,dk1,dk2,dk3,dk4,yurt_ici,proje,part,tur,kisi1,kisi2,adet"),
     o.grafik==="mk"?Promise.resolve({data:[]}):sb.from("fiyat_parametre_log").select("gecerli_baslangic,fransa_deger,diger_deger").eq("anahtar","baz_iskonto").order("gecerli_baslangic",{ascending:true}) /* GIRIS-ISK-GRAFIK */
   ]);
   const k=await kur(sb);
@@ -185,19 +225,37 @@ async function satis(o,elT,elG){
   ser.push({x:lbl(today)+" (cari)",cur:true,so_m:cur.so_m,so_a:cur.so_a,yd_a:cur.yd_a,yd_m:cur.yd_m});
   ser.forEach(s=>{ s.top_a=(s.so_a==null&&s.yd_a==null)?null:(s.so_a||0)+(s.yd_a||0); s.top_m=(s.so_m==null&&s.yd_m==null)?null:(s.so_m||0)+(s.yd_m||0); });
   /* DK1: dk = dk1+2dk2+3dk3+5dk4; ayın son ERP çekimi + elle girilen; yurt içi hariç */
-  let dkS=null;
+  let dkS=null, dkDet=null;
   if(dk&&!dk.error){ const n=v=>Number(v)||0, R=(dk.data||[]).filter(r=>!r.yurt_ici), ayOf=d=>{ let y=2000+Number(d.slice(0,2)), m=Number(d.slice(2,4))-1; if(m<1){m=12;y--;} return y+"-"+p2(m); } /* DK1-AY-ONCEKI (19.11.2026, Melih): ERP çekimi bir önceki ayın verisidir (261014→Eylül, 261105→Ekim) */;
     const son={}; R.forEach(r=>{ if(!r.erp_damga) return; const a=ayOf(r.erp_damga); if(!son[a]||r.erp_damga>son[a]) son[a]=r.erp_damga; });
     const ayT={}; R.forEach(r=>{ let a; if(r.erp_damga){ a=ayOf(r.erp_damga); if(r.erp_damga!==son[a]) return; } else { const d=String(r.tarih||r.created_at||""); if(!/^\d{4}-\d{2}/.test(d)) return; a=d.slice(0,7); }
       ayT[a]=(ayT[a]||0)+n(r.dk1)+2*n(r.dk2)+3*n(r.dk3)+5*n(r.dk4); });
     const key=d=>d.getFullYear()+"-"+p2(d.getMonth()+1), ks=Object.keys(ayT).sort(), ilk=ks.length?ks[0]:key(today);
+    dkDet=detK("Etüt DK1",async ay=>{ const L=R.filter(r=>{ if(r.erp_damga) return ayOf(r.erp_damga)===ay&&r.erp_damga===son[ay]; return String(r.tarih||r.created_at||"").slice(0,7)===ay; }), w=r=>n(r.dk1)+2*n(r.dk2)+3*n(r.dk3)+5*n(r.dk4); /* GRAFIK-AY-DETAY */
+      return {ozet:degH(dkS,ay,v=>v==null?"—":money(v)+" dk"),kol:[{b:"Proje",w:1},{b:"Part"},{b:"Tür"},{b:"Kişi"},{b:"Adet",n:1},{b:"DK1",n:1},{b:"DK2",n:1},{b:"DK3",n:1},{b:"DK4",n:1},{b:"dk",n:1},{b:"Kaynak"}],
+        sat:L.map(r=>[r.proje||"",r.part||"",r.tur||"",[r.kisi1,r.kisi2].filter(Boolean).join(", "),money(r.adet),money(r.dk1),money(r.dk2),money(r.dk3),money(r.dk4),money(w(r)),r.erp_damga?"ERP "+r.erp_damga:"Elle"]),
+        top:["Toplam","","","","","","","","",money(L.reduce((a,r)=>a+w(r),0)),""],not:"dk = DK1 + 2×DK2 + 3×DK3 + 5×DK4; yurt içi hariç; ERP satırları ayın son çekiminden."}; },()=>ayKay(curAy(),-1)); /* DK1-CARI-YOK: varsayılan geçen ay */
     dkS=[]; for(let i=NA;i>=1;i--){ const d=new Date(today.getFullYear(),today.getMonth()-i,1), kk=key(d); dkS.push({x:lbl(d),y:kk<ilk?null:(ayT[kk]||0)}); } } /* DK1-CARI-YOK (04.12.2026, Melih): Etüt DK1 grafiğinde cari ay yok; son nokta geçen ay */
-  const kart=(ad,pts,v,b,wK)=>`<div class="gru-card"><div class="gru-ct">${esc(ad)}</div><div class="gru-cv">${money(v)}${b}</div>${spark(pts,{birim:b,wK})}</div>`;
+  /* GRAFIK-AY-DETAY: Prj serileri — YD: ay içinde kazanılan / durumu değişen satırlar; Yurt İçi: ay içinde eklenen (ERP çekimi ya da elle) kayıtlar */
+  const YDb=r=>(r.blok==='YD1'||r.blok==='YD2');
+  const ydAl=ay=>ydR.filter(r=>YDb(r)&&r.durum==='Kazandık'&&String(r.kazanma_tarihi||r.durum_degisim_at||"").slice(0,7)===ay);
+  const ydMu=ay=>ydR.filter(r=>YDb(r)&&String(r.durum_degisim_at||"").slice(0,7)===ay);
+  const ydSat=r=>[r.blok,r.proje||"",r.musteri||"",fdate(r.durum==='Kazandık'?(r.kazanma_tarihi||r.durum_degisim_at):r.durum_degisim_at),r.durum||"",money(netEur(r,k))];
+  const soSat=r=>["Yurt İçi",r.proje||"",r.musteri||"",fdate(r.created_at),(r.statu||"")+(r.aktif?"":" (eski çekim)"),money(r.net_eur)];
+  const soQ=async(ay,re)=>{ const [b,s]=ayBS(ay); const q=await sb.from("satis_yorum").select("proje,musteri,statu,net_eur,created_at,aktif").eq("kaynak","SO").gte("created_at",b).lt("created_at",s).order("created_at"); if(q.error) throw q.error; return (q.data||[]).filter(r=>re.test(r.statu||"")); };
+  const prjDet=(ad,f,yd,yi,nt)=>detK(ad,async ay=>{ const A=yd?yd(ay):[], B=yi?await soQ(ay,yi):[];
+    return {ozet:degH(kS(f),ay,v=>v==null?"—":money(v)+" €"),kol:[{b:"Bölge"},{b:"Proje",w:1},{b:"Müşteri",w:1},{b:"Tarih"},{b:"Durum"},{b:"Net €",n:1}],
+      sat:A.map(ydSat).concat(B.map(soSat)),top:["Toplam","","","","",money(A.reduce((a,r)=>a+(netEur(r,k)||0),0)+B.reduce((a,r)=>a+(Number(r.net_eur)||0),0))],not:nt}; });
+  const NYD="Yurt Dışı: ay içinde Kazandık'a geçen satırlar (kazanma tarihi).", NYDM="Yurt Dışı: ay içinde durumu değişen satırlar (Durum = şimdiki durum).", NYI="Yurt İçi: ay içinde ERP çekimiyle ya da elle eklenen kayıtlar.";
+  const PD={so_a:prjDet("Yurt İçi Alınan","so_a",null,/^al/i,NYI),so_m:prjDet("Yurt İçi Muhtemel","so_m",null,/^muht/i,NYI),
+    yd_a:prjDet("Yurt Dışı Alınan","yd_a",ydAl,null,NYD),yd_m:prjDet("Yurt Dışı Muhtemel","yd_m",ydMu,null,NYDM),
+    top_a:prjDet("Toplam Alınan","top_a",ydAl,/^al/i,NYD+" "+NYI),top_m:prjDet("Toplam Muhtemel","top_m",ydMu,/^muht/i,NYDM+" "+NYI)};
+  const kart=(ad,pts,v,b,wK,det)=>`<div class="gru-card"><div class="gru-ct${det?' gru-mlk':''}"${det?` data-det="${det}" title="Tıklayın: ay içindeki değişikliklerin ayrıntısı"`:''}>${esc(ad)}</div><div class="gru-cv">${money(v)}${b}</div>${spark(pts,{birim:b,wK})}</div>`;
   const kS=f=>ser.map(s=>({x:s.x,y:s[f]==null?null:s[f],cur:s.cur}));
   const c=f=>ser[ser.length-1][f];
-  const dkK=dkS?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk",o.grafik==="mk"?0.8:1/* MK-SAG-DAR (23.11.2026, Melih): MK'da %20 dar */):"";
+  const dkK=dkS?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk",o.grafik==="mk"?0.8:1/* MK-SAG-DAR (23.11.2026, Melih): MK'da %20 dar */,dkDet):"";
   if(o.grafik==="mk"){ /* GIRIS-MK-GRAFIK: MK formunda yalnız YD alınan · YD muht. · Etüt DK1, tek satır */
-    elG.innerHTML=`<h3 class="gru-h">Satış ve Etüt DK1 — ${BAS} ve cari durum</h3><div class="gru-cards">${mkart("Yurt Dışı Prj (€)",[{ad:"Alınan",pts:kS("yd_a")},{ad:"Muhtemel",pts:kS("yd_m")}],[c("yd_a"),c("yd_m")],v=>money(v)+" €")/* MK-GRAFIK-BIRLES */}${dkK.replace('class="gru-card"','class="gru-card gru-o-etut"')/* MK-CARI-GENIS: Etüt Cari ayın altında */}</div>`;
+    elG.innerHTML=`<h3 class="gru-h">Satış ve Etüt DK1 — ${BAS} ve cari durum</h3><div class="gru-cards">${mkart("Yurt Dışı Prj (€)",[{ad:"Alınan",pts:kS("yd_a"),det:PD.yd_a},{ad:"Muhtemel",pts:kS("yd_m"),det:PD.yd_m}],[c("yd_a"),c("yd_m")],v=>money(v)+" €")/* MK-GRAFIK-BIRLES */}${dkK.replace('class="gru-card"','class="gru-card gru-o-etut"')/* MK-CARI-GENIS: Etüt Cari ayın altında */}</div>`;
     return; }
   /* GIRIS-ISK-GRAFIK (17.11.2026, Melih): Prj grafiğinin altında YD1 (mavi) ve YD2 (turuncu) baz iskonto seyri — ay sonundaki son
      fiyat_parametre_log baz_iskonto değeri (Fiyatlandırma FR / Diğer), log öncesi aylar icmal_satir fr_isk_pct / dig_isk_pct (İcmal ile aynı kural) */
@@ -208,13 +266,17 @@ async function satis(o,elT,elG){
     const icr=icBy[String(sv.x).slice(0,5)]||{};
     return {x:sv.x,cur:sv.cur,yd1:hit?pctN(hit.fransa_deger):pctN(icr.fr_isk_pct),yd2:hit?pctN(hit.diger_deger):pctN(icr.dig_isk_pct)}; });
   const iskP=f=>iskS.map(z=>({x:z.x,y:z[f],cur:z.cur}));
-  const iskH=iskS.some(z=>z.yd1!=null||z.yd2!=null)?`<div class="gru-cards" style="margin-top:10px">${mkart("Baz İskonto (%) — YD1 · YD2",[{ad:"YD1",pts:iskP("yd1"),renk:"#2e6da4"},{ad:"YD2",pts:iskP("yd2"),renk:"#e07b00"}],[iskS[iskS.length-1].yd1,iskS[iskS.length-1].yd2],v=>v==null?"—":"%"+String(v).replace(".",","),{birim:" %",oto:true})}</div>`:"";
+  const pfI=v=>v==null?"—":"%"+String(Math.round(v*100)/100).replace(".",",");
+  const iskDet=detK("Baz İskonto",async ay=>{ const L=BIL.filter(x=>String(x.gecerli_baslangic).slice(0,7)===ay); /* GRAFIK-AY-DETAY */
+    return {ozet:"YD1 — "+(degH(iskP("yd1"),ay,pfI)||"—")+"<br>YD2 — "+(degH(iskP("yd2"),ay,pfI)||"—"),kol:[{b:"Geçerlilik başlangıcı"},{b:"YD1 (Fransa)",n:1},{b:"YD2 (Diğer)",n:1}],
+      sat:L.map(x=>[fdate(x.gecerli_baslangic),x.fransa_deger||"",x.diger_deger||""]),bos:"Bu ay baz iskonto değişmedi"}; });
+  const iskH=iskS.some(z=>z.yd1!=null||z.yd2!=null)?`<div class="gru-cards" style="margin-top:10px">${mkart("Baz İskonto (%) — YD1 · YD2",[{ad:"YD1",pts:iskP("yd1"),renk:"#2e6da4",det:iskDet},{ad:"YD2",pts:iskP("yd2"),renk:"#e07b00",det:iskDet}],[iskS[iskS.length-1].yd1,iskS[iskS.length-1].yd2],v=>v==null?"—":"%"+String(v).replace(".",","),{birim:" %",oto:true})}</div>`:"";
   /* GIRIS-PRJ-TEK-GRAFIK (17.11.2026, Melih): Yurt İçi, Yurt Dışı ve Toplam Prj tek grafikte — renk bölge (YI turuncu, YD mavi, Toplam bordo — GIRIS-PRJ-RENK 17.11.2026), Alınan düz, Muhtemel kesik çizgi (Giriş + CTP Faaliyet) */
-  const PRJ_S=[{ad:"Yurt İçi Alınan",pts:kS("so_a"),renk:"#e07b00"},{ad:"Yurt İçi Muhtemel",pts:kS("so_m"),renk:"#e07b00",kesik:true},
-    {ad:"Yurt Dışı Alınan",pts:kS("yd_a"),renk:"#2e6da4"},{ad:"Yurt Dışı Muhtemel",pts:kS("yd_m"),renk:"#2e6da4",kesik:true},
-    {ad:"Toplam Alınan",pts:kS("top_a"),renk:"#7b1e2b"},{ad:"Toplam Muhtemel",pts:kS("top_m"),renk:"#7b1e2b",kesik:true}];
+  const PRJ_S=[{ad:"Yurt İçi Alınan",pts:kS("so_a"),renk:"#e07b00",det:PD.so_a},{ad:"Yurt İçi Muhtemel",pts:kS("so_m"),renk:"#e07b00",det:PD.so_m,kesik:true},
+    {ad:"Yurt Dışı Alınan",pts:kS("yd_a"),renk:"#2e6da4",det:PD.yd_a},{ad:"Yurt Dışı Muhtemel",pts:kS("yd_m"),renk:"#2e6da4",det:PD.yd_m,kesik:true},
+    {ad:"Toplam Alınan",pts:kS("top_a"),renk:"#7b1e2b",det:PD.top_a},{ad:"Toplam Muhtemel",pts:kS("top_m"),renk:"#7b1e2b",det:PD.top_m,kesik:true}];
   elG.innerHTML=`<h3 class="gru-h">${o.bolum==="ctp"?"Satış":"Satış ve Etüt DK1"} — ${BAS} ve cari durum</h3>` /* CTP-BASLIK-SATIS (02.12.2026, Melih) */
-    +`<div class="gru-cards">${mkart("Prj (€) — Yurt İçi · Yurt Dışı · Toplam",PRJ_S,[c("so_a"),c("so_m"),c("yd_a"),c("yd_m"),c("top_a"),c("top_m")],v=>money(v)+" €",{hK:1.7} /* GIRIS-PRJ-YUKSEK (17.11.2026, Melih): y ekseni 1,7 kat */)}${dkS&&o.bolum!=="ctp"?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk"):""}</div>`
+    +`<div class="gru-cards">${mkart("Prj (€) — Yurt İçi · Yurt Dışı · Toplam",PRJ_S,[c("so_a"),c("so_m"),c("yd_a"),c("yd_m"),c("top_a"),c("top_m")],v=>money(v)+" €",{hK:1.7} /* GIRIS-PRJ-YUKSEK (17.11.2026, Melih): y ekseni 1,7 kat */)}${dkS&&o.bolum!=="ctp"?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk",1,dkDet):""}</div>`
     +(o.bolum==="ctp"?"":iskH); /* CTP-GRAFIK-SOL (02.12.2026, Melih): CTP'de Etüt DK1 ve Baz İskonto grafikleri yok */
 }
 /* ---- Takip notu penceresi ---- */
@@ -294,6 +356,30 @@ async function selArb(o,el){
     const H=ozs.map(x=>{ const a=aT[x.tarih], gg=nz(x.gonderilen), b=nz(x.borc), f=nz(x.fatura_edilen);
       return {x:dl(x.tarih),v:[a,gg,b,(f==null||Math.round(f)===0)?null:f,b==null?null:b-((gg||0)+(a||0)+(f||0))]}; });
     const sP=i=>H.map(h=>({x:h.x,y:h.v[i]})).concat([{x:"Cari",y:K[i][1],cur:true}]);
+    /* GRAFIK-AY-DETAY: Selectron kalemleri — ay başı (önceki ay sonu donmuş) → ay sonu / cari; liste = o ayın kapanışında işlenen (cari ayda işlenmemiş) kayıtlar */
+    const HI=ozs.map((x,j)=>({t:x.tarih,v:H[j].v}));
+    const selV=(i,ay)=>{ const [b,e]=ayBS(ay); let a=null,ta=null,z=null,tz=null; HI.forEach(h=>{ if(h.t<b){ a=h.v[i]; ta=h.t; } else if(h.t<e){ z=h.v[i]; tz=h.t; } }); if(ay===curAy()){ z=K[i][1]; tz="cari"; } return {a,ta,z,tz}; };
+    const fE=v=>v==null?"—":money(v)+" €";
+    const selOz=(i,ay)=>{ const q=selV(i,ay); return `Ay başı${q.ta?" ("+fdate(q.ta)+")":""}: <b>${fE(q.a)}</b> → ${q.tz==="cari"?"Cari":"Ay sonu"+(q.tz?" ("+fdate(q.tz)+")":"")}: <b>${fE(q.z)}</b>`+(q.a!=null&&q.z!=null?` · Değişim: <b>${fE(q.z-q.a)}</b>`:""); };
+    const NISL="Liste: bu ayın kapanışında işlenen kayıtlar (cari ayda: henüz işlenmemiş kayıtlar).";
+    const islQ=async(tablo,sel,tk,ay)=>{ const [b,e]=ayBS(ay); let q=sb.from(tablo).select(sel); q=ay===curAy()?q.is("islendi_tarih",null):q.gte("islendi_tarih",b).lt("islendi_tarih",e); const r=await q.order(tk); if(r.error) throw r.error; return r.data||[]; };
+    const ftD=(i,tablo)=>detK(K[i][0],async ay=>{ const L=await islQ(tablo,"tarih,ft_no,projeler,yd_birim,tutar,para_birimi,tutar_eur","tarih",ay); return {ozet:selOz(i,ay),kol:FTKOL,sat:L.map(ftSat),top:topE(L,6),not:NISL}; });
+    const odD=detK(K[1][0],async ay=>{ const L=await islQ("sel_odeme","odeme_tarihi,gonderen_banka,alici_banka,yd_birim,tutar,para_birimi,tutar_eur","odeme_tarihi",ay); return {ozet:selOz(1,ay),kol:ODKOL,sat:L.map(odSat),top:topE(L,6),not:NISL}; });
+    const alD=detK(K[0][0],async ay=>{ const [b,e]=ayBS(ay), cr=ay===curAy(); let tA=null,tB=null; Object.keys(aT).sort().forEach(t=>{ if(t<b) tA=t; else if(t<e) tB=t; });
+      if(!cr&&!tB) return {ozet:selOz(0,ay),bos:"Bu ay için donmuş alacak kaydı yok"};
+      const by={}, ad={}; (s.data||[]).forEach(x=>{ if(x.tarih===tA||x.tarih===tB){ (by[x.sira]=by[x.sira]||{})[x.tarih]=x.alacak; if(!ad[x.sira]) ad[x.sira]=[x.proje,x.firma]; } });
+      (g.data||[]).forEach(x=>{ ad[x.sira]=[x.proje,x.firma]; });
+      const sir=new Set(Object.keys(by).concat(cr?(g.data||[]).map(x=>String(x.sira)):[])), L=[];
+      sir.forEach(sr=>{ const a=by[sr]&&by[sr][tA]!=null?Number(by[sr][tA]):null, z=cr?(canliBy[sr]!=null?Number(canliBy[sr]):null):(by[sr]&&by[sr][tB]!=null?Number(by[sr][tB]):null);
+        if(Math.round(a||0)===Math.round(z||0)) return; L.push({p:(ad[sr]||[])[0]||"",f:(ad[sr]||[])[1]||"",a,z,d:(z||0)-(a||0)}); });
+      L.sort((x,y)=>Math.abs(y.d)-Math.abs(x.d));
+      return {ozet:selOz(0,ay),kol:[{b:"Proje",w:1},{b:"Müşteri",w:1},{b:"Ay başı €",n:1},{b:cr?"Cari €":"Ay sonu €",n:1},{b:"Değişim €",n:1}],
+        sat:L.map(q=>[q.p,q.f,money(q.a),money(q.z),money(q.d)]),top:["Toplam","","","",money(L.reduce((x,q)=>x+q.d,0))],bos:"Bu ay proje alacakları değişmedi",not:"Yalnız alacağı değişen projeler; büyük değişim üstte."}; });
+    const kyD=detK(K[4][0],async ay=>{ const nm=["Güncel Alacak","Gönderilen","Borç","Ft Edilen","Faaliyet Kaybı"];
+      return {ozet:selOz(4,ay),kol:[{b:"Kalem"},{b:"Ay başı €",n:1},{b:"Ay sonu / Cari €",n:1},{b:"Değişim €",n:1}],
+        sat:[2,1,0,3,4].map(i=>{ const q=selV(i,ay); return [nm[i],money(q.a),money(q.z),(q.a!=null&&q.z!=null)?money(q.z-q.a):""]; }),
+        not:"Faaliyet Kaybı = Borç − (Gönderilen + Güncel Alacak + Ft Edilen). Kalemlerin ayrıntısı için lejanttaki diğer maddelere tıklayın."}; });
+    const DS=[alD,odD,ftD(2,"ihracat_fatura"),ftD(3,"arbor_kesilen_fatura"),kyD];
     { /* MK-GRAFIK-BIRLES / GIRIS-GRAFIK-BIRLES: Güncel Alacak ayrı, diğer 4 kutu tek grafikte (MK + Giriş) */
       el.innerHTML=`<div class="gru-boxes">`/* GIRIS-ALACAK-GRAFIK-YOK (10.11.2026): ayrı Güncel Alacak kutusu+grafiği kaldırıldı (Giriş + MK); değer Selectron kartında */
         +mkart("Selectron",[1,2,3,4,0].map(i=>({ad:K[i][0],pts:sP(i),renk:i===1?"#1f9d55":(i===3?"#2e6da4":(i===0?"#e83e8c":undefined)),sag:false/* GIRIS-SELARB-TEK-EKSEN (15.11.2026, Melih): Giriş'te tek eksen · MK-SELARB-KOPYA (23.11.2026, Melih): MK'da da Giriş'teki kopyası */})),/* SELARB-GON-YESIL · SELARB-FT-SAG · GIRIS-ALACAK-PEMBE (09.11.2026): Güncel Alacak pembe çizgi */[1,2,3,4,0].map(i=>K[i][1]),v=>v==null?"—":money(v)+" €",{hK:1.7,hEk:14,wK:o.grafik==="mk"?1.1:1/* MK-SEL-GENIS (23.11.2026, Melih): MK'da %10 geniş */}/* GRAFIK-ESIT-BOY (23.11.2026, Melih): Prj grafiği ile aynı boy (lejant 6−5 satır) */).replace('class="gru-card gru-mk"','class="gru-box gru-mk gru-o-sel"')+`</div>`;
