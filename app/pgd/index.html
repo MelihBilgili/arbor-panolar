@@ -260,7 +260,7 @@ function pdCiz(){
     +'<button class="b" id="pd-tek">Teklif seç</button><button class="b" id="pd-yen"'+(p.soum_teklif_id?'':' disabled')+'>↻ Teklifden yeniden hazırla</button>'
     +'<label class="b">Soum Excel yükle<input type="file" id="pd-xls" accept=".xls,.xlsx,.xlsm" hidden></label>'
     +'<button class="b g" id="pd-xl"'+(S.length?'':' disabled')+'>⬇ PGD Excel</button>'
-    +'<button class="b" id="pd-ik"'+(S.length?'':' disabled')+' title="Güney cephesine bakan pozlar için Thermal Safety checklist (CEPHE sütunundan, otomatik)">🌡 Isıl kırılma (Güney)'+(isilN(p)?': '+isilN(p)+' form':'')+'</button><span class="msg" id="pd-msg"></span></div>'
+    +'<button class="b" id="pd-ik"'+(S.length?'':' disabled')+' title="Güney, Güney-Doğu ve Güney-Batı cephesine bakan pozlar için Thermal Safety checklist (CEPHE sütunundan, otomatik)">🌡 Isıl kırılma (Güney)'+(isilN(p)?': '+isilN(p)+' form':'')+'</button><span class="msg" id="pd-msg"></span></div>'
     +(p.hazirlama_hata?'<div class="msg err">Hazırlama hatası: '+esc(p.hazirlama_hata)+'</div>':'')
     +(S.length?'<div class="hint">'+S.length+' ürün satırı'+(u.montaj_teklif?' · Teklifteki montaj: <b>'+esc(u.montaj_teklif)+'</b> (poz bazında teyit edilmeli)':'')+'</div>':'<div class="hint">PGD satırı yok. Teklif Hazırlama formundaki teklif bağlıysa otomatik hazırlanır; eski tekliflerde Soum Excel dosyasını yükleyin.</div>')
     +(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
@@ -379,13 +379,13 @@ async function excel(p){
 /* ISIL-KIRILMA: Güney cephesindeki pozlar için Thermal Safety Analysis checklist (Vitrage Decision) — veri DB tetikleyicisi pgd_isil_kirilma() */
 async function isilExcel(id){
   const p=await getir(id); if(!p) return; const k=p.isil_kirilma||{}, F=k.form||[];
-  if(!F.length){ alert("Güney cephesine bakan poz yok."+(k.cephe_bos?" CEPHE sütunu "+k.cephe_bos+" satırda boş.":"")); return; }
+  if(!F.length){ alert("Güney / Güney-Doğu / Güney-Batı cephesine bakan poz yok."+(k.cephe_bos?" CEPHE sütunu "+k.cephe_bos+" satırda boş.":"")); return; }
   const B=b=>b?"☒":"☐", wb=new ExcelJS.Workbook(), bugun=new Date().toLocaleDateString("tr-TR");
   const ozet=wb.addWorksheet("Özet"); ozet.getColumn(1).width=26; ozet.getColumn(2).width=90;
-  [["Proje",p.proje],["Cephe","Güney (South) — "+F.length+" form"],["CEPHE boş satır",String(k.cephe_bos||0)+" / "+(k.satir||0)],["Hazırlanma",bugun]].forEach(x=>ozet.addRow(x));
+  [["Proje",p.proje],["Cephe","Güney, Güney-Doğu, Güney-Batı — "+F.length+" form"]/* ISIL-KIRILMA-GDGB */,["CEPHE boş satır",String(k.cephe_bos||0)+" / "+(k.satir||0)],["Hazırlanma",bugun]].forEach(x=>ozet.addRow(x));
   ozet.addRow([]); ozet.addRow(["Eksik / teyit"]).font={bold:true}; (k.eksik||[]).forEach(e=>ozet.addRow(["",e]));
   ozet.addRow([]); ozet.addRow(["Form","Reper · pozlar · adet · ölçü"]).font={bold:true};
-  F.forEach((f,i)=>ozet.addRow(["TS-"+(i+1),f.reper+" · "+f.pozlar+" · "+f.adet+" adet · "+f.en+"×"+f.boy+" mm"]));
+  F.forEach((f,i)=>ozet.addRow(["TS-"+(i+1),(f.yon||[]).join("/")+" · "+f.reper+" · "+f.pozlar+" · "+f.adet+" adet · "+f.en+"×"+f.boy+" mm"]));
   const YON=["North","South","East","West","North-East","North-West","South-East","South-West"];
   F.forEach((f,i)=>{
     const ws=wb.addWorksheet(("TS-"+(i+1)+" "+(f.reper||"")).replace(/[\\\/?*\[\]:]/g," ").slice(0,31));
