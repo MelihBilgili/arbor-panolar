@@ -917,7 +917,12 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
   const eskiPoz=(S.poz||[]).slice(), eskiEk=(S.ekstra||[]).slice(); /* SOUM-261127-MKB16-KORU */
   if(!(S.kaynak&&S.kaynak.pnSadece)) S.kaynak=null; /* SOUM-DUZENLEYEN */ /* SOUM-261130-MKB19: Pencad'siz kaydedilen Proje bilgileri formu Pencad okununca aynı kayıt olarak sürer */
   const d=r=>S.dosya.find(x=>x.rol===r);
-  const kaynak=d("detay")||d("rapor");
+  let kaynak=d("detay")||d("rapor");
+  if(!kaynak&&(S.pcKayit||[]).length){ /* SOUM-261211-PCKAYIT-OKU (11.12.2026, Melih — OBL 610/613): arşivden açılan formda Pencad raporu seçilmediyse kayıtlı raporlar indirilip okunur */
+    durum("Kayıtlı Pencad raporları indiriliyor…");
+    try{ const fs=[]; for(const k of S.pcKayit){ if(!/\.pdf$/i.test(k.ad||"")) continue; const b=await dpIndir(k); fs.push(new File([b],k.ad,{type:"application/pdf"})); } dosyaEkle(fs); }
+    catch(e){ durum("Kayıtlı Pencad raporu indirilemedi: "+(e.message||e),"hata"); return; }
+    kaynak=d("detay")||d("rapor"); }
   if(!kaynak){ durum("Detaylı Rapor ya da Rapor PDF'i seçilmedi.","hata"); return; }
   durum("Dosyalar okunuyor…"); if(S.kesif) S.kesif.ok=false; if($("f_revize").value!=="1") S.rev=null; /* SOUM-KESIF-XL */ S.indElle=null; /* SOUM-REMISE-ELLE */
   try{
