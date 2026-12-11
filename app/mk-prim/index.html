@@ -478,20 +478,22 @@ function mkSaCiz(){
   const el=document.getElementById("mkSa"); if(!el||!MKSA) return;
   const c=document.getElementById("mkSaCnt"); if(c) c.textContent="("+MKSA.length+")";
   const opt=v=>'<option value=""></option>'+MKSA_SEC.map(x=>'<option'+(x===v?' selected':'')+'>'+esc(x)+'</option>').join("");
-  el.innerHTML='<table><thead><tr><th>Proje</th><th>Firma</th><th>Son Situ / Fatura</th><th class="num">Güncel Alacak (€)</th><th>Alacak Kaynağı</th><th>Şantiye Sorumlusu</th><th>Revize Güncel Alacak (€)</th><th>Revize Şantiye Sorumlusu</th><th>Onay Durumu</th></tr></thead><tbody>'
+  el.innerHTML='<table><thead><tr><th>Proje</th><th>Firma</th><th>Son Situ / Fatura</th><th class="num">Güncel Alacak (€)</th><th>Alacak Kaynağı</th><th class="num">(Yüklenmiş) Yapılmamış Situ (€)</th><th>Şantiye Sorumlusu</th><th>Revize Güncel Alacak (€)</th><th>Revize Yapılmamış Situ (€)</th><th>Revize Şantiye Sorumlusu</th><th>Onay Durumu</th></tr></thead><tbody>'
     +MKSA.map(r=>{ const v=MKSA_REV[r.sira]||{}, bos=!r.sorumlu, abos=r.alacak==null;
-      const bek=r.bek_id?('MB onayı bekliyor'+(r.bek_alacak!=null?' · '+mkSaEur(r.bek_alacak)+' €':'')+(r.bek_sorumlu?' · '+esc(r.bek_sorumlu):'')):'';
+      const bek=r.bek_id?('MB onayı bekliyor'+(r.bek_alacak!=null?' · '+mkSaEur(r.bek_alacak)+' €':'')+(r.bek_yapilmamis!=null?' · yapılmamış situ '+mkSaEur(r.bek_yapilmamis)+' €':'')+(r.bek_sorumlu?' · '+esc(r.bek_sorumlu):'')):'';
       return '<tr data-sira="'+r.sira+'"><td title="'+esc(r.proje)+'">'+esc(r.proje)+'</td><td title="'+esc(r.firma)+'">'+esc(r.firma||"")+'</td><td>'+mkSaD(r.son_islem)+'</td>'
         +'<td class="num"'+(abos?' style="background:#fde4e4"':'')+(r.alacak_kaynak==="manuel"?' title="Manuel (maktu) girilmiş"':'')+'>'+mkSaEur(r.alacak)+'</td>'
         +'<td title="'+(r.alacak_kaynak==="manuel"?'Sel-Arb formunda elle girilen maktu tutar; sonraki tahsilatlar düşülür':'Sel-Arb cari hesap bakiyesinden otomatik')+'">'+(r.alacak_kaynak==="manuel"?'Maktu':(r.alacak_kaynak==="cari"?'Cari hesap':''))+'</td>' /* MK-SELARB-KAYNAK (04.12.2026, Melih) */
+        +'<td class="num" title="'+(r.yapilmamis_kaynak==="manuel"?'Manuel (maktu) girilmiş; sonraki yüklemeler eklenir, situationlar düşülür':'Yüklenmiş ama situ yapılmamış tutar (OE yüklemeleri / ÖB situ ile otomatik)')+'">'+mkSaEur(r.yapilmamis)+(r.yapilmamis_kaynak==="manuel"?' <span style="color:#9a6a00;font-size:11px">(maktu)</span>':'')+'</td>' /* MK-SELARB-YAPILMAMIS (11.12.2026, Melih) */
         +'<td'+(bos?' style="background:#fde4e4;color:#b40000"':'')+' title="'+(r.onayli_sorumlu?'MK revizesi (MB onaylı)'+(r.erp_sorumlu?' · ERP: '+esc(r.erp_sorumlu):''):(r.erp_sorumlu?'ERP':'ERP\'de bulunamadı'))+'">'+(bos?'— (revize girin)':esc(r.sorumlu)+(r.onayli_sorumlu?' <span style="color:#0a6b57;font-size:11px">(revize)</span>':''))+'</td>'
         +'<td><input class="num mksa-a" inputmode="decimal" style="width:120px" value="'+esc(v.a||"")+'"></td>'
+        +'<td><input class="num mksa-y" inputmode="decimal" style="width:120px" value="'+esc(v.y||"")+'"></td>'
         +'<td><select class="mksa-s" style="min-width:150px">'+opt(v.s||"")+'</select></td>'
         +'<td style="font-size:11.5px;color:#9a6a00">'+bek+'</td></tr>'; }).join("")
     +'</tbody></table>';
-  el.querySelectorAll("tr[data-sira]").forEach(tr=>{ const s=+tr.dataset.sira, ia=tr.querySelector(".mksa-a"), is=tr.querySelector(".mksa-s");
-    const deg=()=>{ MKSA_REV[s]={a:ia.value,s:is.value}; if(onayVar("selarb2")){ onayYaz("selarb2",false); mkSaMsg("Revize değişti — onayı yeniden verin.",false); } };
-    ia.addEventListener("input",deg); is.addEventListener("change",deg); });
+  el.querySelectorAll("tr[data-sira]").forEach(tr=>{ const s=+tr.dataset.sira, ia=tr.querySelector(".mksa-a"), is=tr.querySelector(".mksa-s"), iy=tr.querySelector(".mksa-y");
+    const deg=()=>{ MKSA_REV[s]={a:ia.value,s:is.value,y:iy.value}; if(onayVar("selarb2")){ onayYaz("selarb2",false); mkSaMsg("Revize değişti — onayı yeniden verin.",false); } };
+    ia.addEventListener("input",deg); iy.addEventListener("input",deg); is.addEventListener("change",deg); });
 }
 function mkSaEksik(){
   if(!MKSA) return ["Sel-Arb tablosu yüklenemedi; sayfayı yenileyin."];
@@ -499,22 +501,24 @@ function mkSaEksik(){
   MKSA.forEach(r=>{ const v=MKSA_REV[r.sira]||{};
     if(r.alacak==null&&mkSaNum(v.a)==null&&r.bek_alacak==null) E.push(r.proje+": Güncel Alacak boş");
     if(!r.sorumlu&&!String(v.s||"").trim()&&!r.bek_sorumlu) E.push(r.proje+": Şantiye Sorumlusu boş");
-    if(String(v.a||"").trim()!==""&&mkSaNum(v.a)==null) E.push(r.proje+": Revize Güncel Alacak sayı değil"); });
+    if(String(v.a||"").trim()!==""&&mkSaNum(v.a)==null) E.push(r.proje+": Revize Güncel Alacak sayı değil");
+    if(String(v.y||"").trim()!==""&&mkSaNum(v.y)==null) E.push(r.proje+": Revize Yapılmamış Situ sayı değil"); });
   return E;
 }
 (function(){ const b=ONAYLAR.selarb2&&ONAYLAR.selarb2.el; if(!b) return; b.style.marginLeft="auto";
-  b.title="Tablodaki güncel alacak ve şantiye sorumlusu bilgilerini kontrol edin; yanlışsa Revize kutularını doldurun. Basınca sorumlu revizesi hemen uygulanır, alacak revizesi Melih Bey'in onayına gider. Basılmadan formu güncelleyemezsiniz.";
+  b.title="Tablodaki güncel alacak, (yüklenmiş) yapılmamış situ ve şantiye sorumlusu bilgilerini kontrol edin; yanlışsa Revize kutularını doldurun. Basınca sorumlu revizesi hemen uygulanır, alacak ve yapılmamış situ revizeleri Melih Bey'in onayına gider. Basılmadan formu güncelleyemezsiniz.";
   b.onclick=async()=>{
     if(onayVar("selarb2")){ onayYaz("selarb2",false); return; }
     const E=mkSaEksik(); if(E.length){ alert("Onay verilemedi.\n\nAşağıdaki satırlarda bilgi eksik; Revize kutularını doldurun:\n\n• "+E.join("\n• ")); return; }
-    const rev=[]; MKSA.forEach(r=>{ const v=MKSA_REV[r.sira]; if(!v) return; let a=mkSaNum(v.a), s=String(v.s||"").trim();
+    const rev=[]; MKSA.forEach(r=>{ const v=MKSA_REV[r.sira]; if(!v) return; let a=mkSaNum(v.a), s=String(v.s||"").trim(), y=mkSaNum(v.y);
       if(a!=null&&r.alacak!=null&&Math.abs(a-Number(r.alacak))<0.005) a=null; if(s&&s===r.sorumlu) s="";
-      if(a!=null||s) rev.push({sira:r.sira,yeni_alacak:a,yeni_sorumlu:s||null}); });
+      if(y!=null&&Math.abs(y-Number(r.yapilmamis||0))<0.005) y=null;
+      if(a!=null||s||y!=null) rev.push({sira:r.sira,yeni_alacak:a,yeni_sorumlu:s||null,yeni_yapilmamis:y}); });
     if(rev.length){
-      if(!confirm(rev.length+" satırdaki revize gönderilecek (sorumlu hemen uygulanır, alacak Melih Bey'in onayına gider):\n\n"+rev.map(x=>{ const r=MKSA.find(y=>y.sira===x.sira); return "• "+r.proje+(x.yeni_alacak!=null?" · alacak "+mkSaEur(r.alacak)+" → "+mkSaEur(x.yeni_alacak)+" €":"")+(x.yeni_sorumlu?" · sorumlu "+(r.sorumlu||"—")+" → "+x.yeni_sorumlu:""); }).join("\n")+"\n\nOnaylıyor musunuz?")) return;
+      if(!confirm(rev.length+" satırdaki revize gönderilecek (sorumlu hemen uygulanır, alacak ve yapılmamış situ Melih Bey'in onayına gider):\n\n"+rev.map(x=>{ const r=MKSA.find(y=>y.sira===x.sira); return "• "+r.proje+(x.yeni_alacak!=null?" · alacak "+mkSaEur(r.alacak)+" → "+mkSaEur(x.yeni_alacak)+" €":"")+(x.yeni_yapilmamis!=null?" · yapılmamış situ "+mkSaEur(r.yapilmamis||0)+" → "+mkSaEur(x.yeni_yapilmamis)+" €":"")+(x.yeni_sorumlu?" · sorumlu "+(r.sorumlu||"—")+" → "+x.yeni_sorumlu:""); }).join("\n")+"\n\nOnaylıyor musunuz?")) return;
       b.disabled=true; const g=await sb.rpc("mk_selarb_revize_gonder",{p_satirlar:rev,p_kisi:((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||"MK")}); b.disabled=false;
       if(g.error){ alert("Revizeler gönderilemedi: "+g.error.message); return; }
-      rev.forEach(x=>delete MKSA_REV[x.sira]); await mkSaYukle(); mkSaMsg(rev.length+" revize kaydedildi (sorumlu uygulandı; alacak revizeleri Melih Bey'in onayında).",true); /* SELARB-SORUMLU-OTOMATIK */
+      rev.forEach(x=>delete MKSA_REV[x.sira]); await mkSaYukle(); mkSaMsg(rev.length+" revize kaydedildi (sorumlu uygulandı; alacak / yapılmamış situ revizeleri Melih Bey'in onayında).",true); /* SELARB-SORUMLU-OTOMATIK */
     }
     onayYaz("selarb2",true);
   }; })();
