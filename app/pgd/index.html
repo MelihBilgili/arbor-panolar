@@ -41,6 +41,7 @@
   table.g{border-collapse:collapse;font-size:11.5px;width:max-content}
   table.g th{position:sticky;top:0;background:#eef4fb;color:#16324f;font-size:10.5px;padding:4px 5px;border-bottom:2px solid #d3e0ee;white-space:nowrap;z-index:1}
   table.g th.z{background:#fde8e8}
+  table.g td.tu{cursor:grab;color:#8aa;padding:0 4px;user-select:none} table.g tr.ek td.tu{background:#fde8e8;color:#b00} table.g tr.fz td.tu{background:#fff1dc;color:#b60} table.g tr.ol td.tu{background:#fffbd6} table.g tr.dr{outline:2px solid #2e7d54} /* PGD-POZ-ETUT */
   table.g td.sm{padding:1px 2px} table.g td.sm img{height:54px;display:block;cursor:zoom-in} /* PGD-SEMA-GOR */
   table.g td{border-bottom:1px solid #eef1f5;padding:1px 3px;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
   table.g td input{font:inherit;width:120px;border:1px solid transparent;border-radius:4px;padding:2px 4px;background:transparent}
@@ -269,16 +270,17 @@ function pdCiz(){
     +'<button class="b" id="pd-tek">Teklif seç</button><button class="b" id="pd-yen"'+(p.soum_teklif_id?'':' disabled')+'>↻ Teklifden yeniden hazırla</button>'
     +'<label class="b">Soum Excel yükle<input type="file" id="pd-xls" accept=".xls,.xlsx,.xlsm" hidden></label>'
     +'<button class="b g" id="pd-xl"'+(S.length?'':' disabled')+'>⬇ PGD Excel</button>'
-    +'<button class="b" id="pd-ik"'+(S.length?'':' disabled')+' title="Güney, Güney-Doğu ve Güney-Batı cephesine bakan pozlar için Thermal Safety checklist (CEPHE sütunundan, otomatik)">🌡 Isıl kırılma (Güney)'+(isilN(p)?': '+isilN(p)+' form':'')+'</button><span class="msg" id="pd-msg"></span></div>'
+    +'<button class="b" id="pd-ik"'+(S.length?'':' disabled')+' title="Güney, Güney-Doğu ve Güney-Batı cephesine bakan pozlar için Thermal Safety checklist (CEPHE sütunundan, otomatik)">🌡 Isıl kırılma (Güney)'+(isilN(p)?': '+isilN(p)+' form':'')+'</button>'+(S.length?'<label class="b" title="Etüt\'ün ERP PGD Excel çıktısı (PGD Türkçe - Master › Excel Aktar): pozlar reper/poz no ile Soum tiplerine eşlenir, sıra Etüt\'ünkü olur; yeni part PGD\'si de oluşturulabilir">⇪ Etüt PGD Excel aktar<input type="file" id="pd-etx" accept=".xls,.xlsx" hidden></label><button class="b" id="pd-sir" title="Bina → kat (zeminden yukarı) → daire → müşteri poz no; POZ NO yeniden numaralanır">⇅ Bina/kat sırala</button>':'')+'<span class="msg" id="pd-msg"></span></div>'
     +(p.hazirlama_hata?'<div class="msg err">Hazırlama hatası: '+esc(p.hazirlama_hata)+'</div>':'')
     +(S.length?'<div class="hint">'+S.length+' ürün satırı'+(u.montaj_teklif?' · Teklifteki montaj: <b>'+esc(u.montaj_teklif)+'</b> (poz bazında teyit edilmeli)':'')+'</div>':'<div class="hint">PGD satırı yok. Teklif Hazırlama formundaki teklif bağlıysa otomatik hazırlanır; eski tekliflerde Soum Excel dosyasını yükleyin.</div>')
     +(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
     +(uy.length?'<details class="eks"><summary>Teyit edilecekler ('+uy.length+')</summary>'+uy.map(x=>'<div>'+esc(x.poz)+' — '+esc(x.alan)+': '+esc(x.not)+'</div>').join("")+'</details>':'')
+    +(S.length?tipOzet(S):'')
     +(S.length?'<div class="row" style="margin:8px 0">Seçili <b id="pd-sn">0</b> satıra: <select class="t" id="pd-col">'+[...DUZ].map(c=>'<option>'+c+'</option>').join("")+'</select>'
       +'<input class="t" id="pd-val" placeholder="değer" style="width:200px"><button class="b" id="pd-uyg">Uygula</button>'
       +'<button class="b" id="pd-tum">Tümünü seç</button><button class="b" id="pd-poz">Seçililerin pozlarını seç</button><button class="b" id="pd-sil">Seçimi kaldır</button></div>'
-      +'<div class="sc"><table class="g"><thead><tr><th><input type="checkbox" id="pd-hep"></th>'+(S.some(r=>r["ŞEMA"])?'<th>Şema</th>':'')+GORUNEN.map(c=>'<th'+(ZORUNLU.includes(c)?' class="z"':'')+'>'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'
-      +S.map(r=>'<tr data-n="'+r["POZ NO"]+'"'+(SEC.has(r["POZ NO"])?' class="sec"':'')+'><td><input type="checkbox" class="cs"'+(SEC.has(r["POZ NO"])?' checked':'')+'></td>'+(S.some(x=>x["ŞEMA"])?'<td class="sm">'+(r["ŞEMA"]?'<img alt="" data-s="'+esc(r["ŞEMA"])+'">':'')+'</td>':'')+GORUNEN.map(c=>{ const v=r[c]==null?"":r[c], bos=ZORUNLU.includes(c)&&v==="";
+      +'<div class="sc"><table class="g"><thead><tr><th title="Sürükleyerek sırala">↕</th><th><input type="checkbox" id="pd-hep"></th>'+(S.some(r=>r["ŞEMA"])?'<th>Şema</th>':'')+GORUNEN.map(c=>'<th'+(ZORUNLU.includes(c)?' class="z"':'')+'>'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'
+      +S.map(r=>'<tr data-n="'+r["POZ NO"]+'" class="'+(SEC.has(r["POZ NO"])?'sec ':'')+({ek:'ek',fazla:'fz',olcu:'ol'}[r._etut]||'')+'"><td class="tu" draggable="true" title="'+esc({ek:'Soum\'da karşılığı yok (eklenen)',fazla:'Soum adedini aşıyor',olcu:'Ölçüyle eşlendi',eslesti:'Etüt PGD\'siyle eşlendi'}[r._etut]||'Sürükleyerek taşı')+'">⋮⋮</td><td><input type="checkbox" class="cs"'+(SEC.has(r["POZ NO"])?' checked':'')+'></td>'+(S.some(x=>x["ŞEMA"])?'<td class="sm">'+(r["ŞEMA"]?'<img alt="" data-s="'+esc(r["ŞEMA"])+'">':'')+'</td>':'')+GORUNEN.map(c=>{ const v=r[c]==null?"":r[c], bos=ZORUNLU.includes(c)&&v==="";
         return DUZ.has(c)?'<td class="'+(bos?'bos':'')+'"><input data-c="'+esc(c)+'" value="'+esc(v)+'" title="'+esc(v)+'"></td>':'<td>'+esc(v)+'</td>'; }).join("")+'</tr>').join("")
       +'</tbody></table></div>':'')
     +'</div>';
@@ -297,6 +299,9 @@ function pdCiz(){
     $("pd-poz").onclick=()=>{ const P=new Set(S.filter(r=>SEC.has(r["POZ NO"])).map(r=>r["REPER NUMARASI"]+"|"+r["_poz"])); S.forEach(r=>{ if(P.has(r["REPER NUMARASI"]+"|"+r["_poz"])) SEC.add(r["POZ NO"]); }); pdCiz(); };
     $("pd-uyg").onclick=()=>{ if(!SEC.size){ alert("Önce satır seçiniz."); return; } const c=$("pd-col").value, v=$("pd-val").value; SEC.forEach(n=>duz(n,c,v,true)); kaydet(); pdCiz(); };
     $("pd-sn").textContent=SEC.size;
+    $("pd-etx").onchange=e=>{ const f=e.target.files[0]; if(f) etutAktar(f); e.target.value=""; };
+    $("pd-sir").onclick=()=>{ if(!confirm("Satırlar bina → kat → daire → müşteri poz no sırasına dizilip POZ NO 1'den yeniden numaralanacak. Devam?")) return; const s=satirlar(CUR).map((r,i)=>({r,i})); s.sort((a,b)=>sirKar(a.r,b.r)||a.i-b.i); yenidenDiz(s.map(x=>x.r["POZ NO"])); };
+    surukle(tb);
   }
 }
 function duz(n,c,v,topl){ const d=CUR.duzeltme=CUR.duzeltme||{}; const r=(CUR.satirlar||[]).find(x=>x["POZ NO"]===n); if(!r) return;
@@ -308,6 +313,83 @@ async function yaz(o){ o.updated_at=new Date().toISOString(); o.updated_by=KISI.
   const m=$("pd-msg"); if(m){ m.className="msg"+(error?" err":""); m.textContent=error?"Kaydedilemedi: "+error.message:"Kaydedildi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}); }
   if(!error) Object.assign(CUR,o); }
 
+/* PGD-POZ-ETUT (11.12.2026, DA talebi + BYT görüşü, Melih «b»): poz (instance) bazlı düzen — tip özeti, Etüt PGD Excel aktarımı (reper/poz no → Soum tipi), bina/kat sıralama, sürükle-bırak; POZ NO yeniden numaralanır, düzeltmeler taşınır */
+function tipOzet(S){ const G={}; S.forEach(r=>{ const k=(r["REPER NUMARASI"]||"—")+(r._poz?" · Soum poz "+r._poz:" · Soum dışı"); const g=G[k]=G[k]||{n:0,kat:0,mp:0}; g.n++; if(String(r["KAT"]||"").trim()) g.kat++; if(String(r["MÜŞTERİ POZ NO"]||"")!==String(r["REPER NUMARASI"]||"")) g.mp++; });
+  return '<details class="eks"><summary>Tip özeti ('+Object.keys(G).length+' tip/varyant) — her ürün ayrı satır; KAT, DAİRE, MAHAL, MÜŞTERİ POZ NO satır satır girilir</summary><table class="g" style="margin-top:4px"><tr><th>Tip · varyant</th><th>Adet</th><th>KAT girilen</th><th>Müşteri poz no verilen</th></tr>'
+    +Object.entries(G).map(([k,g])=>'<tr><td>'+esc(k)+'</td><td>'+g.n+'</td><td>'+g.kat+'</td><td>'+g.mp+'</td></tr>').join("")+'</table></details>'; }
+function katSira(k){ const s=String(k||"").toUpperCase().replace(/\s+/g,""); if(!s) return 999; if(/^(SS|SOUS|BODRUM|B)\D*(\d*)/.test(s)&&!/^R/.test(s)){ const m=s.match(/(\d+)/); return -(m?+m[1]:1); }
+  if(/RDC|REZ|ZEMIN|ZEMİN|GROUND|^R\+?0$|^0$|^RDJ/.test(s)) return 0; const m=s.match(/R\+?(\d+)|(\d+)/); return m?+(m[1]||m[2]):500; }
+function dogal(a,b){ return String(a||"").localeCompare(String(b||""),"tr",{numeric:true,sensitivity:"base"}); }
+function sirKar(a,b){ return dogal(a["BİNA"],b["BİNA"])||(katSira(a["KAT"])-katSira(b["KAT"]))||dogal(a["DAİRE"],b["DAİRE"])||dogal(a["MÜŞTERİ POZ NO"],b["MÜŞTERİ POZ NO"]); }
+async function yenidenDiz(sira){ const ham={}; (CUR.satirlar||[]).forEach(r=>ham[r["POZ NO"]]=r); const d0=CUR.duzeltme||{}, D={}, R=[], S2=new Set();
+  sira.forEach((n,i)=>{ const r=Object.assign({},ham[n],{"POZ NO":i+1}); R.push(r); if(d0[n]) D[i+1]=d0[n]; if(SEC.has(n)) S2.add(i+1); });
+  if(R.length!==(CUR.satirlar||[]).length){ alert("Sıralama hatası; kaydedilmedi."); return; }
+  SEC=S2; await yaz({satirlar:R,duzeltme:D}); pdCiz(); }
+function surukle(tb){ let kay=null;
+  tb.addEventListener("dragstart",e=>{ const td=e.target.closest&&e.target.closest("td.tu"); if(!td){ e.preventDefault(); return; } kay=+td.closest("tr").dataset.n; e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain",String(kay)); }catch(x){} });
+  tb.addEventListener("dragover",e=>{ if(kay==null) return; e.preventDefault(); const tr=e.target.closest("tr"); tb.querySelectorAll("tr.dr").forEach(x=>x.classList.remove("dr")); if(tr) tr.classList.add("dr"); });
+  tb.addEventListener("drop",e=>{ e.preventDefault(); const tr=e.target.closest("tr"); tb.querySelectorAll("tr.dr").forEach(x=>x.classList.remove("dr")); if(!tr||kay==null) return; const hedef=+tr.dataset.n;
+    const tasi=SEC.has(kay)?[...SEC]:[kay]; if(tasi.includes(hedef)){ kay=null; return; }
+    const sira=satirlar(CUR).map(r=>r["POZ NO"]); const ts=new Set(tasi), kal=sira.filter(n=>!ts.has(n)), grup=sira.filter(n=>ts.has(n));
+    const ii=sira.indexOf(kay)<sira.indexOf(hedef); let j=kal.indexOf(hedef)+(ii?1:0); kal.splice(j,0,...grup); kay=null; yenidenDiz(kal); });
+  tb.addEventListener("dragend",()=>{ kay=null; tb.querySelectorAll("tr.dr").forEach(x=>x.classList.remove("dr")); }); }
+const ETUT_ATLA=new Set(["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI","KILITLI","REPER NUMARASI"]);
+function anah(s){ return String(s==null?"":s).toLocaleUpperCase("tr").split(" / ")[0].replace(/\(.*?\)/g,"").replace(/[İŞĞÜÖÇ]/g,c=>({"İ":"I","Ş":"S","Ğ":"G","Ü":"U","Ö":"O","Ç":"C"})[c]).replace(/[^A-Z0-9]/g,""); }
+function anah2(s){ return anah(s).replace(/^(TYPE|TYP|TIP)/,"").replace(/(^|[A-Z])0+(\d)/g,"$1$2").replace(/^T(?=\d)/,""); }
+function evd(v){ if(v==null) return ""; if(typeof v==="number") return v===0?"":v; const t=String(v).trim(); return /^0([.,]0+)?$/.test(t)?"":t; }
+async function etutAktar(f){
+  const m=$("pd-msg"); m.className="msg"; m.textContent="Etüt PGD okunuyor…";
+  try{
+    const wb=XLSX.read(await f.arrayBuffer(),{type:"array"}), ws=wb.Sheets[wb.SheetNames[0]];
+    const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true}), nz=x=>String(x==null?"":x).replace(/\s+/g," ").trim();
+    let hr=-1; for(let i=0;i<Math.min(A.length,25);i++){ const H=A[i].map(nz); if(H.includes("POZ NO")&&(H.includes("REPER NUMARASI")||H.includes("MÜŞTERİ POZ NO"))){ hr=i; break; } }
+    if(hr<0) throw new Error("Başlık satırı (POZ NO, REPER NUMARASI) bulunamadı");
+    const H=A[hr].map(nz), E=[];
+    for(let i=hr+1;i<A.length;i++){ const o={}; H.forEach((h,k)=>{ if(h) o[h]=A[i][k]; });
+      if(/^total/i.test(nz(o["MİKTAR"]))||/^total/i.test(nz(A[i][0]))) break;
+      if(!nz(o["REPER NUMARASI"])&&!nz(o["MÜŞTERİ POZ NO"])) continue;
+      const adet=Math.max(1,Math.round(+o["MİKTAR"]||1)); for(let k=0;k<adet;k++) E.push(o); }
+    if(!E.length) throw new Error("Poz satırı okunamadı");
+    const T=(CUR.satirlar||[]).filter(r=>r._poz!=null&&r._etut!=="ek"), kul=new Set(), tipK={};
+    T.forEach(r=>{ [anah(r["REPER NUMARASI"]),anah2(r["REPER NUMARASI"])].forEach(k=>{ if(k) (tipK[k]=tipK[k]||new Set()).add(r["REPER NUMARASI"]); }); });
+    const camB=x=>nz(String(x||"").split("/")[0]).toUpperCase();
+    function tipBul(o){ for(const fn of [anah,anah2]) for(const c of [o["REPER NUMARASI"],o["MÜŞTERİ POZ NO"]]){ const k=fn(c); if(k&&tipK[k]&&tipK[k].size===1) return {tip:[...tipK[k]][0],nasil:"eslesti"}; }
+      const w=+o["DOĞRAMA GENİŞLİĞİ"]||0, h=+o["DOĞRAMA YÜKSEKLİĞİ"]||0; if(w>0&&h>0){ let en=null, fk=1e9; T.forEach(r=>{ const d=Math.abs((+r["DOĞRAMA GENİŞLİĞİ"]||0)-w)+Math.abs((+r["DOĞRAMA YÜKSEKLİĞİ"]||0)-h); if(d<fk){ fk=d; en=r; } }); if(en&&fk<=40) return {tip:en["REPER NUMARASI"],nasil:"olcu"}; }
+      return null; }
+    function puan(r,o){ let p=0; if(evd(o["RW+CTR"])!==""&&String(r["RW+CTR"])===String(evd(o["RW+CTR"]))) p+=4; if(evd(o["CAM İÇERİK"])!==""&&camB(r["CAM İÇERİK"])===camB(o["CAM İÇERİK"])) p+=2;
+      if(evd(o["SERİ"])!==""&&String(r["SERİ"]||"").toLowerCase()===String(evd(o["SERİ"])).toLowerCase().replace(/\s*kap[ıi]$/,"")) p+=1;
+      const w=+o["DOĞRAMA GENİŞLİĞİ"]||0, h=+o["DOĞRAMA YÜKSEKLİĞİ"]||0; if(w&&h) p-=(Math.abs((+r["DOĞRAMA GENİŞLİĞİ"]||0)-w)+Math.abs((+r["DOĞRAMA YÜKSEKLİĞİ"]||0)-h))/1000; return p; }
+    const R=[], D={}, UY=[], say={eslesti:0,olcu:0,fazla:0,ek:0};
+    E.forEach((o,i)=>{ const n=i+1, t=tipBul(o); let r, nasil;
+      if(t){ const ad=T.filter(x=>x["REPER NUMARASI"]===t.tip), bos=ad.filter(x=>!kul.has(x)); const hv=bos.length?bos:ad;
+        const en=hv.slice().sort((a,b)=>puan(b,o)-puan(a,o))[0]; if(bos.length) kul.add(en); nasil=bos.length?t.nasil:"fazla"; r=Object.assign({},en); }
+      else { r={}; COLS.forEach(c=>r[c]=""); Object.assign(r,{"MİKTAR":1,"CALCUL POZ FİYATI":0,"REPER NUMARASI":nz(o["REPER NUMARASI"])||nz(o["MÜŞTERİ POZ NO"]),"_poz":null}); COLS.forEach(c=>{ if(!ETUT_ATLA.has(c)&&evd(o[c])!=="") r[c]=evd(o[c]); }); nasil="ek"; }
+      r["POZ NO"]=n; r["MİKTAR"]=1; r._etut=nasil; say[nasil]++; R.push(r);
+      if(nasil!=="ek"){ const d={}; [...DUZ].forEach(c=>{ if(ETUT_ATLA.has(c)) return; const v=evd(o[c]); if(v!==""&&String(r[c]==null?"":r[c])!==String(v)) d[c]=v; }); if(Object.keys(d).length) D[n]=d; }
+      const er=nz(o["REPER NUMARASI"])||nz(o["MÜŞTERİ POZ NO"]);
+      if(nasil==="ek") UY.push({poz:n,alan:"ETÜT-AKTARIM",not:"Soum'da karşılığı yok (eklenen doğrama): "+er});
+      if(nasil==="fazla") UY.push({poz:n,alan:"ETÜT-AKTARIM",not:"Soum adedi aşıldı: "+r["REPER NUMARASI"]+" (Etüt "+er+")"});
+      if(nasil==="olcu") UY.push({poz:n,alan:"ETÜT-AKTARIM",not:"Ölçüyle eşlendi: Etüt "+er+" → Soum "+r["REPER NUMARASI"]}); });
+    const art={}; T.filter(x=>!kul.has(x)).forEach(x=>{ const k=x["REPER NUMARASI"]+" (Soum poz "+x._poz+")"; art[k]=(art[k]||0)+1; });
+    const artT=Object.entries(art).map(([k,v])=>k+" × "+v);
+    const sec=prompt("Etüt PGD: "+E.length+" ürün.\nEşlenen: "+say.eslesti+(say.olcu?" · ölçüyle eşlenen: "+say.olcu:"")+(say.fazla?" · Soum adedini aşan: "+say.fazla:"")+(say.ek?" · Soum'da olmayan (eklenen): "+say.ek:"")
+      +"\nEtüt PGD'sinde olmayan Soum ürünü: "+(T.length-kul.size)+(artT.length?"\n  "+artT.slice(0,12).join("\n  ")+(artT.length>12?"\n  …":""):"")
+      +"\n\n1 = Bu PGD'nin yerine geçsin (Etüt'te olmayan Soum ürünleri çıkarılır)\n2 = Yeni part PGD'si oluştur (bu PGD değişmez; ör. etap/bina ayrımı)\nSeçiniz:","2");
+    if(sec==null){ m.textContent=""; return; }
+    const u0=(CUR.eksik&&CUR.eksik.uyari||[]).filter(x=>x.poz==="Tümü"&&x.alan!=="ETÜT-AKTARIM");
+    const ust=Object.assign({},(CUR.eksik&&CUR.eksik.ust)||{},{urun:R.length,etut_kaynak:f.name,etut_aktarim:new Date().toISOString()});
+    if(String(sec).trim()==="1"){
+      if(!confirm("Mevcut "+(CUR.satirlar||[]).length+" satır ve formdaki düzeltmeler bu Etüt PGD'siyle değiştirilecek. Devam?")){ m.textContent=""; return; }
+      artT.forEach(k=>UY.push({poz:"—",alan:"ETÜT-AKTARIM",not:"Etüt PGD'sinde yok (çıkarılan): "+k}));
+      SEC=new Set(); await yaz({satirlar:R,duzeltme:D,eksik:{ust,uyari:u0.concat(UY)}}); pdCiz(); m.className="msg"; m.textContent="Etüt PGD aktarıldı: "+R.length+" ürün";
+    } else if(String(sec).trim()==="2"){
+      const part=prompt("Part adı (ör. «8A», «1. Part (PRJ-2026-001234-1)»):",""); if(!part){ m.textContent=""; return; }
+      const r=await sb.rpc("pgd_part_olustur",{p_kaynak:CUR.id,p_part:part,p_satirlar:R,p_duzeltme:D,p_eksik:{ust,uyari:u0.concat(UY)}});
+      if(r.error) throw new Error(r.error.message);
+      alert("Yeni part PGD'si oluşturuldu (#"+r.data+", "+R.length+" ürün). Kaynak PGD değişmedi."); await ac(r.data);
+    } else { m.textContent=""; }
+  }catch(e){ m.className="msg err"; m.textContent="Etüt PGD aktarılamadı: "+e.message; }
+}
 async function teklifSec(){
   const {data,error}=await sb.rpc("pgd_teklif_aday",{p_id:CUR.id});
   if(error){ alert("Teklifler alınamadı: "+error.message); return; }
