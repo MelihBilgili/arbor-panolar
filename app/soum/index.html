@@ -842,6 +842,32 @@ function soveKutu(e,j){ const t=m=>(e.tik||[]).reduce((a,i)=>{ const p=S.poz[i];
    Revize notu, kanat, PF tipi, ekstra tikleri/adetleri, fiyatlama/konum/prototip) her zaman korunur; ölçü, cam (+Ug/Rw/Uw/Sg/Tl/RC) ve brüt fiyat yalnız
    Pencad'de değişmediyse korunur, değiştiyse Pencad geçerli (uyarı). Yeni raporda olmayan poz kırmızı işaretle kalır (Sil düğmesi). Eşleşen poz eski pozların
    yarısından azsa başka proje sayılır, koruma yapılmaz. Elle eklenen ekstra satırlar (SOUM-261127-MKB16-ELLE) her yüklemede kalır. */
+/* SOUM-261211-KORU-SOR (11.12.2026, Melih — OBL): Pencad raporu yeniden okununca kullanıcının yazdığı/seçtiği hiçbir değer değişmez.
+   2 · Teklif bilgileri ve diğer alanlar okumadan önce fotoğraflanır; okuma bir alanı değiştirdiyse eski değer geri konur.
+   Poz ölçü/cam/brüt fiyat elle değerleri, ekstra elle miktarı ve yeni raporda olmayan ekstra korunur. Hepsi «Yeni rapora göre değiştirilsin mi?» penceresinde
+   tek tek sorulur; işaretlenmeyen değişmez. */
+let KORU=[];
+function koruAnahtar(el){ if(el.id) return "#"+el.id; const k=el.closest("[id]"); return k&&(el.type==="checkbox"||el.type==="radio")?k.id+":"+el.value:null; }
+function koruDeger(el){ return el.type==="checkbox"||el.type==="radio"?(el.checked?"✓":"—"):String(el.value==null?"":el.value); }
+function koruEtiket(el){ let t=""; if(el.id){ const l=document.querySelector('label[for="'+el.id+'"]'); if(l) t=l.textContent; } if(!t){ const l=el.closest("label"); if(l) t=l.textContent; if(el.type==="checkbox"){ const k=el.closest("[id]"); const b=k&&k.closest(".s4,.s6,.s8,.s12,div"); const lb=b&&b.querySelector("label"); t=(lb&&lb!==l?lb.textContent+" · ":"")+t; } } return (t||el.id||"").replace(/\s+/g," ").trim().slice(0,60); }
+function koruFoto(){ const F={}; document.querySelectorAll("#sonuc input,#sonuc select,#sonuc textarea").forEach(el=>{ if(el.type==="file"||el.type==="button"||el.type==="hidden") return; const k=koruAnahtar(el); if(!k||F[k]) return; F[k]={el:el,v:koruDeger(el),raw:el.type==="checkbox"||el.type==="radio"?el.checked:el.value}; }); return F; }
+function koruAlan(F){ document.querySelectorAll("#sonuc input,#sonuc select,#sonuc textarea").forEach(el=>{ const k=koruAnahtar(el); const o=k&&F[k]; if(!o) return; const yeni=koruDeger(el), yraw=el.type==="checkbox"||el.type==="radio"?el.checked:el.value;
+    if(yeni===o.v) return; if(el.type!=="checkbox"&&el.type!=="radio"&&String(o.raw).trim()==="") return; /* boş alanı rapor doldurabilir */
+    const geri=()=>{ if(el.type==="checkbox"||el.type==="radio") el.checked=o.raw; else el.value=o.raw; }; geri();
+    let gor=yeni; if(el.tagName==="SELECT"){ const op=[...el.options].find(x=>x.value===yraw); if(op) gor=op.text; } let egor=o.v; if(el.tagName==="SELECT"){ const op=[...el.options].find(x=>x.value===o.raw); if(op) egor=op.text; }
+    KORU.push({ne:koruEtiket(el),eski:egor,yeni:gor,uygula:()=>{ if(el.type==="checkbox"||el.type==="radio") el.checked=yraw; else el.value=yraw; el.dispatchEvent(new Event("change",{bubbles:true})); }}); }); }
+function koruSor(){ const L=KORU.slice(); KORU=[]; const o=document.createElement("div"); o.id="koru-bg";
+  o.style.cssText="position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:20000;display:flex;align-items:center;justify-content:center";
+  o.innerHTML='<div style="background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3);width:min(820px,95vw);max-height:86vh;overflow:auto;padding:16px 18px;font-size:13px">'
+    +'<b style="font-size:15px;color:#16324f">Pencad raporu değişti — yeni rapora göre değiştirilsin mi?</b>'
+    +'<div class="mini" style="margin:4px 0 10px">Yazdığınız ve seçtiğiniz değerler korundu. Yeni rapordaki değerin geçmesini istediklerinizi işaretleyin; işaretlenmeyenler değişmez.</div>'
+    +'<table style="border-collapse:collapse;width:100%"><thead><tr style="background:#eef2f6"><th style="padding:5px"><input type="checkbox" data-kt style="width:auto" title="Hepsi"></th><th style="text-align:left;padding:5px">Alan</th><th style="text-align:left;padding:5px">Şimdiki (korunan)</th><th style="text-align:left;padding:5px">Yeni rapor</th></tr></thead><tbody>'
+    +L.map((x,i)=>'<tr style="border-bottom:1px solid #edf0f3"><td style="padding:4px 5px;text-align:center"><input type="checkbox" data-k="'+i+'" style="width:auto"></td><td style="padding:4px 5px">'+esc(x.ne)+'</td><td style="padding:4px 5px">'+esc(x.eski)+'</td><td style="padding:4px 5px;color:#1f4a73">'+esc(x.yeni)+'</td></tr>').join("")
+    +'</tbody></table><div style="text-align:right;margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn2" data-hic>Hiçbirini değiştirme</button><button class="btn" data-uyg>İşaretlileri yeni rapora göre değiştir</button></div></div>';
+  document.body.appendChild(o);
+  o.querySelector("[data-kt]").onchange=ev=>o.querySelectorAll("[data-k]").forEach(c=>c.checked=ev.target.checked);
+  o.querySelector("[data-hic]").onclick=()=>{ o.remove(); };
+  o.querySelector("[data-uyg]").onclick=()=>{ let n=0; o.querySelectorAll("[data-k]:checked").forEach(c=>{ try{ L[+c.dataset.k].uygula(); n++; }catch(e){ console.error(e); } }); o.remove(); try{ pozCiz(); hesapla(); }catch(e){} if(n) durum(n+" değer yeni Pencad raporuna göre değiştirildi.","ok"); }; }
 function pozKoru(eP,eE){
   const uy=[]; if(!eP||!eP.length) return uy;
   const nk=p=>String(p.noPdf!=null?p.noPdf:p.no), kk=p=>nrmTxt(p.kodPdf||""), N=S.poz, n0=N.length, kul=new Set(), es={};
@@ -856,20 +882,20 @@ function pozKoru(eP,eE){
     if(o.kanatElle){ p.kanat=o.kanat; p.kanatElle=1; }
     if(o.pf&&p.pf&&o.pfTip&&o.pfTip!==p.pfTip) p.pfTip=o.pfTip;
     if(o.kodElle){ p.kod=o.kod; p.kodElle=1; } else if(p.pf) p.kod=kodAd(p.kodPdf,p.pfTip);
-    if(o.olcuElle){ const lp=o.Lpdf!=null?o.Lpdf:p.L, hp=o.Hpdf!=null?o.Hpdf:p.H; if(lp===p.L&&hp===p.H){ p.L=o.L; p.H=o.H; p.olcuElle=1; } else uy.push(ad+": ölçü Pencad'de değişti ("+p.L+"×"+p.H+"); elle ölçü ("+o.L+"×"+o.H+") yerine Pencad alındı."); }
+    if(o.olcuElle){ const lp=o.Lpdf!=null?o.Lpdf:p.L, hp=o.Hpdf!=null?o.Hpdf:p.H; if(lp===p.L&&hp===p.H){ p.L=o.L; p.H=o.H; p.olcuElle=1; } else { const yL=p.L, yH=p.H; p.L=o.L; p.H=o.H; p.olcuElle=1; KORU.push({ne:ad+" · ölçü",eski:o.L+"×"+o.H,yeni:yL+"×"+yH,uygula:()=>{ p.L=yL; p.H=yH; p.olcuElle=0; }}); } } /* SOUM-261211-KORU-SOR */
     if(nrmTxt(o.camPdf||"")===nrmTxt(p.camPdf||"")) ["camFr","camElle","ug","rw","rwAlt","uw","sg","tl","rc"].forEach(k=>{ if(o[k]!==undefined) p[k]=o[k]; });
-    else if(o.camElle) uy.push(ad+": cam Pencad'de değişti; elle cam adı yerine Pencad camı alındı.");
-    if(o.brutElle){ if(o.brutPdf!=null&&Math.abs(o.brutPdf-(p.brut||0))<0.005){ p.brutPdf=p.brut; p.brut=o.brut; p.brutElle=1; } else uy.push(ad+": brüt fiyat Pencad'de değişti; elle fiyat yerine Pencad fiyatı alındı."); }
+    else if(o.camElle){ const CK=["camFr","camElle","ug","rw","rwAlt","uw","sg","tl","rc"], yeni={}; CK.forEach(k=>{ yeni[k]=p[k]; if(o[k]!==undefined) p[k]=o[k]; }); KORU.push({ne:ad+" · cam",eski:o.camFr||o.camPdf||"",yeni:p.camPdf||"",uygula:()=>{ CK.forEach(k=>{ p[k]=yeni[k]; }); }}); } /* SOUM-261211-KORU-SOR */
+    if(o.brutElle){ if(o.brutPdf!=null&&Math.abs(o.brutPdf-(p.brut||0))<0.005){ p.brutPdf=p.brut; p.brut=o.brut; p.brutElle=1; } else { const yb=p.brut; p.brutPdf=yb; p.brut=o.brut; p.brutElle=1; KORU.push({ne:ad+" · brüt fiyat",eski:fE(o.brut),yeni:fE(yb),uygula:()=>{ p.brut=yb; p.brutElle=0; }}); } } /* SOUM-261211-KORU-SOR */
   });
   const yok=[]; eP.forEach((o,oi)=>{ if(es[oi]!=null) return; es[oi]=N.length; N.push(Object.assign({},o,{pencadYok:1})); yok.push(o.no); });
   if(yok.length) uy.push("Yeni Pencad raporunda olmayan poz: "+yok.join(", ")+" — 3 · Pozlar'da kırmızı; gerekmiyorsa satırdaki Sil ile kaldırın.");
   const rm=a=>[...new Set((a||[]).map(i=>es[i]).filter(i=>i!=null))], rmAg=g=>{ const r={}; Object.keys(g||{}).forEach(k=>{ const n=es[+k]; if(n!=null) r[n]=g[k]; }); return r; };
   S.ekstra.forEach(e=>{ const o=(eE||[]).find(x=>!x.elle&&x.kod===e.kod); if(!o) return;
     ["mod","dahil","konum","protoDahil","soveMod"].forEach(k=>{ if(o[k]!==undefined) e[k]=o[k]; }); if(o.adOrj){ e.adOrj=o.adOrj; e.ad=o.ad; }
-    if(o.mikElle!=null){ if(o.miktar===e.miktar) e.mikElle=o.mikElle; else uy.push("Ekstra "+e.kod+": Pencad miktarı değişti; elle miktar yerine Pencad alındı."); }
+    if(o.mikElle!=null){ if(o.miktar===e.miktar) e.mikElle=o.mikElle; else { e.mikElle=o.mikElle; KORU.push({ne:"Ekstra "+e.kod+" · miktar",eski:String(o.mikElle),yeni:"Pencad "+e.miktar,uygula:()=>{ delete e.mikElle; }}); } } /* SOUM-261211-KORU-SOR */
     e.tik=[...new Set(rm(o.tik).concat((e.tik||[]).filter(i=>i<n0&&!kul.has(i))))]; e.ag=rmAg(o.ag); });
   (eE||[]).filter(x=>x.elle).forEach(o=>S.ekstra.push(Object.assign({},o,{tik:rm(o.tik),ag:rmAg(o.ag)})));
-  const dus=(eE||[]).filter(x=>!x.elle&&x.kod&&!S.ekstra.some(e=>e.kod===x.kod)); if(dus.length) uy.push("Yeni Pencad raporunda olmayan ekstra malzeme çıkarıldı: "+dus.map(x=>x.kod).join(", ")+".");
+  const dus=(eE||[]).filter(x=>!x.elle&&x.kod&&!S.ekstra.some(e=>e.kod===x.kod)); dus.forEach(o=>{ const e=Object.assign({},o,{tik:rm(o.tik),ag:rmAg(o.ag),pencadYok:1}); S.ekstra.push(e); KORU.push({ne:"Ekstra "+o.kod+" ("+String(o.ad||"").slice(0,40)+")",eski:"formda var",yeni:"yeni Pencad raporunda yok — çıkar",uygula:()=>{ const i=S.ekstra.indexOf(e); if(i>=0) S.ekstra.splice(i,1); }}); }); /* SOUM-261211-KORU-SOR: önceden «çıkarıldı» idi */
   return uy;
 }
 function pozSil(i){ S.poz.splice(i,1); (S.ekstra||[]).forEach(e=>{ e.tik=(e.tik||[]).filter(x=>x!==i).map(x=>x>i?x-1:x); if(e.ag){ const r={}; Object.keys(e.ag).forEach(k=>{ const n=+k; if(n!==i) r[n>i?n-1:n]=e.ag[k]; }); e.ag=r; } }); pozCiz(); hesapla(); }
@@ -915,6 +941,7 @@ function dpEsle(pozlar,dpgf){
 /* ---------------- oku ---------------- */
 async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
   const eskiPoz=(S.poz||[]).slice(), eskiEk=(S.ekstra||[]).slice(); /* SOUM-261127-MKB16-KORU */
+  KORU=[]; const alanFoto=eskiPoz.length?koruFoto():null; /* SOUM-261211-KORU-SOR (OBL): rapor yeniden okununca yazılan/seçilen değişmez, sorulur */
   if(!(S.kaynak&&S.kaynak.pnSadece)) S.kaynak=null; /* SOUM-DUZENLEYEN */ /* SOUM-261130-MKB19: Pencad'siz kaydedilen Proje bilgileri formu Pencad okununca aynı kayıt olarak sürer */
   const d=r=>S.dosya.find(x=>x.rol===r);
   let kaynak=d("detay")||d("rapor");
@@ -946,13 +973,14 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     for(const p of S.poz){ try{ p.img=(p.cerceve&&await cizimCerceve(R,p.cerceve,3))||await cizimAl(R,p.bbox,3); }catch(e){ p.img=null; } R._cv={}; } /* sayfa görüntüsü bellekten bırakılır */
     for(const p of S.poz){ try{ p.gs=p.img?await gorselSinif(p.img.url):null; }catch(e){ p.gs=null; } p.kanat=p.gs?p.gs.kanat:null; } /* SOUM-261113-GORSEL */
     const koruUy=pozKoru(eskiPoz,eskiEk); /* SOUM-261127-MKB16-KORU */
-    baslikDoldur();
+    await baslikDoldur(); if(alanFoto) koruAlan(alanFoto); /* SOUM-261211-KORU-SOR */
     pozCiz(); hesapla();
     const uy=koruUy.slice(); if(S.pdfTop!=null){ const t=S.poz.filter(p=>!p.pencadYok).reduce((a,p)=>a+(p.brut||0)*(p.F||0),0)+S.ekstra.reduce((a,e)=>a+(e.tutar||((+e.fiyat||0)*(+e.miktar||0))),0); /* SOUM-261211-EKTOP (OBL 613): yalnız kontrolde, tutarı okunmayan ekstra fiyat × miktar */ if(Math.abs(t-S.pdfTop)>1) uy.push("PDF toplamı ("+fE(S.pdfTop)+") ile pozların brüt toplamı ("+fE(t)+") tutmuyor."); }
     S.poz.forEach(p=>{ if(!p.cam) uy.push("Poz "+p.no+": cam Cam Listesi'nde bulunamadı ("+esc(p.camPdf)+")."); if(p.rw==null&&p.cam) uy.push("Poz "+p.no+": "+esc(p.seri)+" serisinde Ürün Rw+Ctr bulunamadı."); });
     if(S.dpgf&&dps.some(x=>!x)) uy.push("DPGF'de karşılığı bulunamayan poz var (Facade boş kaldı).");
     durum("<b>"+S.poz.length+" poz</b> okundu"+(S.dpgf?" · DPGF "+S.dpgf.sat.length+" satır":"")+(S.of?" · OF'ye geçiş raporu":"")+"."+(uy.length?'<div class="uy">'+uy.join("<br>")+'</div>':""),uy.length?"uyari":"ok");
     $("sonuc").style.display="";
+    if(KORU.length) koruSor(); /* SOUM-261211-KORU-SOR */
   }catch(e){ console.error(e); durum("Okuma hatası: "+esc(e.message||e),"hata"); }
 }
 
