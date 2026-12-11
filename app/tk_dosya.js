@@ -99,7 +99,14 @@
     if (!files || !files.length) return;
     var c = await istemci(); var dur = document.getElementById("tkd-dur");
     var bl = await c.rpc("tk_dosya_blok", { p_satir: AKTIF.satir });
-    if (bl.error || !bl.data) { alert("Bu projeye dosya ekleme yetkiniz yok."); return; }
+    if (bl.error || !bl.data) { /* TK-DOSYA-ESKI-OTURUM: rol eşlemesi değişince eski rol oturumu kalır (MKB Projeler 04.12 → cam.form@) */
+      var em = ""; try { em = ((((await c.auth.getUser()) || {}).data || {}).user || {}).email || ""; } catch (e) {}
+      if (em && em !== "int@arbor.com.tr" && confirm("Bu projeye dosya ekleme yetkiniz bu oturumda yok (" + em + "). Yetkiniz güncellenmiş olabilir: formdan çıkış yapılıp kodunuzla yeniden giriş istenecek. Devam edilsin mi?")) {
+        try { if (typeof ARB_GATE_SB !== "undefined" && ARB_GATE_SB) await ARB_GATE_SB.auth.signOut({ scope: "local" }); } catch (e) {}
+        try { await c.auth.signOut({ scope: "local" }); } catch (e) {}
+        try { localStorage.removeItem("arb_kisi_" + window.ARB_FORM_YOL); } catch (e) {}
+        location.reload(); return; }
+      alert("Bu projeye dosya ekleme yetkiniz yok."); return; }
     for (var k = 0; k < files.length; k++) {
       var f = files[k], ts = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
       var yol = bl.data + "/" + AKTIF.satir + "/form/" + ts + "_" + guvenli(f.name), parca = 0;
