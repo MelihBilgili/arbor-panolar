@@ -373,7 +373,7 @@ async function pdfAc(file){
     pages.push({no:p,W:vp.width,H:vp.height,items}); }
   return {doc,pages};
 }
-const HDR=/^(\d{2,5})mm x (\d{2,5})mm/;
+const HDR=/^(\d{2,5})(?:[.,]\d+)?mm x (\d{2,5})(?:[.,]\d+)?mm/; /* SOUM-261211-MKB56-ONDALIK (Melike Başaran, form 613 poz 14): Pencad ölçüsü ondalıklı yazılabiliyor («2760.011mm») — tam kısmı alınır */
 /* Pencad raporu (Rapor ya da Detaylı Rapor): pozlar, açıklama alanları, fiyat/adet, malzeme listesi (Detaylı), ekstra malzemeler, toplamlar */
 function raporCoz(R){
   const poz=[]; let cur=null, ozet=false; const ekstraSat=[]; let exAcik=false; let top=null, alan=null, adetTop=null, baslik=[];
@@ -383,7 +383,7 @@ function raporCoz(R){
     /* SOUM-POZ-OKU (04.11.2026, Melih): ölçü başlığı iki satıra bölünmüş olabilir ("900mm x" / "1690mm(1.521 m²)"; uzun poz adlarında) → birleştirilir;
        poz numarası başlık hücresindeki 1, 2… sayısı; poz adı birden çok satırsa birleştirilir ("F1A6P-" + "F1A7P" → "F1A6P-F1A7P"). */
     const hdr=it.filter(i=>i.x<200&&HDR.test(i.s)).map(i=>({i,s:i.s,y2:i.y}));
-    it.filter(i=>i.x<200&&/^\d{2,5}mm x\s*$/.test(i.s)).forEach(i=>{ const n=it.find(j=>j!==i&&j.x<220&&j.y>i.y&&j.y<i.y+16&&/^\d{2,5}mm/.test(j.s)); if(n) hdr.push({i,s:i.s.trim()+" "+n.s,y2:n.y}); });
+    it.filter(i=>i.x<200&&/^\d{2,5}(?:[.,]\d+)?mm x\s*$/.test(i.s)).forEach(i=>{ const n=it.find(j=>j!==i&&j.x<220&&j.y>i.y&&j.y<i.y+16&&/^\d{2,5}(?:[.,]\d+)?mm/.test(j.s)); if(n) hdr.push({i,s:i.s.trim()+" "+n.s,y2:n.y}); });
     hdr.sort((a,b)=>a.i.y-b.i.y);
     const hs=hdr.map(({i:h,s,y2})=>{ const m=HDR.exec(s);
       const noI=it.filter(i=>i.x<100&&/^\d{1,3}$/.test(i.s)&&i.y<=h.y+2&&i.y>=h.y-22) /* SOUM-261126-MKB10-NO (26.11.2026, Melike Başaran): poz No'su uzun poz adlarında x≈76'ya kayıyor (Villa Blanche 8, 9) */.sort((a,b)=>b.y-a.y)[0];
@@ -456,9 +456,10 @@ async function cizimCerceve(R,b,olcek){ olcek=olcek||3;
   const yat=[]; sat.forEach((n,y)=>{ if(n>=mx*0.97) yat.push(y); }); /* tablo çizgisi = en uzun yatay çizgi boyu (ölçü çizgileri daha kısa) */
   const gr=a=>a.reduce((g,v)=>{ const s=g[g.length-1]; if(s&&v-s[1]<=olcek*4) s[1]=v; else g.push([v,v]); return g; },[]); /* çift çizgili kenarlar tek sayılır */
   const ust=(b.ust-b.y0)*olcek, Y1=gr(yat).filter(s=>s[0]>ust); if(Y1.length<2) return null;
-  const ya=Y1[0][1]+1, yb=Y1[1][0]-1, bh=yb-ya; if(bh<30) return null;
+  let ya=Y1[0][1]+1, yb=Y1[1][0]-1, bh=yb-ya; if(bh<30) return null;
   const dik=[]; for(let x=0;x<W;x++){ let n=0; for(let y=ya;y<yb;y++) if(kara((y*W+x)*4)) n++; if(n>bh*0.85) dik.push(x); }
   const V=gr(dik); if(V.length<2) return null; let xa=V[0][1]+1, xb=V[V.length-1][0]-1; if(xb-xa<30) return null;
+  { const bos=k=>d[k]>235&&d[k+1]>235&&d[k+2]>235, x0=xa+3*olcek, x1=xb-3*olcek; let son=-1; for(let y=yb-3*olcek;y>ya;y--){ let dolu=0; for(let x=x0;x<x1;x++) if(!bos((y*W+x)*4)){ dolu=1; break; } if(dolu){ son=y; break; } } if(son>ya&&son+10*olcek<yb) yb=son+10*olcek; } /* SOUM-261211-MKB56-ALTBOS (Melike Başaran, form 610 poz 11, 21 … 181): stok tablosu sonraki sayfaya geçince çizim hücresinin alt çizgisi sayfa sonunda kalıyor, görsel sayfa boyu boşlukla küçülüyordu — alttaki boş satırlar kırpılır */
   const s=3; const g=kirmiziSinir(cv,[X+xa+s,Y+ya+s,X+xb-s,Y+yb-s],olcek); return kirp(cv,g[0],g[1],g[2]-g[0],g[3]-g[1]); }
 /* SOUM-KIRMIZI-REF (06.11.2026): kırmızı ölçü çizgileri referans — kırpma alanı tüm kırmızı çizgileri ve ölçü yazılarını içerecek kadar genişletilir */
 function kirmiziGenislet(cv,r,a,olcek){ const ax0=Math.max(0,Math.round(a[0])), ay0=Math.max(0,Math.round(a[1])), ax1=Math.min(cv.width,Math.round(a[2])), ay1=Math.min(cv.height,Math.round(a[3])), aw=ax1-ax0, ah=ay1-ay0; if(aw<5||ah<5) return r;
