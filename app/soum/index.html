@@ -930,11 +930,11 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     if(!C.poz.length) throw new Error("PDF'te poz bulunamadı ("+kaynak.f.name+").");
     let ekstra=C.ekstra, top=C.top;
     if(d("detay")&&d("rapor")){ const R2=await pdfAc(d("rapor").f); const C2=raporCoz(R2); ekstra=ekstra.concat(C2.ekstra); if(top==null) top=C2.top; if(C.adetTop==null) C.adetTop=C2.adetTop; } /* SOUM-EKSTRA-TUM: Rapor'daki Özet Extra Malzemeler kodları da eklenir */
-    const uniq={}; ekstra.forEach(e=>{ if(!uniq[e.kod]) uniq[e.kod]=e; }); S.ekstra=Object.values(uniq).map(e=>Object.assign(e,{carpan:2.5 /* SOUM-EK-CARPAN-25 (24.11.2026, Melih): ekstra malzeme çarpanı sabit 2,5 */,dahil:true,mod:"birim"}));
+    ekstra.forEach(e=>{ if(!(+e.tutar)&&(+e.fiyat)&&(+e.miktar)) e.tutar=Math.round(+e.fiyat*+e.miktar*100)/100; }); /* SOUM-261211-EKTUTAR (OBL 613): tutarı 0 okunan ekstrada tutar = birim fiyat × miktar */ const uniq={}; ekstra.forEach(e=>{ if(!uniq[e.kod]) uniq[e.kod]=e; }); S.ekstra=Object.values(uniq).map(e=>Object.assign(e,{carpan:2.5 /* SOUM-EK-CARPAN-25 (24.11.2026, Melih): ekstra malzeme çarpanı sabit 2,5 */,dahil:true,mod:"birim"}));
     S.ekstraTop=S.ekstra.reduce((a,e)=>a+(e.tutar||0),0); S.pdfTop=top; S.adetTop=C.adetTop; S.baslik=C.baslik;
     S.psi=(()=>{ const m=/Psi\s*=\s*([\d,\.]+)/i.exec(C.poz.map(p=>p.metin).join("\n")); return m?+m[1].replace(",","."):null; })();
     S.of=null; const of=d("ofrapor")||d("ofdetay");
-    if(of){ const Ro=await pdfAc(of.f); const Co=raporCoz(Ro); S.of={top:Co.top,ekstra:Co.ekstra.reduce((a,e)=>a+(e.tutar||0),0),poz:Co.poz}; }
+    if(of){ const Ro=await pdfAc(of.f); const Co=raporCoz(Ro); S.of={top:Co.top,ekstra:Co.ekstra.reduce((a,e)=>a+(+e.tutar||((+e.fiyat||0)*(+e.miktar||0))),0),poz:Co.poz}; /* SOUM-261211-EKTUTAR */ }
     S.agacOp=null; { const ag=d("agac"); if(ag){ const Ra=await pdfAc(ag.f); const Ca=raporCoz(Ra), sy={}; Ca.poz.forEach(p=>{ const a=String((p.A||{})["Ağaç Türü"]||"").trim(); if(a) sy[a]=(sy[a]||0)+1; }); const agac=Object.keys(sy).sort((a,b)=>sy[b]-sy[a])[0]||""; S.agacOp={top:Ca.top,agac,ad:ag.f.name}; if(Ca.top==null) durum("Ağaç farkı raporunda TOPLAM okunamadı ("+esc(ag.f.name)+").","uyari"); } } /* SOUM-261211-MKB56-AGAC */
     S.dpgf=d("dpgf")?await dpgfCoz(d("dpgf").f):null;
     S.cctpAdres=d("cctp")?await cctpAdres(d("cctp").f):"";
