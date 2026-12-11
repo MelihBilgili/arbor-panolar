@@ -931,7 +931,7 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     let ekstra=C.ekstra, top=C.top;
     if(d("detay")&&d("rapor")){ const R2=await pdfAc(d("rapor").f); const C2=raporCoz(R2); ekstra=ekstra.concat(C2.ekstra); if(top==null) top=C2.top; if(C.adetTop==null) C.adetTop=C2.adetTop; } /* SOUM-EKSTRA-TUM: Rapor'daki Özet Extra Malzemeler kodları da eklenir */
     const uniq={}; ekstra.forEach(e=>{ if(!uniq[e.kod]) uniq[e.kod]=e; }); S.ekstra=Object.values(uniq).map(e=>Object.assign(e,{carpan:2.5 /* SOUM-EK-CARPAN-25 (24.11.2026, Melih): ekstra malzeme çarpanı sabit 2,5 */,dahil:true,mod:"birim"}));
-    S.ekstraTop=S.ekstra.reduce((a,e)=>a+(e.tutar||((+e.fiyat||0)*(+e.miktar||0))),0); /* SOUM-261211-EKTOP (OBL 613): tutarı okunmayan ekstrada fiyat × miktar */ S.pdfTop=top; S.adetTop=C.adetTop; S.baslik=C.baslik;
+    S.ekstraTop=S.ekstra.reduce((a,e)=>a+(e.tutar||0),0); S.pdfTop=top; S.adetTop=C.adetTop; S.baslik=C.baslik;
     S.psi=(()=>{ const m=/Psi\s*=\s*([\d,\.]+)/i.exec(C.poz.map(p=>p.metin).join("\n")); return m?+m[1].replace(",","."):null; })();
     S.of=null; const of=d("ofrapor")||d("ofdetay");
     if(of){ const Ro=await pdfAc(of.f); const Co=raporCoz(Ro); S.of={top:Co.top,ekstra:Co.ekstra.reduce((a,e)=>a+(e.tutar||0),0),poz:Co.poz}; }
@@ -948,7 +948,7 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     const koruUy=pozKoru(eskiPoz,eskiEk); /* SOUM-261127-MKB16-KORU */
     baslikDoldur();
     pozCiz(); hesapla();
-    const uy=koruUy.slice(); if(S.pdfTop!=null){ const t=S.poz.filter(p=>!p.pencadYok).reduce((a,p)=>a+(p.brut||0)*(p.F||0),0)+S.ekstraTop; if(Math.abs(t-S.pdfTop)>1) uy.push("PDF toplamı ("+fE(S.pdfTop)+") ile pozların brüt toplamı ("+fE(t)+") tutmuyor."); }
+    const uy=koruUy.slice(); if(S.pdfTop!=null){ const t=S.poz.filter(p=>!p.pencadYok).reduce((a,p)=>a+(p.brut||0)*(p.F||0),0)+S.ekstra.reduce((a,e)=>a+(e.tutar||((+e.fiyat||0)*(+e.miktar||0))),0); /* SOUM-261211-EKTOP (OBL 613): yalnız kontrolde, tutarı okunmayan ekstra fiyat × miktar */ if(Math.abs(t-S.pdfTop)>1) uy.push("PDF toplamı ("+fE(S.pdfTop)+") ile pozların brüt toplamı ("+fE(t)+") tutmuyor."); }
     S.poz.forEach(p=>{ if(!p.cam) uy.push("Poz "+p.no+": cam Cam Listesi'nde bulunamadı ("+esc(p.camPdf)+")."); if(p.rw==null&&p.cam) uy.push("Poz "+p.no+": "+esc(p.seri)+" serisinde Ürün Rw+Ctr bulunamadı."); });
     if(S.dpgf&&dps.some(x=>!x)) uy.push("DPGF'de karşılığı bulunamayan poz var (Facade boş kaldı).");
     durum("<b>"+S.poz.length+" poz</b> okundu"+(S.dpgf?" · DPGF "+S.dpgf.sat.length+" satır":"")+(S.of?" · OF'ye geçiş raporu":"")+"."+(uy.length?'<div class="uy">'+uy.join("<br>")+'</div>':""),uy.length?"uyari":"ok");
