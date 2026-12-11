@@ -289,7 +289,7 @@ function pdCiz(){
   $("pd-xls").onchange=e=>{ const f=e.target.files[0]; if(f) soumYukle(f); e.target.value=""; };
   if(S.length){
     $("pd-xl").onclick=()=>excel(CUR); $("pd-ik").onclick=()=>isilExcel(CUR.id);
-    const tb=$("pd").querySelector("table.g tbody");
+    const tb=$("pd").querySelector("table.g:not(.gt) tbody"); /* PGD-POZ-ETUT-TB: tip özeti tablosu değil, ana tablo */
     semaYukle(tb); /* PGD-SEMA-GOR */
     tb.addEventListener("change",e=>{ const i=e.target.closest("input[data-c]"); if(i){ duz(+i.closest("tr").dataset.n,i.dataset.c,i.value); i.closest("td").classList.toggle("bos",ZORUNLU.includes(i.dataset.c)&&!i.value); return; }
       if(e.target.classList.contains("cs")){ const n=+e.target.closest("tr").dataset.n; e.target.checked?SEC.add(n):SEC.delete(n); e.target.closest("tr").classList.toggle("sec",e.target.checked); $("pd-sn").textContent=SEC.size; } });
@@ -315,7 +315,7 @@ async function yaz(o){ o.updated_at=new Date().toISOString(); o.updated_by=KISI.
 
 /* PGD-POZ-ETUT (11.12.2026, DA talebi + BYT görüşü, Melih «b»): poz (instance) bazlı düzen — tip özeti, Etüt PGD Excel aktarımı (reper/poz no → Soum tipi), bina/kat sıralama, sürükle-bırak; POZ NO yeniden numaralanır, düzeltmeler taşınır */
 function tipOzet(S){ const G={}; S.forEach(r=>{ const k=(r["REPER NUMARASI"]||"—")+(r._poz?" · Soum poz "+r._poz:" · Soum dışı"); const g=G[k]=G[k]||{n:0,kat:0,mp:0}; g.n++; if(String(r["KAT"]||"").trim()) g.kat++; if(String(r["MÜŞTERİ POZ NO"]||"")!==String(r["REPER NUMARASI"]||"")) g.mp++; });
-  return '<details class="eks"><summary>Tip özeti ('+Object.keys(G).length+' tip/varyant) — her ürün ayrı satır; KAT, DAİRE, MAHAL, MÜŞTERİ POZ NO satır satır girilir</summary><table class="g" style="margin-top:4px"><tr><th>Tip · varyant</th><th>Adet</th><th>KAT girilen</th><th>Müşteri poz no verilen</th></tr>'
+  return '<details class="eks"><summary>Tip özeti ('+Object.keys(G).length+' tip/varyant) — her ürün ayrı satır; KAT, DAİRE, MAHAL, MÜŞTERİ POZ NO satır satır girilir</summary><table class="g gt" style="margin-top:4px"><tr><th>Tip · varyant</th><th>Adet</th><th>KAT girilen</th><th>Müşteri poz no verilen</th></tr>'
     +Object.entries(G).map(([k,g])=>'<tr><td>'+esc(k)+'</td><td>'+g.n+'</td><td>'+g.kat+'</td><td>'+g.mp+'</td></tr>').join("")+'</table></details>'; }
 function katSira(k){ const s=String(k||"").toUpperCase().replace(/\s+/g,""); if(!s) return 999; if(/^(SS|SOUS|BODRUM|B)\D*(\d*)/.test(s)&&!/^R/.test(s)){ const m=s.match(/(\d+)/); return -(m?+m[1]:1); }
   if(/RDC|REZ|ZEMIN|ZEMİN|GROUND|^R\+?0$|^0$|^RDJ/.test(s)) return 0; const m=s.match(/R\+?(\d+)|(\d+)/); return m?+(m[1]||m[2]):500; }
