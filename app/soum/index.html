@@ -61,6 +61,39 @@
   #pozlar tr[data-pzf] th{background:#f2f5f8!important;color:#16324f;padding:2px!important}
 </style>
 <style>/* TAM-EKRAN (20.11.2026, Melih): sayfa ekranın tamamını kullanır (eski .wrap max-width ortalı) */ .wrap{max-width:none!important;margin-left:0!important;margin-right:0!important}</style>
+
+<style>/* SOUM-261211-GORSEL (11.12.2026, Melih): form görsel olarak sadeleştirildi — yalnız görünüm; alan kimlikleri ve davranış aynı */
+  body{background:#eef2f6;font-size:13.5px;color:#1c2430}
+  header{background:linear-gradient(135deg,#16324f 0%,#1f4a73 100%);padding:16px 24px 14px;box-shadow:0 2px 10px rgba(22,50,79,.25)}
+  header h1{font-size:19px;letter-spacing:.2px}
+  header .sub{font-size:12px;opacity:.9;margin-top:6px}
+  .wrap{padding:16px 18px 60px}
+  .kart{border:0;border-radius:12px;padding:14px 18px 16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(16,40,64,.08),0 4px 14px rgba(16,40,64,.05)}
+  .kart>.tit{font-size:14px;font-weight:700;color:#16324f;margin:-2px 0 12px;padding:0 0 9px 12px;border-bottom:1px solid #e6ecf2;border-left:4px solid #2e7d54;line-height:1.35}
+  .kart>.tit span{font-size:12px}
+  .g{gap:8px 14px}
+  .g>div{background:#f8fafc;border:1px solid #e8edf3;border-radius:9px;padding:6px 9px 8px;position:relative}
+  .g>div:hover{border-color:#cfdbe8}
+  label{font-size:11.5px;font-weight:600;color:#3c4f63;margin:2px 0 5px;padding-right:78px}
+  input,select,textarea{padding:7px 9px;border:1px solid #cfd8e2;border-radius:8px;transition:border-color .15s,box-shadow .15s}
+  input:focus,select:focus,textarea:focus{outline:0;border-color:#2e7d54;box-shadow:0 0 0 3px rgba(46,125,84,.15)}
+  input[readonly]{background:#f1f4f7!important;color:#4a5a6b}
+  .btn{border-radius:8px;padding:8px 18px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .btn:hover{filter:brightness(1.07)}
+  .btn2{border-radius:8px;padding:6px 12px}
+  .btn2:hover{background:#eef4fb}
+  .birak{border-radius:12px;background:#fff;padding:14px}
+  .res{border:0;border-radius:12px;box-shadow:0 1px 3px rgba(16,40,64,.08)}
+  .res thead th{background:#1f4a73;padding:7px 8px}
+  .res tbody tr:nth-child(even) td{background:#fafcfe}
+  .res tbody tr:hover td{background:#f0f6fb}
+  .durum{border-radius:8px}
+  /* SOUM-261211-DEGER-DUGME: her teklif bilgisinin yanında ⓘ · Onayla · Düzelt (15.12.2026'ya kadar işlevsiz, gri) */
+  .tbd{position:absolute;top:5px;right:7px;display:flex;gap:3px;z-index:2}
+  .tbd button{font:inherit;font-size:10.5px;line-height:1;border:1px solid #d3d9e0;background:#eef1f4;color:#9aa6b2;border-radius:10px;padding:2px 6px;cursor:not-allowed}
+  label.tbd-l{position:relative;display:block;padding:4px 82px 0 0;white-space:normal}
+  .tbd button.i{width:18px;height:18px;padding:0;border-radius:50%;font-weight:700;font-family:Georgia,serif;font-style:italic}
+</style>
 </head>
 <body>
 <header>
@@ -2934,5 +2967,25 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
 </script>
 <!-- /ARBOR-DRAGSCROLL -->
 <script src="../tk_dosya.js?v=261209d"></script><!-- TK-DEGER --><!-- TK-DOSYA -->
+<script>/* SOUM-261211-DEGER-DUGME (11.12.2026, Melih): yeni işleyiş (15.12.2026) için her teklif bilgisi kutusuna ⓘ · Onayla · Düzelt düğmeleri.
+   Şimdilik işlevsiz ve gri. Kapsam: «2 · Teklif bilgileri», «5 · Toplamlar ve opsiyonlar», «Dipnotlar», «6 · Proje Notu» ve Proje bilgileri kutuları (dinamik olanlar dahil). */
+(function(){
+  var KAPSAM=/^(2 · Teklif bilgileri|5 · Toplamlar|Dipnotlar|6 · Proje Notu|Proje bilgileri|1 · Proje)/;
+  var T="15.12.2026'dan itibaren: ";
+  function ekle(div){
+    if(div.__tbd||!div.querySelector("label")) return; if(!div.querySelector("input,select,textarea,[id^=f_]")) return;
+    div.__tbd=1; var w=document.createElement("span"); w.className="tbd";
+    w.innerHTML='<button type="button" class="i" disabled title="'+T+'değerin hangi kurala göre ve müşteri dosyasının hangi sayfasındaki hangi cümleden belirlendiği">i</button>'
+      +'<button type="button" disabled title="'+T+'değeri kontrol ettim, onaylıyorum">Onayla</button>'
+      +'<button type="button" disabled title="'+T+'düzeltme (önce ⓘ açılmalı, düzeltme sebebi zorunlu)">Düzelt</button>';
+    div.appendChild(w);
+  }
+  function tara(){ document.querySelectorAll("label").forEach(function(l){ if(l.__tbd||!l.querySelector("[data-kf]")) return; l.classList.add("tbd-l"); l.__tbd=1; var w=document.createElement("span"); w.className="tbd"; w.innerHTML='<button type="button" class="i" disabled title="'+T+'kural ve müşteri dosyası alıntısı">i</button><button type="button" disabled title="'+T+'onay">Onayla</button><button type="button" disabled title="'+T+'düzeltme">Düzelt</button>'; l.insertBefore(w,l.firstChild); });
+    document.querySelectorAll(".kart").forEach(function(k){ var t=k.querySelector(".tit"); if(!t||!KAPSAM.test(t.textContent.trim())) return; k.querySelectorAll(".g>div").forEach(ekle); }); }
+  var tm=null; function planla(){ clearTimeout(tm); tm=setTimeout(tara,400); }
+  function basla(){ tara(); new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var n=ms[i].target; if(!(n&&n.classList&&n.classList.contains("tbd"))){ planla(); return; } } }).observe(document.body,{childList:true,subtree:true}); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,600); }); else setTimeout(basla,600);
+})();
+</script>
 </body>
 </html>
