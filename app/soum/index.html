@@ -849,9 +849,10 @@ function soveKutu(e,j){ const t=m=>(e.tik||[]).reduce((a,i)=>{ const p=S.poz[i];
 let KORU=[];
 function koruAnahtar(el){ if(el.id) return "#"+el.id; const k=el.closest("[id]"); return k&&(el.type==="checkbox"||el.type==="radio")?k.id+":"+el.value:null; }
 function koruDeger(el){ return el.type==="checkbox"||el.type==="radio"?(el.checked?"✓":"—"):String(el.value==null?"":el.value); }
-function koruEtiket(el){ let t=""; if(el.id){ const l=document.querySelector('label[for="'+el.id+'"]'); if(l) t=l.textContent; } if(!t){ const l=el.closest("label"); if(l) t=l.textContent; if(el.type==="checkbox"){ const k=el.closest("[id]"); const b=k&&k.closest(".s4,.s6,.s8,.s12,div"); const lb=b&&b.querySelector("label"); t=(lb&&lb!==l?lb.textContent+" · ":"")+t; } } return (t||el.id||"").replace(/\s+/g," ").trim().slice(0,60); }
-function koruFoto(){ const F={}; document.querySelectorAll("#sonuc input,#sonuc select,#sonuc textarea").forEach(el=>{ if(el.type==="file"||el.type==="button"||el.type==="hidden") return; const k=koruAnahtar(el); if(!k||F[k]) return; F[k]={el:el,v:koruDeger(el),raw:el.type==="checkbox"||el.type==="radio"?el.checked:el.value}; }); return F; }
-function koruAlan(F){ document.querySelectorAll("#sonuc input,#sonuc select,#sonuc textarea").forEach(el=>{ const k=koruAnahtar(el); const o=k&&F[k]; if(!o) return; const yeni=koruDeger(el), yraw=el.type==="checkbox"||el.type==="radio"?el.checked:el.value;
+function koruEtiket(el){ let t=""; if(el.id){ const l=document.querySelector('label[for="'+el.id+'"]'); if(l) t=l.textContent; } if(!t){ const l=el.closest("label"); if(l) t=l.textContent; if(el.type==="checkbox"||el.type==="radio"){ const k=el.closest("[id]"), b=k&&k.parentElement, lb=b&&[...b.querySelectorAll("label")].find(x=>!x.querySelector("input,select")); t=(lb?lb.textContent+" · ":"")+t; } } return (t||el.id||"").replace(/\s+/g," ").trim().slice(0,60); }
+function koruHaric(el){ if(el.type==="file"||el.type==="button"||el.type==="hidden"||el.readOnly||el.disabled||el.id==="f_remise") return true; if(el.closest("#pozlar,#ekstralar,#tkp,.tbd")) return true; const l=el.closest("label"); return !!(l&&/^\s*(Tümü|Hepsi)\s*$/i.test(l.textContent)); } /* hesaplanan / tablo / «Tümü» alanları sorulmaz */
+function koruFoto(){ const F={}; document.querySelectorAll("#sonuc input,#sonuc select,#sonuc textarea").forEach(el=>{ if(koruHaric(el)) return; const k=koruAnahtar(el); if(!k||F[k]) return; F[k]={el:el,v:koruDeger(el),raw:el.type==="checkbox"||el.type==="radio"?el.checked:el.value}; }); return F; }
+function koruAlan(F){ document.querySelectorAll("#sonuc input,#sonuc select,#sonuc textarea").forEach(el=>{ if(koruHaric(el)) return; const k=koruAnahtar(el); const o=k&&F[k]; if(!o) return; const yeni=koruDeger(el), yraw=el.type==="checkbox"||el.type==="radio"?el.checked:el.value;
     if(yeni===o.v) return; if(el.type!=="checkbox"&&el.type!=="radio"&&String(o.raw).trim()==="") return; /* boş alanı rapor doldurabilir */
     const geri=()=>{ if(el.type==="checkbox"||el.type==="radio") el.checked=o.raw; else el.value=o.raw; }; geri();
     let gor=yeni; if(el.tagName==="SELECT"){ const op=[...el.options].find(x=>x.value===yraw); if(op) gor=op.text; } let egor=o.v; if(el.tagName==="SELECT"){ const op=[...el.options].find(x=>x.value===o.raw); if(op) egor=op.text; }
@@ -951,7 +952,7 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     catch(e){ durum("Kayıtlı Pencad raporu indirilemedi: "+(e.message||e),"hata"); return; }
     kaynak=d("detay")||d("rapor"); }
   if(!kaynak){ durum("Detaylı Rapor ya da Rapor PDF'i seçilmedi.","hata"); return; }
-  durum("Dosyalar okunuyor…"); if(S.kesif) S.kesif.ok=false; if($("f_revize").value!=="1") S.rev=null; /* SOUM-KESIF-XL */ S.indElle=null; /* SOUM-REMISE-ELLE */
+  durum("Dosyalar okunuyor…"); if(S.kesif) S.kesif.ok=false; if($("f_revize").value!=="1") S.rev=null; /* SOUM-KESIF-XL */ const eskiInd=S.indElle; S.indElle=null; /* SOUM-REMISE-ELLE */
   try{
     const R=await pdfAc(kaynak.f); const C=raporCoz(R); S.rapor=R;
     if(!C.poz.length) throw new Error("PDF'te poz bulunamadı ("+kaynak.f.name+").");
@@ -974,6 +975,7 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     for(const p of S.poz){ try{ p.gs=p.img?await gorselSinif(p.img.url):null; }catch(e){ p.gs=null; } p.kanat=p.gs?p.gs.kanat:null; } /* SOUM-261113-GORSEL */
     const koruUy=pozKoru(eskiPoz,eskiEk); /* SOUM-261127-MKB16-KORU */
     await baslikDoldur(); if(alanFoto) koruAlan(alanFoto); /* SOUM-261211-KORU-SOR */
+    if(eskiPoz.length&&eskiInd!=null){ S.indElle=eskiInd; KORU.push({ne:"Maktu indirim (elle girilen)",eski:fE(eskiInd),yeni:"yeni rapora göre hesaplanan",uygula:()=>{ S.indElle=null; }}); } /* SOUM-261211-KORU-SOR */
     pozCiz(); hesapla();
     const uy=koruUy.slice(); if(S.pdfTop!=null){ const t=S.poz.filter(p=>!p.pencadYok).reduce((a,p)=>a+(p.brut||0)*(p.F||0),0)+S.ekstra.reduce((a,e)=>a+(e.tutar||((+e.fiyat||0)*(+e.miktar||0))),0); /* SOUM-261211-EKTOP (OBL 613): yalnız kontrolde, tutarı okunmayan ekstra fiyat × miktar */ if(Math.abs(t-S.pdfTop)>1) uy.push("PDF toplamı ("+fE(S.pdfTop)+") ile pozların brüt toplamı ("+fE(t)+") tutmuyor."); }
     S.poz.forEach(p=>{ if(!p.cam) uy.push("Poz "+p.no+": cam Cam Listesi'nde bulunamadı ("+esc(p.camPdf)+")."); if(p.rw==null&&p.cam) uy.push("Poz "+p.no+": "+esc(p.seri)+" serisinde Ürün Rw+Ctr bulunamadı."); });
