@@ -336,6 +336,7 @@ function surukle(tb){ let kay=null;
 const ETUT_ATLA=new Set(["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI","KILITLI","REPER NUMARASI"]);
 function anah(s){ return String(s==null?"":s).toLocaleUpperCase("tr").split(" / ")[0].replace(/\(.*?\)/g,"").replace(/[İŞĞÜÖÇ]/g,c=>({"İ":"I","Ş":"S","Ğ":"G","Ü":"U","Ö":"O","Ç":"C"})[c]).replace(/[^A-Z0-9]/g,""); }
 function anah2(s){ return anah(s).replace(/^(TYPE|TYP|TIP)/,"").replace(/(^|[A-Z])0+(\d)/g,"$1$2").replace(/^T(?=\d)/,""); }
+function anah3(s){ let t=String(s==null?"":s).toLocaleUpperCase("tr").split("/")[0].trim(), e; do{ e=t; t=t.replace(/[-\s]*(G|D|OF|OB)$/,"").trim(); }while(t!==e); return anah2(t); } /* PGD-POZ-ETUT2: -G/-D (sol/sağ) ve -OF/-OB ekleri atılır */
 function evd(v){ if(v==null) return ""; if(typeof v==="number") return v===0?"":v; const t=String(v).trim(); return /^0([.,]0+)?$/.test(t)?"":t; }
 async function etutAktar(f){
   const m=$("pd-msg"); m.className="msg"; m.textContent="Etüt PGD okunuyor…";
@@ -351,12 +352,12 @@ async function etutAktar(f){
       const adet=Math.max(1,Math.round(+o["MİKTAR"]||1)); for(let k=0;k<adet;k++) E.push(o); }
     if(!E.length) throw new Error("Poz satırı okunamadı");
     const T=(CUR.satirlar||[]).filter(r=>r._poz!=null&&r._etut!=="ek"), kul=new Set(), tipK={};
-    T.forEach(r=>{ [anah(r["REPER NUMARASI"]),anah2(r["REPER NUMARASI"])].forEach(k=>{ if(k) (tipK[k]=tipK[k]||new Set()).add(r["REPER NUMARASI"]); }); });
-    const camB=x=>nz(String(x||"").split("/")[0]).toUpperCase();
-    function tipBul(o){ for(const fn of [anah,anah2]) for(const c of [o["REPER NUMARASI"],o["MÜŞTERİ POZ NO"]]){ const k=fn(c); if(k&&tipK[k]&&tipK[k].size===1) return {tip:[...tipK[k]][0],nasil:"eslesti"}; }
+    T.forEach(r=>{ [anah(r["REPER NUMARASI"]),anah2(r["REPER NUMARASI"]),anah3(r["REPER NUMARASI"])].forEach(k=>{ if(k) (tipK[k]=tipK[k]||new Set()).add(r["REPER NUMARASI"]); }); });
+    const camB=x=>{ const g=String(x||"").split("|||")[0].split("/"), n=y=>((String(y||"").match(/\d+(?:[.,]\d+)?/)||[""])[0]).replace(",","."); return n(g[0])+"|"+n(g[g.length-1]); };
+    function tipBul(o){ for(const fn of [anah,anah2,anah3]) for(const c of [o["REPER NUMARASI"],o["MÜŞTERİ POZ NO"]]){ const k=fn(c); if(k&&tipK[k]&&tipK[k].size===1) return {tip:[...tipK[k]][0],nasil:"eslesti"}; }
       const w=+o["DOĞRAMA GENİŞLİĞİ"]||0, h=+o["DOĞRAMA YÜKSEKLİĞİ"]||0; if(w>0&&h>0){ let en=null, fk=1e9; T.forEach(r=>{ const d=Math.abs((+r["DOĞRAMA GENİŞLİĞİ"]||0)-w)+Math.abs((+r["DOĞRAMA YÜKSEKLİĞİ"]||0)-h); if(d<fk){ fk=d; en=r; } }); if(en&&fk<=40) return {tip:en["REPER NUMARASI"],nasil:"olcu"}; }
       return null; }
-    function puan(r,o){ let p=0; if(evd(o["RW+CTR"])!==""&&String(r["RW+CTR"])===String(evd(o["RW+CTR"]))) p+=4; if(evd(o["CAM İÇERİK"])!==""&&camB(r["CAM İÇERİK"])===camB(o["CAM İÇERİK"])) p+=2;
+    function puan(r,o){ let p=0; const ac=String(r["POZ AÇIKLAMASI"]||r["NOTLAR"]||""), er=String(o["REPER NUMARASI"]||"")+" "+String(o["MÜŞTERİ POZ NO"]||""); const ob=/OB(?![A-Z])/i.test(er.replace(/BİS|BIS/gi,"")), of=/OF(?![A-Z])/i.test(er); if(ob&&/\bOB\b/.test(ac)) p+=3; if(of&&/\bOF\b/.test(ac)) p+=3; if(/motor/i.test(String(o["PANJUR AÇILIM"]||""))===/motoris/i.test(ac)) p+=2; if(evd(o["RW+CTR"])!==""&&String(r["RW+CTR"])===String(evd(o["RW+CTR"]))) p+=4; if(evd(o["CAM İÇERİK"])!==""&&camB(r["CAM İÇERİK"])===camB(o["CAM İÇERİK"])) p+=2;
       if(evd(o["SERİ"])!==""&&String(r["SERİ"]||"").toLowerCase()===String(evd(o["SERİ"])).toLowerCase().replace(/\s*kap[ıi]$/,"")) p+=1;
       const w=+o["DOĞRAMA GENİŞLİĞİ"]||0, h=+o["DOĞRAMA YÜKSEKLİĞİ"]||0; if(w&&h) p-=(Math.abs((+r["DOĞRAMA GENİŞLİĞİ"]||0)-w)+Math.abs((+r["DOĞRAMA YÜKSEKLİĞİ"]||0)-h))/1000; return p; }
     const R=[], D={}, UY=[], say={eslesti:0,olcu:0,fazla:0,ek:0};
