@@ -2983,7 +2983,7 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
   var KAPSAM=/^(2 · Teklif bilgileri|5 · Toplamlar|Dipnotlar|6 · Proje Notu|Proje bilgileri|1 · Proje)/;
   var TURLER=["Dosyayı yanlış okumuş","Kural yanlış","Dosyada yok, müşteri ayrıca bildirdi","Müşteri sonradan değiştirdi","Arbor tercihi"];
   var R={}, YD=null, YUK=false;
-  function sb(){ try{ return SB; }catch(e){ return null; } }
+  function sb(){ try{ return window.ARB_ACTIVE||ARB_ACTIVE; }catch(e){ return null; } } /* arbmain const SB eval kapsamında; kapı istemcisi ARB_ACTIVE (var) aynı oturum */
   function yd(){ try{ return ydId(); }catch(e){ return null; } }
   function kisi(){ try{ var e=(typeof ARB_EMAIL!=="undefined")?ARB_EMAIL:""; var k=window.ARB_KISI_AL&&ARB_KISI_AL(e); return (k&&k.kod)||(e==="int@arbor.com.tr"?"MB":e); }catch(e){ return ""; } }
   function esc(x){ return String(x==null?"":x).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
@@ -3043,7 +3043,8 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
     boya(); }
   window.TKD={
     kayitIzni:function(){ var b=Object.keys(R).filter(function(a){ return R[a].durum==="bekliyor"; }); if(!b.length) return true;
-      try{ durum(b.length+" teklif bilgisi henüz onaylanmadı ya da düzeltilmedi ("+b.map(function(a){return R[a].etiket||a;}).slice(0,6).join(", ")+(b.length>6?"…":"")+"). Her birinde önce ⓘ, sonra Onayla ya da Düzelt.","hata"); }catch(e){ alert("Onaylanmamış teklif bilgileri var."); }
+      var m=b.length+" teklif bilgisi henüz onaylanmadı ya da düzeltilmedi ("+b.map(function(a){return R[a].etiket||a;}).slice(0,6).join(", ")+(b.length>6?"…":"")+"). Her birinde önce ⓘ, sonra Onayla ya da Düzelt.";
+      try{ durum(m,"hata"); }catch(e){ var dd=document.getElementById("durum"); if(dd){ dd.className="durum hata"; dd.textContent=m; } }
       return false; },
     kayitSonrasi:function(no){ var y=yd(); if(!y||!sb()) return; sb().rpc("tk_kayit_bildir",{p_yd:+y,p_soum_id:no?+no:null,p_kisi:kisi()}).then(function(){}); },
     yenile:yukle };
