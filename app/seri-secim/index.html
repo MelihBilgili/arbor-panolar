@@ -249,6 +249,9 @@ const SERI=[ /* URUN-KONFIG-MAKSCAM-261119 (20.11.2026, MKB talebi, Melih onayı
   {s:"68p",a:"Klasik",max:32,uf:"1,1957; 2,7689; 1,2705; 1,1781; 1,1013; 1,1274; 1,1006",p2:0.032,p3:0.03,uw:{d:1.33}},
   {s:"MR",a:"Diğer",max:null,uf:null,p2:null,p3:null,uw:{}}
 ];
+/* SERI-ORTAK (11.12.2026, Melih): aile, maks. cam ve notu Seriler formundan (tablo seri) güncellenir; tablo gelmezse yukarıdaki değerler geçerli */
+(function(){ const uy=()=>{ if(!window.ARB_SERI) return setTimeout(uy,700); ARB_SERI.liste().then(L=>{ (L||[]).forEach(r=>{ const o=SERI.find(x=>x.s.toLowerCase()===String(r.kod).toLowerCase()); if(!o) return; if(r.max_cam!=null) o.max=+r.max_cam; if(r.aile) o.a=r.aile; }); }); }; setTimeout(uy,500); })();
+
 /* 58f Uf (tablodaki not): çam/Lareks 24 mm 1,62 · 36 mm 1,60 · üçlü 1,52; meşe/Okaliptüs 24 mm 1,92 · 36 mm 1,82 · üçlü 1,82 */
 const UF58={cam:{c24:1.62,c36:1.60,u:1.52},mese:{c24:1.92,c36:1.82,u:1.82}};
 /* Camlar: ad, kalınlık (mm), g, TL (%), Ug, yapı, ref (Uw referans anahtarı: bu camın kendisi tablo 2'deki referans ise), db {seri:Rw+Ctr} */

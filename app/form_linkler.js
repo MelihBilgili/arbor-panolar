@@ -8,6 +8,8 @@
   try{ if(!window.__ARB_SIRALA){ var _ts=document.createElement("script"); _ts.src="../tablo_sirala.js?v=261112"; (document.head||document.documentElement).appendChild(_ts); } }catch(e){}
   /* PROJE-ORTAK (03.12.2026): tüm formlarda proje seçimi (tüm projeler + müşteri) ve Projeler formuna ↗ bağlantısı — ortak betik */
   try{ if(!window.ARB_PROJE){ var _po=document.createElement("script"); _po.src="../proje_ortak.js?v=261203"; (document.head||document.documentElement).appendChild(_po); } }catch(e){}
+  /* SERI-ORTAK (11.12.2026): tüm formlarda seri adlarına Seriler formu ↗ bağlantısı ve ARB_SERI (seri bilgileri) — ortak betik */
+  try{ if(!window.ARB_SERI){ var _so=document.createElement("script"); _so.src="../seri_ortak.js?v=261211"; (document.head||document.documentElement).appendChild(_so); } }catch(e){}
   var MB="int@arbor.com.tr", t0=Date.now();
   /* FLINK-GIZLI (27.10.2026, Melih): Cam Fiyatlandirma, Cam Konfigurasyon ve Cam Listesi cubukta yok; Urun Konfigurasyonu basligindaki dugmelerden acilir (URUN-KONFIG-CAMLINK). Bulunulan form ise yine koyu gosterilir. */
   var GIZLI={"cam/":1,"cam-konfig/":1,"cam-listesi/":1};
