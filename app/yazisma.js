@@ -70,7 +70,7 @@
       var r=await fn({islem:"dosyalar",yd:CUR.yd}).catch(function(){ return {}; }), L=r.dosyalar||[], El=o.querySelector("[data-l]");
       if(!L.length){ El.innerHTML='<div style="color:#8a97a4">Bu proje için arşivde dosya yok.</div>'; return; }
       var gr={}; L.forEach(function(d,i){ d.i=i; (gr[d.kaynak]=gr[d.kaynak]||[]).push(d); });
-      El.innerHTML=Object.keys(gr).map(function(k){ return '<div style="font-weight:700;color:#16324f;margin:8px 0 4px">'+esc(k)+'</div>'+gr[k].map(function(d){ return '<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:2px 0"><input type="checkbox" data-i="'+d.i+'" style="width:auto">'+esc(d.ad)+' <span style="color:#8a97a4">'+(d.boyut?boy(d.boyut):(d.parca?"≈"+(d.parca*45)+" MB":""))+(d.tarih?" · "+new Date(d.tarih).toLocaleDateString("tr-TR"):"")+(d.not?" · "+esc(d.not):"")+'</span></label>'; }).join(""); }).join("");
+      El.innerHTML=Object.keys(gr).map(function(k){ return '<div style="font-weight:700;color:#16324f;margin:8px 0 4px">'+esc(k)+'</div>'+gr[k].map(function(d){ return '<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:2px 0"><input type="checkbox" data-i="'+d.i+'" style="width:auto">'+esc(d.ad)+' <span style="color:#8a97a4">'+(d.boyut?boy(d.boyut):(d.parca?((d.parca-1)*45)+"–"+(d.parca*45)+" MB":""))+(d.tarih?" · "+new Date(d.tarih).toLocaleDateString("tr-TR"):"")+(d.not?" · "+esc(d.not):"")+'</span></label>'; }).join(""); }).join("");
       o.querySelector("[data-ok]").onclick=function(){ El.querySelectorAll("input:checked").forEach(function(c){ var d=L[+c.dataset.i]; if(!CUR.arsiv.some(function(x){ return x.bucket===d.bucket&&x.yol===d.yol; })) CUR.arsiv.push(d); }); seckinCiz(); o.remove(); }; };
     q("[data-yeni]").onclick=function(){ CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; };
     q("[data-gonder]").onclick=async function(){
@@ -99,18 +99,19 @@
     el.querySelectorAll("[data-ekyol]").forEach(function(a){ a.onclick=async function(e){ e.preventDefault(); var r=await fn({islem:"ek",yol:a.dataset.ekyol}); if(r.url) window.open(r.url,"_blank"); }; });
   }
   /* YAZISMA-CEVAP-BEKLIYOR: YD Satış formları */
-  var BEK={};
+  var BEK={}; function gun(v){ return String(v==null?"":v).replace(".",","); }
   function bekCiz(){ var L=Object.keys(BEK).map(function(k){ return BEK[k]; });
     var bant=document.getElementById("yz-bek"); if(!L.length){ if(bant) bant.remove(); }
     else { if(!bant){ bant=document.createElement("div"); bant.id="yz-bek"; bant.style.cssText="position:sticky;top:0;z-index:8000;background:#fff4e5;border-bottom:2px solid #e0a040;padding:6px 12px;font:13px 'Segoe UI',system-ui,sans-serif;color:#6a3d00"; document.body.insertBefore(bant,document.body.firstChild); }
-      var bh='<b>✉ Cevap bekleyen müşteri mailleri ('+L.length+'):</b> '+L.map(function(x){ return '<a href="#" data-yd="'+x.yd_satir_id+'" style="margin-right:10px;color:'+(+x.is_gunu>2?'#b00020':'#6a3d00')+';font-weight:'+(+x.is_gunu>2?'700':'400')+'">'+esc(x.proje||("#"+x.yd_satir_id))+' ('+x.is_gunu+' g)</a>'; }).join("");
+      var bh='<b>✉ Cevap bekleyen müşteri mailleri ('+L.length+'):</b> '+L.map(function(x){ return '<a href="#" data-yd="'+x.yd_satir_id+'" style="margin-right:10px;color:'+(+x.is_gunu>2?'#b00020':'#6a3d00')+';font-weight:'+(+x.is_gunu>2?'700':'400')+'">'+esc(x.proje||("#"+x.yd_satir_id))+' ('+gun(x.is_gunu)+' g)</a>'; }).join("");
       if(bant.dataset.sig!==bh){ bant.dataset.sig=bh; bant.innerHTML=bh;
       bant.querySelectorAll("[data-yd]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var x=BEK[a.dataset.yd]; ac(x.yd_satir_id,x.blok,x.proje); }; }); } }
     document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var x=BEK[tr.dataset.yd], sp=tr.querySelector(".yz-rb");
-      if(!x){ if(sp) sp.remove(); return; } if(sp) return; var td=null; tr.querySelectorAll("td").forEach(function(c){ if(!td&&x.proje&&c.textContent.trim().indexOf(String(x.proje).trim())===0) td=c; }); td=td||tr.querySelector("td");
-      if(!td) return; sp=document.createElement("span"); sp.className="yz-rb"; sp.textContent=" ✉ Cevap bekliyor ("+x.is_gunu+" g)"; sp.title="Son mail müşteriden geldi, cevap verilmedi — tıklayınca yazışmalar açılır";
+      if(!x){ if(sp) sp.remove(); return; } if(sp) return; var td=tr.querySelector("td"); /* No sütunu: düzenlenebilir hücreye konmaz */
+      if(!td) return; sp=document.createElement("span"); sp.className="yz-rb"; sp.textContent="✉ "+gun(x.is_gunu)+" g"; sp.title="Cevap bekliyor: son mail müşteriden geldi ("+gun(x.is_gunu)+" iş günü) — tıklayınca yazışmalar açılır"; 
       sp.style.cssText="display:inline-block;margin-left:4px;font-size:11px;font-weight:700;color:#fff;background:"+(+x.is_gunu>2?"#c0392b":"#e08a00")+";border-radius:8px;padding:0 6px;cursor:pointer";
-      sp.onclick=function(e){ e.stopPropagation(); ac(x.yd_satir_id,x.blok,x.proje); }; td.appendChild(sp); }); }
+      ["mousedown","pointerdown","dblclick"].forEach(function(t){ sp.addEventListener(t,function(e){ e.stopPropagation(); }); });
+      sp.onclick=function(e){ e.stopPropagation(); e.preventDefault(); ac(x.yd_satir_id,x.blok,x.proje); }; td.appendChild(document.createElement("br")); td.appendChild(sp); }); }
   async function bekYukle(){ var blok=/satis-yd1/.test(location.pathname)?"YD1":/satis-yd2/.test(location.pathname)?"YD2":null; if(!blok||!token()) return;
     try{ var r=await fetch(SB+"/rest/v1/rpc/yazisma_bekleyen",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"}); if(!r.ok) return; var L=await r.json();
       BEK={}; (L||[]).filter(function(x){ return x.blok===blok; }).forEach(function(x){ BEK[x.yd_satir_id]=x; }); bekCiz(); }catch(e){} }
