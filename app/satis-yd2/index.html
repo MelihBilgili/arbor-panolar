@@ -896,7 +896,7 @@ function rowHTML(r,key,gz){
   const bgv=bg||'transparent';
   const ttAge=daysAgo(r.teklif_teslim_tarihi);
   const durumWarn=(r.durum==="Teklif Bekleniyor" && ttAge!==null && ttAge>15) ? " durum-warn" : "";
-  return '<tr data-i="'+key+'"'+(key!=="draft"&&karolajKilit(r)?' class="kar-kilit" title="Karolajlı proje — Teklif Bekleniyor aşamasına kadar satır değiştirilemez"':'')+' style="background:'+bgv+'"><td class="ydno" title="Proje penceresini aç" style="background:'+bgv+'">'+(key==="draft"||r.id==null?'':'#'+r.id)+'</td>'+GC.map(c=>{
+  return '<tr data-i="'+key+'" data-yd="'+(key!=="draft"&&r.id?r.id:"")+'"'+(key!=="draft"&&karolajKilit(r)?' class="kar-kilit" title="Karolajlı proje — Teklif Bekleniyor aşamasına kadar satır değiştirilemez"':'')+' style="background:'+bgv+'"><td class="ydno" title="Proje penceresini aç" style="background:'+bgv+'">'+(key==="draft"||r.id==null?'':'#'+r.id)+'</td>'+GC.map(c=>{
       if(ARSIV_F.indexOf(c.f)>=0){ const v=dispVal(r,c); const ek=(c.t==='num'?' style="text-align:right;':' style="')+'cursor:pointer;width:'+c.w+'px"'; /* YD-ARSIV-SECIM */
         return '<td class="'+(c.t==='num'?'net':'')+'" style="background:'+bgv+'"><input readonly class="cell arsClick'+(String(v).trim()?' filled':'')+(eksikBos(r,c.f,key)?' eksikbos':'')+'" data-row="'+key+'" type="text" title="Claude, müşteriye giden teklif mailinden Teklif arşivinden işler"'+ek+' value="'+esc(v)+'"></td>'; }
       const v=dispVal(r,c), req=c.req?" req":"", empty=(c.req&&!String(v).trim()&&!tutarDolu(r)?" bad":"")+(eksikBos(r,c.f,key)?" eksikbos":"");
@@ -1467,7 +1467,7 @@ async function tkSaveNote(key,val){
 /* DURUM-SAGTIK (08.10.2026, Melih): Durum sütunundan elle seçim kaldırıldı. Satıra sağ tıklayınca menü:
    Revizyon · Muhtemel · Kazandık · Üretimde · Kaybettik · Müşteri İşi Alamadı · İptal · Sil.
    Şartı tutmayan seçenek soluk ve tıklanamaz (neden title'da). Geçiş saveRow ile yapılır (aynı şart/kopya kuralları). */
-const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Müşteri yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
+const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
 function ctxNeden(r,v){
   if(v==="__sil") return "";
   if(v==="__ars") return ""; /* YD-ARSIV-SAGTIK · YD-ARSIV-HERKES */
