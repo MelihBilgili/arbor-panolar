@@ -111,11 +111,12 @@
       if(!td) return; sp=document.createElement("span"); sp.className="yz-rb"; sp.textContent="✉ "+gun(x.is_gunu)+" g"; sp.title="Cevap bekliyor: son mail müşteriden geldi ("+gun(x.is_gunu)+" iş günü) — tıklayınca yazışmalar açılır"; 
       sp.style.cssText="display:inline-block;margin-left:4px;font-size:11px;font-weight:700;color:#fff;background:"+(+x.is_gunu>2?"#c0392b":"#e08a00")+";border-radius:8px;padding:0 6px;cursor:pointer";
       ["mousedown","pointerdown","dblclick"].forEach(function(t){ sp.addEventListener(t,function(e){ e.stopPropagation(); }); });
-      sp.onclick=function(e){ e.stopPropagation(); e.preventDefault(); ac(x.yd_satir_id,x.blok,x.proje); }; td.appendChild(document.createElement("br")); td.appendChild(sp); }); }
+      sp.dataset.yz=x.yd_satir_id; td.appendChild(document.createElement("br")); td.appendChild(sp); }); }
   async function bekYukle(){ var blok=/satis-yd1/.test(location.pathname)?"YD1":/satis-yd2/.test(location.pathname)?"YD2":null; if(!blok||!token()) return;
     try{ var r=await fetch(SB+"/rest/v1/rpc/yazisma_bekleyen",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"}); if(!r.ok) return; var L=await r.json();
       BEK={}; (L||[]).filter(function(x){ return x.blok===blok; }).forEach(function(x){ BEK[x.yd_satir_id]=x; }); bekCiz(); }catch(e){} }
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(bekYukle,4000); setInterval(bekYukle,120000);
+    window.addEventListener("click",function(e){ var sp=e.target&&e.target.closest&&e.target.closest(".yz-rb"); if(!sp) return; e.preventDefault(); e.stopImmediatePropagation(); var x=BEK[sp.dataset.yz]; if(x) ac(x.yd_satir_id,x.blok,x.proje); },true); /* YD-NO-PRJ belge yakalayıcısından önce */
     var bekT=null; new MutationObserver(function(){ clearTimeout(bekT); bekT=setTimeout(bekCiz,300); }).observe(document.documentElement,{childList:true,subtree:true}); }
   window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle};
   /* Teklif Hazırlama: YD seçiliyken «✉ Yazışmalar» */
