@@ -107,7 +107,7 @@
       if(bant.dataset.sig!==bh){ bant.dataset.sig=bh; bant.innerHTML=bh;
       bant.querySelectorAll("[data-yd]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var x=BEK[a.dataset.yd]; ac(x.yd_satir_id,x.blok,x.proje); }; }); } }
     document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var x=BEK[tr.dataset.yd], sp=tr.querySelector(".yz-rb");
-      if(!x){ if(sp) sp.remove(); return; } if(sp) return; var td=tr.querySelector("td"); /* No sütunu: düzenlenebilir hücreye konmaz */
+      if(!x){ if(sp){ if(sp.previousSibling&&sp.previousSibling.nodeName==="BR") sp.previousSibling.remove(); sp.remove(); } return; } if(sp) return; var td=tr.querySelector("td"); /* No sütunu: düzenlenebilir hücreye konmaz */
       if(!td) return; sp=document.createElement("span"); sp.className="yz-rb"; sp.textContent="✉ "+gun(x.is_gunu)+" g"; sp.title="Cevap bekliyor: son mail müşteriden geldi ("+gun(x.is_gunu)+" iş günü) — tıklayınca yazışmalar açılır"; 
       sp.style.cssText="display:inline-block;margin-left:4px;font-size:11px;font-weight:700;color:#fff;background:"+(+x.is_gunu>2?"#c0392b":"#e08a00")+";border-radius:8px;padding:0 6px;cursor:pointer";
       ["mousedown","pointerdown","dblclick"].forEach(function(t){ sp.addEventListener(t,function(e){ e.stopPropagation(); }); });
