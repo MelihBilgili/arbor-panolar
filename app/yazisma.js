@@ -84,7 +84,7 @@
       m.textContent="Gönderiliyor…";
       var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit,kisi:kisi()}).catch(function(e){ return {error:String(e)}; });
       b.disabled=false; if(!r.ok){ m.style.color="#b40000"; m.textContent=r.hata||r.error||"Gönderilemedi."; return; }
-      m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu; q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
+      m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:""); q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
     };
   }
   async function liste(q){
