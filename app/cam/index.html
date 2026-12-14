@@ -360,6 +360,10 @@ function hesapTxt(P){const Z=P&&P.z;if(!Z||Z.B==null)return '';const t=x=>f2(x,2
   if(P.k30&&P.k30!==1)s+='; EI60 ×'+f2(P.k30,2);
   return s+' → alış '+t(P.unit)+' €/m² × '+f2(KAT,1)+' = birim '+t(P.unit*KAT)+' €/m².';}
 /* CAM-HEDEF-UYARI (06.10.2026): secilen kombinasyonun degerleri hedefi karsilamiyorsa uyari */
+/* CAM-OPTIK-TEMPER-LAMINE (14.12.2026, Melih «1a», EU maili): temper ve lamine aynı camda (ör. 44.2 temper) optik bozulma yapar — uyarı; emaye/opak cam hariç */
+function optikUyari(q){const A=String(window._OZEL_AD||'').split('|||')[0].replace(/,\s*u[gw]\s*=.*$/i,'').replace(/\([^)]*\)/g,''),hp=A.split('/').filter((z,i)=>i%2===0).map(z=>z.toLowerCase()),hok=!!A&&hp.length===q.c.length;
+  const bad=q.c.some((c,j)=>/\./.test(String(c))&&(hok?(/temper|tmp|temp\./.test(hp[j])&&!/emaye|emalit|opak/.test(hp[j])):(q.tp&&!q.opak)));
+  if(!bad)return '';return '<div class="hdfw">⚠ Optik bozulma: temper ve lamine aynı camda kullanılamaz'+(hok?'':' (Temperli seçimi lamine cama da uygulanıyor)')+'. Temperli cam lamine olmayan tarafta olmalı (ör. 4 Temper / 16 / 44.2).</div>';}
 function hedefUyari(v,h){const o=[];const t=(x,d)=>f2(x,d);
   if(h.ug!=null&&v.ug>h.ug+1e-9)o.push('Ug '+t(v.ug,1)+' (hedef ≤ '+t(h.ug,1)+')');
   if(h.tl!=null&&v.tl<h.tl-1e-9)o.push('Tlg '+t(v.tl,2)+' (hedef ≥ '+t(h.tl,2)+')');
@@ -407,7 +411,7 @@ function calc(){const q=own(),u=ctxUI(),h=hedef();$('ortaWrap').style.display=q.
   if(!bz){const cz=G.filter(r=>r.k.split('|')[3]===_fl).sort((a,b)=>Math.abs(a.tg-sel.q.tg)-Math.abs(b.tg-sel.q.tg)||b.n-a.n);bz=cz[0];}
   $('out').innerHTML='<div class="unitrow"><div><div class="lbl">Birim fiyat '+badge+'</div><div class="big">'+f2(unit*KAT,2)/* CAM-V16 BIRIM-2HANE */+' €/m²</div></div>'+
    '<div class="komb"><div class="lbl">Fiyatlanan kombinasyon</div><b>'+/* CAM-V17 KOMB-FORMDAN; CAM-LISTE-KENDI: katalogdan başka cam fiyatlandıysa onun adı + not */(sel.src==='cat'?nmT(sel.name)+' · '+f2(kalin(sel.q),2):ownName(q)+' · '+f2(kalin(q),2))+' mm</b>'+note+'</div></div>'+
-   hedefUyari(vo,h)+yakinlar(q,po,h,hasH,u);
+   hedefUyari(vo,h)+optikUyari(q)/* CAM-OPTIK-TEMPER-LAMINE */+yakinlar(q,po,h,hasH,u);
   window._BF=unit*KAT;window._P=P;/* CAM-GK-ERP: ERP cam siparişi güncelleyicisi model alışını (P.z.est, P.z.key) buradan okur */window._HESAP=hesapTxt(P);/* CAM-OZEL-PENCAD (17.11.2026, Melih): bombeli / nervür / jaluzili cam modelle fiyatlanmaz, onay için Pencad fiyatı kullanılır */window._OZEL=/bombe|nerv[üu]r|jaluzi/i.test((window._OZEL_AD||'')+' '+(sel.src==='cat'?sel.name:''));refUpd();
   const tgs=sel.q.tg,fk=P.key.split('|').slice(2,4).join('|');
   const sim=G.filter(r=>r!==g&&r.k.split('|').slice(2,4).join('|')===fk&&Math.abs(r.tg-tgs)<=2);
