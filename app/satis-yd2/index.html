@@ -56,6 +56,7 @@
   input.cell.terminuyari{color:#b40000;font-weight:700}
   /* TERMIN-BOS (2026-09-18): "Teklif Bekleniyor" satırında Teklif Teslim Tarihi boşsa hücre kırmızı dolu */
   input.cell.terminbos{background:#ffd9d9;border-color:#d9534f}
+  #list input.cell.tkhazir{color:#15803d !important;font-weight:700} /* TB-TEKLIF-YESIL (14.12.2026, Melih): Teklif Bekleniyor satırının Teklif Hazırlama'da geçerli teklifi varsa teslim tarihi yeşil yazı (zemin değişmez) */
   /* TERMIN-GECMIS (2026-09-30): "Teklif Bekleniyor" satırında Teklif Teslim Tarihi geçmişse zemin pembe, yazı normal */
   input.cell.termingecmis{background:#ffd9d9;border-color:#d9534f} /* v2: TERMIN-UYARI da tutarsa kırmızı-kalın ayrıca */
   .cell.eksikbos{background:#ffd9d9 !important;border-color:#d9534f}
@@ -753,8 +754,11 @@ async function load(){
   for(const r of ROWS){ await durumDuzelt(r); await maybeFlagTakipBekleniyor(r); } /* TAKIP-SORU: açılışta otomatik geri dönüş yok */
   try{ const fe=await sb.from("form_erisim").select("kisiler").eq("yol",BLOK==="YD1"?"satis-yd1/":"satis-yd2/").maybeSingle(); if(fe&&fe.data&&Array.isArray(fe.data.kisiler)&&fe.data.kisiler.length) GOREVLI_YETKILI=fe.data.kisiler; }catch(e){} /* YD-GOREVLI */
   await sikiYukle(); /* SIKI-TAKIP */
+  await tbTeklifYukle(); /* TB-TEKLIF-YESIL */
   render();
 }
+let TB_TEKLIF=new Set(); /* TB-TEKLIF-YESIL: Teklif Bekleniyor satırlarından soum_teklif'te (yd_satir_id, gecerli) teklifi olanlar */
+async function tbTeklifYukle(){ TB_TEKLIF=new Set(); const ids=ROWS.filter(x=>x.id&&x.durum==="Teklif Bekleniyor").map(x=>x.id); if(!ids.length) return; try{ const q=await sb.from("soum_teklif").select("yd_satir_id").in("yd_satir_id",ids).eq("gecerli",true); (q.data||[]).forEach(x=>TB_TEKLIF.add(x.yd_satir_id)); }catch(e){} }
 /* SIRALAMA (2026-09-18, Melih): Satırlar önce Durum grubuna (DISPLAY_ORDER) ayrılır —
    durumu BOŞ olanlar kendi grubu olarak en üstte. Grup içinde sıralama duruma göre FARKLI
    bir tarih alanına bakar ve EN ESKİDEN EN YENİYE gider:
@@ -909,6 +913,7 @@ function rowHTML(r,key,gz){
       if(c.t==='sel'){ const opts='<option value=""></option>'+c.opts.map(o=>'<option'+(String(v)===o?' selected':'')+'>'+esc(o)+'</option>').join(''); const filled=String(v).trim()!==""?" filled":""; const ihAl=(c.f==='ihale'&&String(v)==='Alındı')?' ihale-al':''; const kilit='';  /* YD-ONCELIK-PANO */ return '<td style="background:'+bgv+'"><select class="cell'+req+empty+filled+ihAl+'" data-f="'+c.f+'"'+kilit+' style="width:'+c.w+'px">'+opts+'</select></td>'; }
       let uyari="",ipucu="";
       if(c.f==='teklif_teslim_tarihi'){
+        if(r.durum==="Teklif Bekleniyor" && r.id && TB_TEKLIF.has(r.id)){ uyari+=" tkhazir"; ipucu=' title="Teklif Hazırlama\'da bu satıra bağlı geçerli teklif var"'; } /* TB-TEKLIF-YESIL */
         if(terminBos(r)){ uyari=" terminbos"; ipucu=' title="Teklif Bekleniyor — Teklif Teslim Tarihi girilmemiş"'; }
         else if(terminGecmis(r)){ uyari=" termingecmis"+(terminGec(r)?" terminuyari":""); ipucu=' title="Teklif Bekleniyor — Teklif Teslim Tarihi geçti'+(terminGec(r)?' · İstenen Tarih\'ten sonra':'')+'"'; } /* TERMIN-GECMIS v2 */
         else if(terminGec(r)){ uyari=" terminuyari"; ipucu=' title="İstenen Tarih, Teklif Teslim Tarihi\'nden erken — termin aşıldı"'; }
