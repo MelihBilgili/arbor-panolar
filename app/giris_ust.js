@@ -312,9 +312,9 @@ async function notAc(o,k,r,yenile){
       if(u.error){ msg(u.error.message); btn.disabled=false; return; }
       if(q.data.durum==="Takip Bekleniyor"){
         const kutu=ov.firstElementChild, b2="display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:8px;border:1px solid #cdd6df;border-radius:8px;cursor:pointer;font:inherit;";
-        kutu.innerHTML='<div style="font-weight:700;margin-bottom:12px">Not kaydedildi. Satır "Takip Bekleniyor" durumunda. Ne yapılsın?</div>'
+        kutu.innerHTML='<div style="font-weight:700;margin-bottom:12px">Not kaydedildi. Satır "Takip Edilecek" durumunda. Ne yapılsın?</div>'
           +'<button data-s="1" style="'+b2+'background:#eaf5ee">1. Takipten çıkar (15 gün sonra kendiliğinden tekrar takibe girer)</button>'
-          +'<button data-s="2" style="'+b2+'background:#f5f7f9">2. Takip Bekleniyor durumunda kalsın</button>';
+          +'<button data-s="2" style="'+b2+'background:#f5f7f9">2. Takip Edilecek durumunda kalsın</button>';
         await new Promise(res=>kutu.querySelectorAll("button").forEach(b=>b.onclick=async()=>{ if(b.dataset.s==="1") await sb.from("satis_yd_akis").update({durum:"Teklif Teslim Edildi"}).eq("id",r.id); res(); }));
       }
     } else {
