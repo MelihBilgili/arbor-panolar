@@ -105,6 +105,7 @@
   #pozlar input.eag.elle{background:#fff3c4!important;border-color:#e0a83a!important}
   #pozlar input.eag:focus{border-color:#2e7d54!important}
 </style>
+<script src="../cam_kural.js?v=261214"></script><!-- CAM-LAM-TEMPER -->
 </head>
 <body>
 <header>
@@ -1028,6 +1029,7 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     if(eskiPoz.length&&eskiInd!=null){ S.indElle=eskiInd; KORU.push({ne:"Maktu indirim (elle girilen)",eski:fE(eskiInd),yeni:"yeni rapora göre hesaplanan",uygula:()=>{ S.indElle=null; }}); } /* SOUM-261211-KORU-SOR */
     pozCiz(); hesapla();
     const uy=koruUy.slice(); if(S.pdfTop!=null){ const t=S.poz.filter(p=>!p.pencadYok).reduce((a,p)=>a+(p.brut||0)*(p.F||0),0)+S.ekstra.reduce((a,e)=>a+(e.tutar||((+e.fiyat||0)*(+e.miktar||0))),0); /* SOUM-261211-EKTOP (OBL 613): yalnız kontrolde, tutarı okunmayan ekstra fiyat × miktar */ if(Math.abs(t-S.pdfTop)>1) uy.push("PDF toplamı ("+fE(S.pdfTop)+") ile pozların brüt toplamı ("+fE(t)+") tutmuyor."); }
+    if(window.camLamTemper) S.poz.forEach(p=>{ if(camLamTemper(p.camPdf)||camLamTemper(p.camFr)) uy.push("Poz "+p.no+": "+CAM_LAM_TEMPER_MSG+" ("+esc(p.camPdf||p.camFr)+")"); }); /* CAM-LAM-TEMPER */
     S.poz.forEach(p=>{ if(!p.cam) uy.push("Poz "+p.no+": cam Cam Listesi'nde bulunamadı ("+esc(p.camPdf)+")."); if(p.rw==null&&p.cam) uy.push("Poz "+p.no+": "+esc(p.seri)+" serisinde Ürün Rw+Ctr bulunamadı."); });
     if(S.dpgf&&dps.some(x=>!x)) uy.push("DPGF'de karşılığı bulunamayan poz var (Facade boş kaldı).");
     durum("<b>"+S.poz.length+" poz</b> okundu"+(S.dpgf?" · DPGF "+S.dpgf.sat.length+" satır":"")+(S.of?" · OF'ye geçiş raporu":"")+"."+(uy.length?'<div class="uy">'+uy.join("<br>")+'</div>':""),uy.length?"uyari":"ok");
@@ -2435,6 +2437,9 @@ function tutanakYap(){
 }
 $("btnTutanak").onclick=pnKapi(tutanakYap); /* SOUM-PN-ZORUNLU */
 $("btnKaydet").onclick=()=>formKaydet(); /* SOUM-261113-KAYDET */
+/* CAM-LAM-TEMPER (14.12.2026, Melih/EU): aynı cam katında lamine + temper olan pozda Formu kaydet / Excel / PDF engellenir */
+(function(){ const L=()=>(window.camLamTemper&&S.poz||[]).filter(p=>camLamTemper(p.camPdf)||camLamTemper(p.camFr)).map(p=>p.no);
+  ["btnExcel","btnPdf","btnExcelDe","btnPdfDe","btnKaydet"].forEach(id=>{ const b=$(id); if(!b||typeof b.onclick!=="function") return; const f=b.onclick; b.onclick=function(){ const n=L(); if(n.length){ durum("Poz "+n.map(esc).join(", ")+": "+CAM_LAM_TEMPER_MSG,"hata"); return; } return f.apply(this,arguments); }; }); })();
 /* SOUM-261130-MKB19 (30.11.2026, Melike Başaran; ONAY-MKB-OTO): müşteriye gönderilmiş (Tamamlanan) formlar revizyon açılmadan kaydedilemez ve "Formu kaydet" gizli;
    "Etüt Tutanak PDF'i oluştur" yalnız müşteriye gönderilen formlarda; kayıttan sonra düğme yanında ✓ (form değişince kalkar). */
 function kayitKilitli(){ const d=S.kaynak&&S.kaynak.durum; return (d==="gonderildi"||d==="onaylandi")&&$("f_revize").value!=="1"; }
