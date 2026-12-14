@@ -216,9 +216,12 @@ async function satis(o,elT,elG){
   const cur={so_m:sum(soR.filter(r=>/^muht/i.test(r.statu||"")),r=>r.net_eur), so_a:sum(soR.filter(r=>/^al/i.test(r.statu||"")),r=>r.net_eur),
     yd_m:sum(ydR.filter(r=>(r.blok==='YD1'||r.blok==='YD2')&&r.durum==='Muhtemel'),r=>netEur(r,k)), yd_a:sum(ydR.filter(r=>(r.blok==='YD1'||r.blok==='YD2')&&r.durum==='Kazandık'),r=>netEur(r,k))};
   const icBy={}; ((ic&&!ic.error&&ic.data)||[]).forEach(r=>{ if(!r.is_total&&/^\d{2}\.\d{2}$/.test(String(r.donem||""))) icBy[r.donem]=r; });
+  /* GIRIS-SATIS-ILK (14.12.2026, Melih): Giriş'te Prj (satış) grafiği İcmal'deki ilk dolu aydan başlar; Etüt DK1 ve Baz İskonto son 2 yıl kalır */
+  let NS=NA; if(o.grafik===true){ const ilkD=Object.keys(icBy).filter(d=>{ const r=icBy[d]; return [r.so_alinan_eur,r.so_muht_eur,r.fa_alinan_eur,r.fy2_alinan_eur,r.fa_muht_eur,r.fy2_muht_eur].some(v=>num(v)!=null); }).map(d=>new Date(2000+ +d.slice(3,5),+d.slice(0,2)-1,1)).sort((a,b)=>a-b)[0];
+    if(ilkD){ const m=(today.getFullYear()-ilkD.getFullYear())*12+today.getMonth()-ilkD.getMonth(); if(m>NS) NS=m; } }
   const lbl=d=>p2(d.getMonth()+1)+"."+String(d.getFullYear()).slice(2);
   const ser=[];
-  for(let i=NA;i>=1;i--){ const d=new Date(today.getFullYear(),today.getMonth()-i,1), r=icBy[lbl(d)];
+  for(let i=NS;i>=1;i--){ const d=new Date(today.getFullYear(),today.getMonth()-i,1), r=icBy[lbl(d)];
     if(!r){ ser.push({x:lbl(d)}); continue; }
     const fa_a=num(r.fa_alinan_eur), f2a=num(r.fy2_alinan_eur), fa_m=num(r.fa_muht_eur), f2m=num(r.fy2_muht_eur);
     ser.push({x:lbl(d),so_m:num(r.so_muht_eur),so_a:num(r.so_alinan_eur),yd_a:(fa_a==null&&f2a==null)?null:(fa_a||0)+(f2a||0),yd_m:(fa_m==null&&f2m==null)?null:(fa_m||0)+(f2m||0)}); }
@@ -261,7 +264,7 @@ async function satis(o,elT,elG){
      fiyat_parametre_log baz_iskonto değeri (Fiyatlandırma FR / Diğer), log öncesi aylar icmal_satir fr_isk_pct / dig_isk_pct (İcmal ile aynı kural) */
   const pctN=v=>{ const m=String(v==null?"":v).match(/-?\d+([.,]\d+)?/); return m?Number(m[0].replace(",",".")):null; };
   const BIL=(bl&&!bl.error&&bl.data)||[];
-  const iskS=ser.map(sv=>{ let sonGun; if(sv.cur) sonGun=today.toLocaleDateString("en-CA"); else { const ay=+sv.x.slice(0,2), yil=2000+ +sv.x.slice(3,5); sonGun=new Date(Date.UTC(yil,ay,0)).toISOString().slice(0,10); }
+  const iskS=ser.slice(-(NA+1)).map(sv=>{ /* GIRIS-SATIS-ILK: iskonto son 2 yıl */ let sonGun; if(sv.cur) sonGun=today.toLocaleDateString("en-CA"); else { const ay=+sv.x.slice(0,2), yil=2000+ +sv.x.slice(3,5); sonGun=new Date(Date.UTC(yil,ay,0)).toISOString().slice(0,10); }
     let hit=null; BIL.forEach(x=>{ if(String(x.gecerli_baslangic)<=sonGun) hit=x; });
     const icr=icBy[String(sv.x).slice(0,5)]||{};
     return {x:sv.x,cur:sv.cur,yd1:hit?pctN(hit.fransa_deger):pctN(icr.fr_isk_pct),yd2:hit?pctN(hit.diger_deger):pctN(icr.dig_isk_pct)}; });
@@ -275,7 +278,7 @@ async function satis(o,elT,elG){
   const PRJ_S=[{ad:"Yurt İçi Alınan",pts:kS("so_a"),renk:"#e07b00",det:PD.so_a},{ad:"Yurt İçi Muhtemel",pts:kS("so_m"),renk:"#e07b00",det:PD.so_m,kesik:true},
     {ad:"Yurt Dışı Alınan",pts:kS("yd_a"),renk:"#2e6da4",det:PD.yd_a},{ad:"Yurt Dışı Muhtemel",pts:kS("yd_m"),renk:"#2e6da4",det:PD.yd_m,kesik:true},
     {ad:"Toplam Alınan",pts:kS("top_a"),renk:"#7b1e2b",det:PD.top_a},{ad:"Toplam Muhtemel",pts:kS("top_m"),renk:"#7b1e2b",det:PD.top_m,kesik:true}];
-  elG.innerHTML=`<h3 class="gru-h">${o.bolum==="ctp"?"Satış":"Satış ve Etüt DK1"} — ${BAS} ve cari durum</h3>` /* CTP-BASLIK-SATIS (02.12.2026, Melih) */
+  elG.innerHTML=`<h3 class="gru-h">${o.bolum==="ctp"?"Satış":"Satış ve Etüt DK1"} — ${NS>NA?"Satış "+ser[0].x+"'ten, Etüt DK1 "+BAS:BAS} ve cari durum</h3>` /* CTP-BASLIK-SATIS (02.12.2026, Melih) */
     +`<div class="gru-cards">${mkart("Prj (€) — Yurt İçi · Yurt Dışı · Toplam",PRJ_S,[c("so_a"),c("so_m"),c("yd_a"),c("yd_m"),c("top_a"),c("top_m")],v=>money(v)+" €",{hK:1.7} /* GIRIS-PRJ-YUKSEK (17.11.2026, Melih): y ekseni 1,7 kat */)}${dkS&&o.bolum!=="ctp"?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk",1,dkDet):""}</div>`
     +(o.bolum==="ctp"?"":iskH); /* CTP-GRAFIK-SOL (02.12.2026, Melih): CTP'de Etüt DK1 ve Baz İskonto grafikleri yok */
 }
