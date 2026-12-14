@@ -96,7 +96,7 @@ const topE=(L,n)=>{ const a=Array(n).fill(""); a[0]="Toplam"; a[n-1]=e2(L.reduce
 function multi(S,opt){
   /* SELARB-FT-SAG (09.11.2026): s.sag=true olan seri kendi ölçeğiyle sağ eksende (küçük değerler düz çizgi görünmesin); s.renk seri rengi */
   opt=opt||{}; const anySag=S.some(s=>s.sag), W=Math.round((330+(anySag?34:0))*(opt.wK||1)) /* MK-SEL-GENIS: opt.wK genişlik katı */,H=Math.round(72*YK*(opt.hK||1))+24+(opt.hEk||0) /* GIRIS-PRJ-YUKSEK: opt.hK yükseklik katı · GRAFIK-ESIT-BOY: opt.hEk ek px (lejant satırı farkı) */,L=40,R=anySag?40:6,T=8,B=16, birim=opt.birim||" €";
-  const vs=[], vR=[]; S.forEach(s=>s.pts.forEach(p=>{ if(p.y!=null) (s.sag?vR:vs).push(p.y); }));
+  const vs=[], vR=[]; S.forEach(s=>{ if(s.gizli) return; s.pts.forEach(p=>{ if(p.y!=null) (s.sag?vR:vs).push(p.y); }); }); /* GIRIS-MUHT-GIZLI (14.12.2026, Melih): gizli seri ölçeğe, çizgiye ve lejanta girmez; yalnız noktaya tıklayınca açılan bilgide görünür */
   if(!vs.length&&vR.length){ vR.forEach(v=>vs.push(v)); }
   if(!vs.length) return '<div class="gru-muted">Veri yok</div>';
   let mn=opt.oto?Math.floor(Math.min.apply(null,vs))-2:Math.min(0,Math.min.apply(null,vs)) /* GIRIS-ISK-GRAFIK: opt.oto eksen 0'dan başlamaz */, mx=opt.oto?Math.ceil(Math.max.apply(null,vs))+2:Math.max.apply(null,vs); if(mx===mn) mx=mn+1;
@@ -106,14 +106,14 @@ function multi(S,opt){
     +`<text x="${L-3}" y="${T+7}" class="gru-yl">${esc(kK(mx))}</text><text x="${L-3}" y="${H-B}" class="gru-yl">${esc(kK(mn))}</text>`;
   S.forEach((s,k)=>{ const c=s.renk||MRENK[k%MRENK.length], Yf=(s.sag&&vR.length&&vs!==vR)?YR:Y; let d="";
     s.pts.forEach((p,i)=>{ if(p.y==null) return; d+=(d?"L":"M")+X(i).toFixed(1)+" "+Yf(p.y).toFixed(1); });
-    g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6"${s.kesik?' stroke-dasharray="4 3"':''}/>`; /* GIRIS-PRJ-TEK-GRAFIK: kesik çizgi */
-    s.pts.forEach((p,i)=>{ if(p.y==null) return; g+=`<circle cx="${X(i).toFixed(1)}" cy="${Yf(p.y).toFixed(1)}" r="${p.cur?3.4:2}" fill="${c}"><title>${esc(s.ad+" · "+p.x+": "+(opt.dec?Number(p.y).toLocaleString("tr-TR",{maximumFractionDigits:opt.dec}):Math.round(p.y).toLocaleString("tr-TR"))+birim) /* GIRIS-EK-SATIR: opt.dec ondalık */}</title></circle>`; }); });
+    if(!s.gizli) g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="1.6"${s.kesik?' stroke-dasharray="4 3"':''}/>`; /* GIRIS-PRJ-TEK-GRAFIK: kesik çizgi */
+    s.pts.forEach((p,i)=>{ if(p.y==null) return; g+=`<circle cx="${X(i).toFixed(1)}" cy="${Yf(p.y).toFixed(1)}" r="${s.gizli?0:(p.cur?3.4:2)}" fill="${c}"${s.gizli?' fill-opacity="0"':''}><title>${esc(s.ad+" · "+p.x+": "+(opt.dec?Number(p.y).toLocaleString("tr-TR",{maximumFractionDigits:opt.dec}):Math.round(p.y).toLocaleString("tr-TR"))+birim) /* GIRIS-EK-SATIR: opt.dec ondalık */}</title></circle>`; }); });
   const P=S[0].pts; g+=`<text x="${X(0)}" y="${H-3}" class="gru-xl" text-anchor="start">${esc(P[0].x)}</text><text x="${X(n-1)}" y="${H-3}" class="gru-xl" text-anchor="end">${esc(P[P.length-1].x)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="gru-svg">${g}</svg>`;
 }
 function mkart(baslik,S,vals,fmt,opt){
   return `<div class="gru-card gru-mk"><div class="gru-ct">${esc(baslik)}</div>`
-    +S.map((s,k)=>`<div class="gru-ml${s.det?' gru-mlk':''}"${s.det?` data-det="${s.det}" title="Tıklayın: ay içindeki değişikliklerin ayrıntısı"`:''}><span class="gru-mn" style="${s.kesik?`background:none;border-top:2px dashed ${s.renk||MRENK[k%MRENK.length]};height:0`:`background:${s.renk||MRENK[k%MRENK.length]}`}"></span>${esc(s.ad)}${s.sag?' <span style="color:#7b8794">(sağ eksen)</span>':''}: <b>${fmt(vals[k])}</b></div>`).join("")
+    +S.map((s,k)=>s.gizli?"":`<div class="gru-ml${s.det?' gru-mlk':''}"${s.det?` data-det="${s.det}" title="Tıklayın: ay içindeki değişikliklerin ayrıntısı"`:''}><span class="gru-mn" style="${s.kesik?`background:none;border-top:2px dashed ${s.renk||MRENK[k%MRENK.length]};height:0`:`background:${s.renk||MRENK[k%MRENK.length]}`}"></span>${esc(s.ad)}${s.sag?' <span style="color:#7b8794">(sağ eksen)</span>':''}: <b>${fmt(vals[k])}</b></div>`).join("")
     +multi(S,opt)+`</div>`;
 }
 const CSS=`
@@ -275,9 +275,9 @@ async function satis(o,elT,elG){
       sat:L.map(x=>[fdate(x.gecerli_baslangic),x.fransa_deger||"",x.diger_deger||""]),bos:"Bu ay baz iskonto değişmedi"}; });
   const iskH=iskS.some(z=>z.yd1!=null||z.yd2!=null)?`<div class="gru-cards" style="margin-top:10px">${mkart("Baz İskonto (%) — YD1 · YD2",[{ad:"YD1",pts:iskP("yd1"),renk:"#2e6da4",det:iskDet},{ad:"YD2",pts:iskP("yd2"),renk:"#e07b00",det:iskDet}],[iskS[iskS.length-1].yd1,iskS[iskS.length-1].yd2],v=>v==null?"—":"%"+String(v).replace(".",","),{birim:" %",oto:true})}</div>`:"";
   /* GIRIS-PRJ-TEK-GRAFIK (17.11.2026, Melih): Yurt İçi, Yurt Dışı ve Toplam Prj tek grafikte — renk bölge (YI turuncu, YD mavi, Toplam bordo — GIRIS-PRJ-RENK 17.11.2026), Alınan düz, Muhtemel kesik çizgi (Giriş + CTP Faaliyet) */
-  const PRJ_S=[{ad:"Yurt İçi Alınan",pts:kS("so_a"),renk:"#e07b00",det:PD.so_a},{ad:"Yurt İçi Muhtemel",pts:kS("so_m"),renk:"#e07b00",det:PD.so_m,kesik:true},
-    {ad:"Yurt Dışı Alınan",pts:kS("yd_a"),renk:"#2e6da4",det:PD.yd_a},{ad:"Yurt Dışı Muhtemel",pts:kS("yd_m"),renk:"#2e6da4",det:PD.yd_m,kesik:true},
-    {ad:"Toplam Alınan",pts:kS("top_a"),renk:"#7b1e2b",det:PD.top_a},{ad:"Toplam Muhtemel",pts:kS("top_m"),renk:"#7b1e2b",det:PD.top_m,kesik:true}];
+  const PRJ_S=[{ad:"Yurt İçi Alınan",pts:kS("so_a"),renk:"#e07b00",det:PD.so_a},{ad:"Yurt İçi Muhtemel",pts:kS("so_m"),renk:"#e07b00",det:PD.so_m,kesik:true,gizli:o.grafik===true},
+    {ad:"Yurt Dışı Alınan",pts:kS("yd_a"),renk:"#2e6da4",det:PD.yd_a},{ad:"Yurt Dışı Muhtemel",pts:kS("yd_m"),renk:"#2e6da4",det:PD.yd_m,kesik:true,gizli:o.grafik===true},
+    {ad:"Toplam Alınan",pts:kS("top_a"),renk:"#7b1e2b",det:PD.top_a},{ad:"Toplam Muhtemel",pts:kS("top_m"),renk:"#7b1e2b",det:PD.top_m,kesik:true,gizli:o.grafik===true}];
   elG.innerHTML=`<h3 class="gru-h">${o.bolum==="ctp"?"Satış":"Satış ve Etüt DK1"} — ${NS>NA?"Satış "+ser[0].x+"'ten, Etüt DK1 "+BAS:BAS} ve cari durum</h3>` /* CTP-BASLIK-SATIS (02.12.2026, Melih) */
     +`<div class="gru-cards">${mkart("Prj (€) — Yurt İçi · Yurt Dışı · Toplam",PRJ_S,[c("so_a"),c("so_m"),c("yd_a"),c("yd_m"),c("top_a"),c("top_m")],v=>money(v)+" €",{hK:1.7} /* GIRIS-PRJ-YUKSEK (17.11.2026, Melih): y ekseni 1,7 kat */)}${dkS&&o.bolum!=="ctp"?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk",1,dkDet):""}</div>`
     +(o.bolum==="ctp"?"":iskH); /* CTP-GRAFIK-SOL (02.12.2026, Melih): CTP'de Etüt DK1 ve Baz İskonto grafikleri yok */
