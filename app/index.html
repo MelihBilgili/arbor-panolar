@@ -1642,7 +1642,7 @@ function satisSummary(regions,hasBase){
 /* TAKIP-GOREV-PANO (06.10.2026, Melih): Muhtemel/Alınan özetinin sağında kullanıcı bazlı bekleyen takip görevleri (YD1+YD2).
    Tanım YD formundaki TAKIP-GOREV (tkBekleyenG) ile aynı: son takip kaydının Görevli'si, Hiç Kimse hariç, kapalı durumlar hariç. */
 const YD_TK_KAPALI=["Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı","İptal","Revizyon İstendi"];
-function ydTakipG(r){ if(!r||YD_TK_KAPALI.indexOf(r.durum)>=0) return ""; let log=[]; try{ const v=JSON.parse(r.son_takip_notlari||""); if(Array.isArray(v)) log=v; }catch(e){} const g=String((log[0]&&log[0].g)||"").trim(); return (g&&g!=="Hiç Kimse")?g:""; }
+function ydTakipG(r){ if(!r||YD_TK_KAPALI.indexOf(r.durum)>=0) return ""; let log=[]; try{ const v=JSON.parse(r.son_takip_notlari||""); if(Array.isArray(v)) log=v; }catch(e){} const g=String((log[0]&&log[0].g)||"").trim(); return (g&&g!=="Hiç Kimse"&&g!=="Herkes")?g:""; } /* TAKIP-GOREV-HERKES-YOK (14.12.2026, Melih): Görevli=Herkes bekleyen takip görevi sayılmaz */
 function ydTakipGorevBlok(rows){ const say={}; rows.forEach(r=>{ const g=ydTakipG(r); if(g) say[g]=(say[g]||0)+1; });
   const k=Object.keys(say).sort((a,b)=>say[b]-say[a]||a.localeCompare(b,'tr'));
   return `<div class="tkgpano" style="font-size:13px;color:#16324f;padding:4px 2px;min-width:170px"><div style="font-weight:700;margin-bottom:4px">Bekleyen Takip Görevleri:</div>${k.length?k.map(g=>`<div>${esc(g)}: ${say[g]} Adet</div>`).join(''):'<div style="color:#7b8794">Yok</div>'}</div>`; }
