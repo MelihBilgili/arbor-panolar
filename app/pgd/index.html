@@ -215,7 +215,7 @@ const ZORUNLU=["PROJE NUMARASI","KAT","MAHAL","DUVARA MONTAJ ŞEKLİ","İZOLASYO
 const GORUNEN=["PROJE NUMARASI","POZ NO","MÜŞTERİ POZ NO","BİNA","KAT","DAİRE","MAHAL","CEPHE","DOĞRAMA GENİŞLİĞİ","DOĞRAMA YÜKSEKLİĞİ","SERİ","AĞAÇ",
 "AÇILIM TİPİ","CAM İÇERİK","KOL MODEL RENGİ","DUVARA MONTAJ ŞEKLİ","İZOLASYON","IZOLASYON KALINLIĞI + KAPLAMA","DUVAR KALINLIĞI",
 "BRÜT BETON GENİŞLİĞİ","NET BETON GENİŞLİĞİ","BRÜT BETON YÜKSEKLİĞİ","NET BETON YÜKSEKLİĞİ","BETON PARAPET YÜKSEKLİĞİ","HSP","LENTO",
-"ALU KAPLAMA RENGİ","DAMLALIK","MENFEZ","PANJUR AÇILIM","NOTLAR"];
+"ALU KAPLAMA RENGİ","DAMLALIK","MENFEZ","PANJUR AÇILIM","PANJUR AÇILIM YÖNÜ","PANJUR KUTUSU","PANJUR LAMEL MALZEMESİ","PANJUR KUTU RENGİ","PANJUR LAMEL RENGİ","PANJUR BİTİM LAMEL RENGİ","PANJUR STOPER RENGİ","PANJUR RAY RENGİ","NOTLAR"]; /* PGD-PANJUR-GOR (14.12.2026, BÖ): panjur ayrıntıları tabloda */
 const DUZ=new Set(COLS.filter(c=>!["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI"].includes(c)).concat(["CEPHE"]));
 const DURUMLAR=["Hazırlanıyor","Etüt Kontrolünde","Hazır","Üretime Gönderildi"];
 let L=[], CUR=null, SEC=new Set(), kayTm=null;
@@ -338,6 +338,8 @@ function anah(s){ return String(s==null?"":s).toLocaleUpperCase("tr").split(" / 
 function anah2(s){ return anah(s).replace(/^(TYPE|TYP|TIP)/,"").replace(/(^|[A-Z])0+(\d)/g,"$1$2").replace(/^T(?=\d)/,""); }
 function anah3(s){ let t=String(s==null?"":s).toLocaleUpperCase("tr").split("/")[0].trim(), e; do{ e=t; t=t.replace(/[-\s]*(G|D|OF|OB)$/,"").trim(); }while(t!==e); return anah2(t); } /* PGD-POZ-ETUT2: -G/-D (sol/sağ) ve -OF/-OB ekleri atılır */
 function evd(v){ if(v==null) return ""; if(typeof v==="number") return v===0?"":v; const t=String(v).trim(); return /^0([.,]0+)?$/.test(t)?"":t; }
+const BELIRSIZ_SUT=new Set(["PANJUR STOPER RENGİ","PANJUR RAY RENGİ"]); /* PGD-PANJUR-GOR: Etüt «A definir» → «Belirsiz» (BÖ 14.12) */
+function evdc(o,c){ const v=evd(o[c]); return (BELIRSIZ_SUT.has(c)&&/^a d[ée]finir$/i.test(String(v)))?"Belirsiz":v; }
 async function etutAktar(f){
   const m=$("pd-msg"); m.className="msg"; m.textContent="Etüt PGD okunuyor…";
   try{
@@ -364,9 +366,9 @@ async function etutAktar(f){
     E.forEach((o,i)=>{ const n=i+1, t=tipBul(o); let r, nasil;
       if(t){ const ad=T.filter(x=>x["REPER NUMARASI"]===t.tip), bos=ad.filter(x=>!kul.has(x)); const hv=bos.length?bos:ad;
         const en=hv.slice().sort((a,b)=>puan(b,o)-puan(a,o))[0]; if(bos.length) kul.add(en); nasil=bos.length?t.nasil:"fazla"; r=Object.assign({},en); }
-      else { r={}; COLS.forEach(c=>r[c]=""); Object.assign(r,{"MİKTAR":1,"CALCUL POZ FİYATI":0,"REPER NUMARASI":nz(o["REPER NUMARASI"])||nz(o["MÜŞTERİ POZ NO"]),"_poz":null}); COLS.forEach(c=>{ if(!ETUT_ATLA.has(c)&&evd(o[c])!=="") r[c]=evd(o[c]); }); nasil="ek"; }
+      else { r={}; COLS.forEach(c=>r[c]=""); Object.assign(r,{"MİKTAR":1,"CALCUL POZ FİYATI":0,"REPER NUMARASI":nz(o["REPER NUMARASI"])||nz(o["MÜŞTERİ POZ NO"]),"_poz":null}); COLS.forEach(c=>{ if(!ETUT_ATLA.has(c)&&evd(o[c])!=="") r[c]=evdc(o,c); }); nasil="ek"; }
       r["POZ NO"]=n; r["MİKTAR"]=1; r._etut=nasil; say[nasil]++; R.push(r);
-      if(nasil!=="ek"){ const d={}; [...DUZ].forEach(c=>{ if(ETUT_ATLA.has(c)) return; const v=evd(o[c]); if(v!==""&&String(r[c]==null?"":r[c])!==String(v)) d[c]=v; }); if(Object.keys(d).length) D[n]=d; }
+      if(nasil!=="ek"){ const d={}; [...DUZ].forEach(c=>{ if(ETUT_ATLA.has(c)) return; const v=evdc(o,c); if(v!==""&&String(r[c]==null?"":r[c])!==String(v)) d[c]=v; }); if(Object.keys(d).length) D[n]=d; }
       const er=nz(o["REPER NUMARASI"])||nz(o["MÜŞTERİ POZ NO"]);
       if(nasil==="ek") UY.push({poz:n,alan:"ETÜT-AKTARIM",not:"Soum'da karşılığı yok (eklenen doğrama): "+er});
       if(nasil==="fazla") UY.push({poz:n,alan:"ETÜT-AKTARIM",not:"Soum adedi aşıldı: "+r["REPER NUMARASI"]+" (Etüt "+er+")"});
