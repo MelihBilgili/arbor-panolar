@@ -92,12 +92,18 @@
       m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:""); q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
     };
   }
+  var KIS=null;
+  function ad(e,n){ e=String(e||"").toLowerCase(); if(KIS&&KIS[e]) return KIS[e]; if(n&&String(n).toLowerCase()!==e) return String(n).replace(/\s+/g," ").trim(); return e; }
+  function govde(h){ h=String(h||""); var re=/<div[^>]*id=["']?(divRplyFwdMsg|appendonsend)|<div[^>]*class=["']?gmail_quote|<blockquote|-----\s*(Original Message|Message d'origine|Ursprüngliche Nachricht)|<hr[^>]*>\s*(<div[^>]*>\s*)*<(p|font|b|span)[^>]*>\s*(<[^>]+>\s*)*(From|De|Von|Kimden)\s*:|(<br>|<p[^>]*>|\n)\s*(Le |On ).{5,160}(a écrit|wrote)\s*:/i, m=re.exec(h);
+    if(!m||m.index<20) return h; return h.slice(0,m.index)+'<details style="margin-top:6px"><summary style="cursor:pointer;color:#8a97a4;font-size:11.5px">… önceki mesajlar (alıntı)</summary>'+h.slice(m.index)+'</details>'; }
   async function liste(q){
+    if(!KIS){ KIS={}; try{ (await rest("kisiler?select=email,tam_ad&email=not.is.null")).forEach(function(k){ if(k.email) KIS[String(k.email).toLowerCase().trim()]=k.tam_ad; }); }catch(e){} }
     var L=await rest("tk_yazisma?yd_satir_id=eq."+CUR.yd+"&select=id,yon,kimden,kimden_ad,kime,cc,konu,govde_html,onizleme,ekler,tarih,kaynak,graph_id,gonderen_kisi&order=tarih.desc");
     var el=q("[data-liste]"); if(!L.length){ el.innerHTML='<div style="color:#8a97a4">Henüz kayıtlı yazışma yok.</div>'; return; }
     el.innerHTML=L.map(function(x){ var ek=(x.ekler||[]).map(function(e){ return e.yol?'<a href="#" data-ekyol="'+esc(e.yol)+'">📎 '+esc(e.ad)+'</a>':'<span style="font-size:11.5px;color:#8a97a4">📎 '+esc(e.ad)+' (alınmadı)</span>'; }).join("");
-      return '<div class="ms '+(x.yon==="giden"?"giden":"")+'"><div class="ust"><b>'+(x.yon==="giden"?"→ ":"← ")+esc(x.yon==="giden"?(x.kime||[]).join(", "):(x.kimden_ad||x.kimden))+'</b><span>'+esc(x.konu||"")+'</span><span class="sag">'+esc(new Date(x.tarih).toLocaleString("tr-TR"))+(x.kaynak==="outlook"&&x.yon==="giden"?' · Outlook':'')+'</span></div>'+'<div class="mini" style="color:#556;margin:2px 0 4px">'+esc((x.kimden_ad?x.kimden_ad+" <"+x.kimden+">":x.kimden)||"")+' → '+esc((x.kime||[]).join(", "))+((x.cc||[]).length?' · Cc: '+esc(x.cc.join(", ")):'')+'</div>' /* YAZISMA-KIMKIME (14.12.2026, Melih): gönderen, alıcı ve Cc her mailde */
-        +'<div class="gv">'+(x.govde_html||esc(x.onizleme||""))+'</div><div class="ek">'+ek+'</div>'
+      return '<div class="ms '+(x.yon==="giden"?"giden":"")+'"><div class="ust"><b>'+(x.yon==="giden"?"→ ":"← ")+esc(ad(x.kimden,x.kimden_ad))+'</b><span>'+esc(x.konu||"")+'</span><span class="sag">'+esc(new Date(x.tarih).toLocaleString("tr-TR"))+(x.kaynak==="outlook"&&x.yon==="giden"?' · Outlook':'')+'</span></div>'
+        +'<div style="font-size:11.5px;color:#667;margin:1px 0 6px">Kime: '+esc((x.kime||[]).map(function(a){ return ad(a); }).join(", "))+((x.cc||[]).length?' &nbsp;·&nbsp; Cc: '+esc(x.cc.map(function(a){ return ad(a); }).join(", ")):'')+'</div>' /* YAZISMA-KIMKIME2 (14.12.2026, Melih «mükerrer, karışık»): başlıkta yalnız gönderen adı, altında Kime/Cc adlarla; alıntılanan önceki mesajlar katlanır */
+        +'<div class="gv">'+govde(x.govde_html||esc(x.onizleme||""))+'</div><div class="ek">'+ek+'</div>'
         +(x.yon==="gelen"&&x.graph_id?'<button class="yt" data-yanit="'+esc(x.graph_id)+'" data-konu="'+esc(x.konu||"")+'" data-kimden="'+esc(x.kimden||"")+'" style="margin-top:6px">Yanıtla</button>':'')+'</div>'; }).join("");
     el.querySelectorAll("[data-yanit]").forEach(function(b){ b.onclick=function(){ CUR.yanit=b.dataset.yanit; q("[data-baslik]").textContent="Yanıt"; q("[data-yeni]").style.display="";
       q("[data-to]").value=b.dataset.kimden; var k=b.dataset.konu; q("[data-konu]").value=/^re:/i.test(k)?k:"RE: "+k; q("[data-metin]").focus(); }; });
