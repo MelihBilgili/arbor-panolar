@@ -1783,7 +1783,7 @@ async function pcSvgPng(svg){ if(!svg||typeof document==="undefined") return nul
   if(!/xmlns\s*=/.test(t2)) t2=t2.replace(/<svg/i,'<svg xmlns="http://www.w3.org/2000/svg"');
   s=s.replace(tag,t2);
   const u=URL.createObjectURL(new Blob([s],{type:"image/svg+xml"}));
-  try{ const im=new Image(); await new Promise((ok,no)=>{ im.onload=ok; im.onerror=()=>no(new Error("çizim açılamadı")); im.src=u; });
+  try{ const im=new Image(); await new Promise((ok,no)=>{ const tt=setTimeout(()=>no(new Error("çizim zaman aşımı")),8000); im.onload=()=>{ clearTimeout(tt); ok(); }; im.onerror=()=>{ clearTimeout(tt); no(new Error("çizim açılamadı")); }; im.src=u; }); /* SOUM-261214-PCAPI-ZAMAN: çizim 8 sn'de açılmazsa atlanır (RONCERAY 201 poz takıldı) */
     const c=document.createElement("canvas"); c.width=W; c.height=H; const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,W,H); g.drawImage(im,0,0,W,H);
     return {u:c.toDataURL("image/png"),w:W,h:H}; } finally{ URL.revokeObjectURL(u); } }
 async function pcPdf(R,ortam){ ortam=ortam||{};
@@ -1816,8 +1816,9 @@ async function pcPdf(R,ortam){ ortam=ortam||{};
     return Object.assign({},p0,{width:W,height:H,name:adlar.join(","),unitPrice:a.reduce((t,x)=>t+(+x.unitPrice||0),0),amount:a.reduce((t,x)=>t+(+x.amount||0),0),
       mats:[...new Set([].concat(...a.map(x=>x.mats||[])))],hasShutter:a.some(x=>x.hasShutter===true)?true:(a.every(x=>x.hasShutter===false)?false:null),shutterType:a.map(x=>x.shutterType).find(Boolean)||null,shutterControl:a.map(x=>x.shutterControl).find(Boolean)||null,items:[].concat(...a.map(x=>x.items||[])),openings:[...new Set(a.map(x=>String(x.openings||"").trim()).filter(Boolean))].join(", "),
       remarks:[...new Set(a.map(x=>String(x.remarks||"").trim()).filter(Boolean))].join(" / "),kombine:a.length}); });
-  let Y=206, adetTop=0, alanTop=0; const gorPoz=new Set();
+  let Y=206, adetTop=0, alanTop=0; const gorPoz=new Set(); let pcSay=0; /* SOUM-261214-PCAPI-ZAMAN: ilerleme */
   for(const p of POZ){
+    if(!ortam.img&&(++pcSay%10===0)){ try{ durum("Rapor PDF'i hazırlanıyor ("+pcSay+"/"+POZ.length+" poz)…"); }catch(e){} await new Promise(r=>setTimeout(r,0)); }
     let img=null; try{ img=ortam.img?ortam.img(p):await pcSvgPng(p.image); }catch(e){ img=null; }
     const piece=+p.piece||1, alan=(+p.width||0)*(+p.height||0)/1e6*piece; alanTop+=alan;
     if(!gorPoz.has(p.poseNo)){ gorPoz.add(p.poseNo); adetTop+=piece*(p.kombine||1); } /* Pencad Doğrama Adeti kombine parçaları ayrı sayar (11525: 7.366) */
