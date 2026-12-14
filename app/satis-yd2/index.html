@@ -644,6 +644,7 @@ let SIKI_TUM=[];
 async function sikiYukle(){ try{ const q=await sb.from("yd_siki_takip").select("id,proje,musteri,aktif").eq("blok",BLOK); SIKI_TUM=(q.data||[]).map(x=>({id:x.id,aktif:x.aktif!==false,k:MUS.k(x.proje)+"|"+MUS.k(x.musteri)})); SIKI=SIKI_TUM.filter(x=>x.aktif); }catch(e){ SIKI=[]; SIKI_TUM=[]; } } /* SIKI-AKTIF (16.10.2026): silme yok, aktif=false ile çıkarılır */
 function sikiListede(r){ return !!r && SIKI.some(x=>x.k===sikiKey(r)); }
 function sikiMi(r){ return !!r && (r.durum==="Teklif Teslim Edildi"||r.durum==="Takip Bekleniyor") && sikiListede(r); }
+const DURUM_ET={"Takip Bekleniyor":"Takip Edilecek"}; function durumEt(d){ return DURUM_ET[d]||d; } /* TAKIP-EDILECEK-AD (14.12.2026, Melih): "Takip Bekleniyor" ekranda "Takip Edilecek" (veritabanı değeri aynı) */
 function durumGor(r){ return sikiMi(r)?"Sıkı Takip Edilecek":(r.durum||""); }
 async function sikiDegis(r){
   if(!sikiListede(r) && ARB_EKLEYEN!=="MB"){ setMsg("Sıkı Takip Edilecek'e yalnız MB alabilir.",false); return; } /* TAKIP-MB-ELLE */
@@ -941,7 +942,7 @@ function render(){
     let onc=null;
     idx.forEach(i=>{ const d=durumGor(ROWS[i]); if(d!==onc){ onc=d; const n=idx.filter(j=>durumGor(ROWS[j])===d).length;
         const kp=YD_KAPANIR.indexOf(d)>=0; /* YD-GRUP-ACKAP */
-        h+='<tr class="ydd'+(kp?' kp':'')+'" data-d="'+esc(d||'')+'"'+(kp?' title="Aç / kapat"':'')+'><td colspan="'+ncol+'" style="background:'+(DURUM_BG[d]||'#eef2f6')+'">'+(kp?'<b class="ok"></b>':'')+esc(d||'Durumu boş')+' <span>('+n+')</span></td></tr>'; }
+        h+='<tr class="ydd'+(kp?' kp':'')+'" data-d="'+esc(d||'')+'"'+(kp?' title="Aç / kapat"':'')+'><td colspan="'+ncol+'" style="background:'+(DURUM_BG[d]||'#eef2f6')+'">'+(kp?'<b class="ok"></b>':'')+esc(durumEt(d)||'Durumu boş')+' <span>('+n+')</span></td></tr>'; }
       h+=rowHTML(ROWS[i],i,g); });
     h+='</tbody></table>';
   });
@@ -1067,14 +1068,14 @@ async function saveRow(key,f,val,el){
   if(f==='adet' && key!=="draft" && ["Kazandık","Üretimde"].indexOf(r.durum)>=0 && (v==null||String(v).trim()==="")){ if(el) el.value=(r.adet==null?"":r.adet); setMsg("Kazandık/Üretimde satırında Adet boş bırakılamaz.",false); return; } /* YD-KAZANDIK-ADET (02.12.2026, Melih) */
   if(f==='durum' && v==="Kazandık" && (r.adet==null||String(r.adet).trim()==="")){ if(el) el.value=r.durum||""; setMsg("Adet boşken Kazandık'a geçilemez — önce Adet sütununu doldurun.",false); return; } /* YD-KAZANDIK-ADET */
   if(f==='durum' && v==="Kazandık" && r.durum!=="Kazandık" && !r.soum_teklif_id){ if(el) el.value=r.durum||""; if(key!=="draft"){ await arsAc(key,{kazandik:true}); } else setMsg("Kazandık için önce satırı kaydedin; ardından kazanılan teklif Teklif arşivinden seçilir.",false); return; } /* YD-KAZANDIK-ARSIV */
-  if(f==='durum' && v==="Takip Bekleniyor" && r.durum!=="Takip Bekleniyor" && ARB_EKLEYEN!=="MB"){ if(el) el.value=r.durum||""; setMsg("Takip Bekleniyor durumuna yalnız MB alabilir.",false); return; } /* TAKIP-MB-ELLE */
+  if(f==='durum' && v==="Takip Bekleniyor" && r.durum!=="Takip Bekleniyor" && ARB_EKLEYEN!=="MB"){ if(el) el.value=r.durum||""; setMsg("Takip Edilecek durumuna yalnız MB alabilir.",false); return; } /* TAKIP-MB-ELLE */
   if(f==='durum' && v && v!=="İptal"){  /* YD-IPTAL: iptal için ön koşul yok */
     const tier=DURUM_SIRA[v];
     if(tier>=1 && tier<=4 && !rangeFilled(r,1,6)){ el.value=r.durum||""; setMsg("Bu durum için ilk 6 sütun (Proje, Müşteri, Müşteri Önem Sınıfı, Gelen Tarih, İstenen Tarih, İhale?) dolu olmalı.",false); return; }
     if((tier===3||tier===4) && (DURUM_SIRA[r.durum]||0)<3 && !ilgTam(r)){ el.value=r.durum||""; setMsg("Teklif Bekleniyor'a geçmek için Müşteri hücresindeki proje ilgilisi kartı (Ad Soyad, E-posta, Telefon) tam doldurulmalı.",false); return; } /* ILG-ZORUNLU */
     if(tier===3 && !rangeFilled(r,8,11)){ el.value=r.durum||""; setMsg("Teklif Bekleniyor için Adet, Ürün Tipi / Serisi, Kemer/Karolaj ve Şartname Ahşap dolu olmalı.",false); return; } /* BEKLENIYOR-8-11 */
     if(tier===5 && !state5Ready(r)){ el.value=r.durum||""; setMsg("Bu durum için 1-6, 8-11 ve 13-17 sütunlarının hepsi dolu olmalı.",false); return; }
-    if(tier>=6 && !state6to11Ready(r) && ["Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(v)<0){ /* DURUM-SAGTIK2: takip şartı yok */ el.value=r.durum||""; setMsg("Bu durum için Takip Tarihi/Görevli/Takip Notları alanları dolu olmalı.",false); return; }
+    if(tier>=6 && !state6to11Ready(r) && ["Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı","Takip Bekleniyor"].indexOf(v)<0){ /* DURUM-SAGTIK2: takip şartı yok */ el.value=r.durum||""; setMsg("Bu durum için Takip Tarihi/Görevli/Takip Notları alanları dolu olmalı.",false); return; }
   }
   if(key==="draft"){
     r[f]=val;
@@ -1356,16 +1357,16 @@ function tkStartEntry(key){
 }
 /* TAKIP-SORU (2026-09-25, Melih): "Takip Bekleniyor" satırına not eklenince soru kutusu:
    1. Takipten çıkar → "Teklif Teslim Edildi" (15 gün sonra maybeFlagTakipBekleniyor tekrar takibe alır)
-   2. Takip Bekleniyor durumunda kalsın. TAKIP-GERI'nin otomatik dönüşü kaldırıldı. */
+   2. Takip Edilecek durumunda kalsın. TAKIP-GERI'nin otomatik dönüşü kaldırıldı. */
 function takipSoruKutu(){
   return new Promise(res=>{
     const ov=document.createElement("div");
     ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999";
     const bs="display:block;width:100%;text-align:left;padding:9px 10px;margin-bottom:8px;border:1px solid #cdd6df;border-radius:8px;cursor:pointer;font:inherit;";
     ov.innerHTML='<div style="background:#fff;border-radius:10px;padding:18px 20px;max-width:400px;width:90%;box-shadow:0 8px 30px rgba(0,0,0,.25)">'
-      +'<div style="font-weight:700;margin-bottom:12px">Satır "Takip Bekleniyor" durumunda. Ne yapılsın?</div>'
+      +'<div style="font-weight:700;margin-bottom:12px">Satır "Takip Edilecek" durumunda. Ne yapılsın?</div>'
       +'<button data-s="1" style="'+bs+'background:#eaf5ee">1. Takipten çıkar (15 gün sonra kendiliğinden tekrar takibe girer)</button>'
-      +'<button data-s="2" style="'+bs+'background:#f5f7f9">2. Takip Bekleniyor durumunda kalsın</button></div>';
+      +'<button data-s="2" style="'+bs+'background:#f5f7f9">2. Takip Edilecek durumunda kalsın</button></div>';
     ov.querySelectorAll("button").forEach(b=>b.onclick=()=>{ ov.remove(); res(b.dataset.s); });
     document.body.appendChild(ov);
   });
@@ -1477,7 +1478,7 @@ async function tkSaveNote(key,val){
 /* DURUM-SAGTIK (08.10.2026, Melih): Durum sütunundan elle seçim kaldırıldı. Satıra sağ tıklayınca menü:
    Revizyon · Muhtemel · Kazandık · Üretimde · Kaybettik · Müşteri İşi Alamadı · İptal · Sil.
    Şartı tutmayan seçenek soluk ve tıklanamaz (neden title'da). Geçiş saveRow ile yapılır (aynı şart/kopya kuralları). */
-const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Takipten çıkar","__takipcik"]/* TAKIPTEN-CIKAR-MB (14.12.2026, Melih) */,["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
+const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Takip Edilecek","Takip Bekleniyor"]/* TAKIP-EDILECEK-AD */,["Takipten çıkar","__takipcik"]/* TAKIPTEN-CIKAR-MB (14.12.2026, Melih) */,["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
 function ctxNeden(r,v){
   if(v==="__sil") return "";
   if(v==="__ars") return ""; /* YD-ARSIV-SAGTIK · YD-ARSIV-HERKES */
@@ -1486,13 +1487,14 @@ function ctxNeden(r,v){
   if(v==="__ttg") return ttSay(r)?"":"Bu proje için kayıtlı toplantı tutanağı yok"; /* TT-GORUNTULE */
   if(v==="__soum") return (r.soum_teklif_id||["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı","Revizyon İstendi"].indexOf(r.durum)>=0)?"":"Satıra işlenmiş teklif yok"; /* YD-SOUM-AC */
   if(v==="__ac") return r.durum==="İptal"?"":"Yalnız İptal satırı yeniden açılır"; /* IPTAL-GERI-AL */
-  if(v==="__takipcik") return (sikiMi(r)||r.durum==="Takip Bekleniyor")?(ARB_EKLEYEN==="MB"?"":"Yalnız MB takipten çıkarabilir"):"Yalnız Sıkı Takip Edilecek / Takip Bekleniyor satırında"; /* TAKIPTEN-CIKAR-MB */
-  if(v==="__siki") return sikiListede(r)?"":(ARB_EKLEYEN!=="MB"?"Sıkı Takip Edilecek'e yalnız MB alabilir":null)||(/* TAKIP-MB-ELLE */(r.durum==="Teklif Teslim Edildi"||r.durum==="Takip Bekleniyor")?"":"Yalnız Teklif Teslim Edildi / Takip Bekleniyor satırında"); /* SIKI-TAKIP */
+  if(v==="__takipcik") return (sikiMi(r)||r.durum==="Takip Bekleniyor")?(ARB_EKLEYEN==="MB"?"":"Yalnız MB takipten çıkarabilir"):"Yalnız Sıkı Takip Edilecek / Takip Edilecek satırında"; /* TAKIPTEN-CIKAR-MB */
+  if(v==="__siki") return sikiListede(r)?"":(ARB_EKLEYEN!=="MB"?"Sıkı Takip Edilecek'e yalnız MB alabilir":null)||(/* TAKIP-MB-ELLE */(r.durum==="Teklif Teslim Edildi"||r.durum==="Takip Bekleniyor")?"":"Yalnız Teklif Teslim Edildi / Takip Edilecek satırında"); /* SIKI-TAKIP */
   if(r.durum===v) return "Satır zaten bu durumda";
+  if(v==="Takip Bekleniyor") return ARB_EKLEYEN!=="MB"?"Takip Edilecek'e yalnız MB alabilir":(r.durum==="Teklif Teslim Edildi"?"":"Yalnız Teklif Teslim Edildi satırında"); /* TAKIP-EDILECEK-AD + TAKIP-MB-ELLE */
   if(["Kaybettik","Müşteri İşi Alamadı","İptal"].indexOf(v)>=0 && window.ARB_EM!==ARB_MB) return "Bu durumu yalnız Melih Bilgili verebilir"; /* YD-KAYIP-MB (08.12.2026, Melih) */
   if(v==="İptal") return "";
   if(v==="Revizyon İstendi"){
-    if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık"].indexOf(r.durum)<0) return "Revizyon yalnız Teklif Teslim Edildi, Takip Bekleniyor, Muhtemel veya Kazandık satırda"; /* REV-KAZANDIK (23.11.2026, Melih — MN talebi): Kazandık satırda revize talebi → özgün Revizyon İstendi, kopya Teklif Bekleniyor */
+    if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık"].indexOf(r.durum)<0) return "Revizyon yalnız Teklif Teslim Edildi, Takip Edilecek, Muhtemel veya Kazandık satırda"; /* REV-KAZANDIK (23.11.2026, Melih — MN talebi): Kazandık satırda revize talebi → özgün Revizyon İstendi, kopya Teklif Bekleniyor */
     if(r.durum!=="Muhtemel" && !state5Ready(r)) return "1-6, 8-11 ve 13-17. sütunlar dolu olmalı"; /* MUHTEMEL-REV-SERBEST (15.10.2026, Melih): Muhtemel satırda sütun şartı aranmaz (eski satırlarda tarih/öncelik boş) */
     if(r.durum==="Muhtemel" && ROWS.some(x=>x.muhtemel_kaynak_id===r.id)) return "Bu Muhtemel satırın açık bir revizyon kopyası var";
     if(r.durum==="Muhtemel"){ const g=mhGuncel(r); if(g && g.id!==r.id) return "Projenin güncel Muhtemel satırı #"+g.id+" — revizyon oradan açılır"; } /* MUHTEMEL-TEK */
