@@ -1374,7 +1374,7 @@ function takipSoruKutu(){
 /* TAKIPTEN-CIKAR-MB (14.12.2026, Melih): sağ tık «Takipten çıkar» (yalnız MB) — Sıkı Takip listesinden çıkarır, durum Teklif Teslim Edildi olur */
 async function takipCikar(r){
   if(ARB_EKLEYEN!=="MB"){ setMsg("Yalnız MB takipten çıkarabilir.",false); return; }
-  if(r.id && r.durum!=="Teklif Teslim Edildi"){ const {error}=await sb.from("satis_yd_akis").update({durum:"Teklif Teslim Edildi"}).eq("id",r.id); if(error){ setMsg("Değiştirilemedi: "+error.message,false); return; } r.durum="Teklif Teslim Edildi"; }
+  if(r.id){ const {error}=await sb.from("satis_yd_akis").update({durum:"Teklif Teslim Edildi",takip_oto_haric:true}).eq("id",r.id); /* YD-TAKIP-KURAL: elle çıkarılan satır otomatik kurala bir daha girmez */ if(error){ setMsg("Değiştirilemedi: "+error.message,false); return; } r.durum="Teklif Teslim Edildi"; }
   if(sikiListede(r)){ const x=SIKI.find(y=>y.k===sikiKey(r)); if(x){ const {error}=await sb.from("yd_siki_takip").update({aktif:false}).eq("id",x.id); if(error){ setMsg("Sıkı takipten çıkarılamadı: "+error.message,false); } } await sikiYukle(); }
   render(); setMsg("Takipten çıkarıldı — Teklif Teslim Edildi",true);
 }
