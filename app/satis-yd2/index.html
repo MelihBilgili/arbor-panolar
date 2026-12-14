@@ -1370,6 +1370,13 @@ function takipSoruKutu(){
     document.body.appendChild(ov);
   });
 }
+/* TAKIPTEN-CIKAR-MB (14.12.2026, Melih): sağ tık «Takipten çıkar» (yalnız MB) — Sıkı Takip listesinden çıkarır, durum Teklif Teslim Edildi olur */
+async function takipCikar(r){
+  if(ARB_EKLEYEN!=="MB"){ setMsg("Yalnız MB takipten çıkarabilir.",false); return; }
+  if(r.id && r.durum!=="Teklif Teslim Edildi"){ const {error}=await sb.from("satis_yd_akis").update({durum:"Teklif Teslim Edildi"}).eq("id",r.id); if(error){ setMsg("Değiştirilemedi: "+error.message,false); return; } r.durum="Teklif Teslim Edildi"; }
+  if(sikiListede(r)){ const x=SIKI.find(y=>y.k===sikiKey(r)); if(x){ const {error}=await sb.from("yd_siki_takip").update({aktif:false}).eq("id",x.id); if(error){ setMsg("Sıkı takipten çıkarılamadı: "+error.message,false); } } await sikiYukle(); }
+  render(); setMsg("Takipten çıkarıldı — Teklif Teslim Edildi",true);
+}
 async function takipSoru(r){
   if(r.durum!=="Takip Bekleniyor") return false;
   const s=await takipSoruKutu();
@@ -1470,7 +1477,7 @@ async function tkSaveNote(key,val){
 /* DURUM-SAGTIK (08.10.2026, Melih): Durum sütunundan elle seçim kaldırıldı. Satıra sağ tıklayınca menü:
    Revizyon · Muhtemel · Kazandık · Üretimde · Kaybettik · Müşteri İşi Alamadı · İptal · Sil.
    Şartı tutmayan seçenek soluk ve tıklanamaz (neden title'da). Geçiş saveRow ile yapılır (aynı şart/kopya kuralları). */
-const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
+const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Takipten çıkar","__takipcik"]/* TAKIPTEN-CIKAR-MB (14.12.2026, Melih) */,["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
 function ctxNeden(r,v){
   if(v==="__sil") return "";
   if(v==="__ars") return ""; /* YD-ARSIV-SAGTIK · YD-ARSIV-HERKES */
@@ -1479,6 +1486,7 @@ function ctxNeden(r,v){
   if(v==="__ttg") return ttSay(r)?"":"Bu proje için kayıtlı toplantı tutanağı yok"; /* TT-GORUNTULE */
   if(v==="__soum") return (r.soum_teklif_id||["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı","Revizyon İstendi"].indexOf(r.durum)>=0)?"":"Satıra işlenmiş teklif yok"; /* YD-SOUM-AC */
   if(v==="__ac") return r.durum==="İptal"?"":"Yalnız İptal satırı yeniden açılır"; /* IPTAL-GERI-AL */
+  if(v==="__takipcik") return (sikiMi(r)||r.durum==="Takip Bekleniyor")?(ARB_EKLEYEN==="MB"?"":"Yalnız MB takipten çıkarabilir"):"Yalnız Sıkı Takip Edilecek / Takip Bekleniyor satırında"; /* TAKIPTEN-CIKAR-MB */
   if(v==="__siki") return sikiListede(r)?"":(ARB_EKLEYEN!=="MB"?"Sıkı Takip Edilecek'e yalnız MB alabilir":null)||(/* TAKIP-MB-ELLE */(r.durum==="Teklif Teslim Edildi"||r.durum==="Takip Bekleniyor")?"":"Yalnız Teklif Teslim Edildi / Takip Bekleniyor satırında"); /* SIKI-TAKIP */
   if(r.durum===v) return "Satır zaten bu durumda";
   if(["Kaybettik","Müşteri İşi Alamadı","İptal"].indexOf(v)>=0 && window.ARB_EM!==ARB_MB) return "Bu durumu yalnız Melih Bilgili verebilir"; /* YD-KAYIP-MB (08.12.2026, Melih) */
@@ -1601,6 +1609,7 @@ function ctxAc(i,x,y){
     if(v==="__yaz"){ if(window.ARB_YAZISMA) ARB_YAZISMA.ac(r.id,BLOK,r.proje); else alert("Yazışma modülü yükleniyor, birkaç saniye sonra tekrar deneyin."); return; } /* FORM-YAZISMA */ if(v==="__soum"){ window.open("../soum/?"+(r.soum_teklif_id?"teklif="+encodeURIComponent(r.soum_teklif_id)+"&":"")+"yd="+encodeURIComponent(r.id),"_blank"); return; } /* YD-SOUM-AC (26.11.2026, Melih): kayıtlı teklif Teklif Hazırlama'da açılır, oradan indirilir */
     if(v==="__ttg"){ window.open("../tutanak/?satir="+encodeURIComponent(r.id),"_blank"); return; } /* TT-GORUNTULE */
     if(v==="__tt"){ window.open("../tutanak/?satir="+encodeURIComponent(r.id)+"&yeni=1","_blank"); return; } /* TOPLANTI-TUTANAK (02.12.2026, Melih): tutanak sayfası satır bilgileriyle ön doldurulmuş açılır */
+    if(v==="__takipcik"){ await takipCikar(r); return; } /* TAKIPTEN-CIKAR-MB */
     if(v==="__siki"){ await sikiDegis(r); return; } /* SIKI-TAKIP */
     if(v==="Kaybettik"){ if(!(await ctxKaybetSebep(r))) return; } /* YD-KAYIP-MB: sebep seçimi zorunlu */
     else if(v==="İptal"){ if(!(await ctxNedenNotu(r,v))) return; } /* DURUM-SAGTIK2 */
