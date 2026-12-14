@@ -94,7 +94,7 @@
   }
   var KIS=null;
   function ad(e,n){ e=String(e||"").toLowerCase(); if(KIS&&KIS[e]) return KIS[e]; if(n&&String(n).toLowerCase()!==e) return String(n).replace(/\s+/g," ").trim(); return e; }
-  function govde(h){ h=String(h||""); var re=/<div[^>]*id=["']?(divRplyFwdMsg|appendonsend)|<div[^>]*class=["']?gmail_quote|<blockquote|-----\s*(Original Message|Message d'origine|Ursprüngliche Nachricht)|<hr[^>]*>\s*(<div[^>]*>\s*)*<(p|font|b|span)[^>]*>\s*(<[^>]+>\s*)*(From|De|Von|Kimden)\s*:|(<br>|<p[^>]*>|\n)\s*(Le |On ).{5,160}(a écrit|wrote)\s*:/i, m=re.exec(h);
+  function govde(h){ h=String(h||""); var re=/<div[^>]*id=["']?(divRplyFwdMsg|appendonsend)|<div[^>]*border-top:\s*solid #(E1E1E1|B5C4DF)|<b>\s*(<span[^>]*>\s*)?(From|De|Von|Kimden|Gönderen)\s*:\s*(<\/span>\s*)?<\/b>|<div[^>]*class=["']?gmail_quote|<blockquote|-----\s*(Original Message|Message d'origine|Ursprüngliche Nachricht)|<hr[^>]*>\s*(<div[^>]*>\s*)*<(p|font|b|span)[^>]*>\s*(<[^>]+>\s*)*(From|De|Von|Kimden)\s*:|(<br>|<p[^>]*>|\n)\s*(Le |On ).{5,160}(a écrit|wrote)\s*:/i, m=re.exec(h);
     if(!m||m.index<20) return h; return h.slice(0,m.index)+'<details style="margin-top:6px"><summary style="cursor:pointer;color:#8a97a4;font-size:11.5px">… önceki mesajlar (alıntı)</summary>'+h.slice(m.index)+'</details>'; }
   async function liste(q){
     if(!KIS){ KIS={}; try{ (await rest("kisiler?select=email,tam_ad&email=not.is.null")).forEach(function(k){ if(k.email) KIS[String(k.email).toLowerCase().trim()]=k.tam_ad; }); }catch(e){} }
