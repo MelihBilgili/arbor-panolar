@@ -98,6 +98,7 @@
   #cfPop .komb{text-align:right;font-size:13px;max-width:60%}#cfPop .komb .pv{color:#cfe0f0;font-size:12px;margin-top:3px}
 </style>
 <style>/* TAM-EKRAN (20.11.2026, Melih): sayfa ekranın tamamını kullanır (eski .wrap max-width ortalı) */ .wrap{max-width:none!important;margin-left:0!important;margin-right:0!important}</style>
+<script src="../cam_kural.js?v=261214"></script><!-- CAM-LAM-TEMPER -->
 </head>
 <body>
 <header>
@@ -393,6 +394,7 @@ async function listeKur(){
     return {c:String(r.kombinasyon||"").trim(),komb:r.kombinasyon,k:k>0?k:null,g:nn(r.g),tl:lt==null?null:Math.round(lt*1000)/10,ug,y:r.yapi||yapiAd(r.kombinasyon),rwc,db:{},liste:true,hsp:r.kaynak}; })
     .filter(x=>x.c&&(x.ug!=null||x.rwc!=null));
   LISTE=G.concat(GH).filter(x=>{ const k=nrmAd(x.c)+"|"+x.ug; if(gor.has(k)) return false; gor.add(k); return true; }).concat(CAM);
+  /* CAM-LAM-TEMPER (14.12.2026, Melih/EU): aynı cam katında lamine + temper olan kombinasyonlar listelenmez (optik bozulma) */ if(window.camLamTemper){ LISTE=LISTE.filter(x=>!camLamTemper(x.komb||x.c)); for(let i=CAM.length-1;i>=0;i--) if(camLamTemper(CAM[i].komb||CAM[i].c)) CAM.splice(i,1); }
 }
 const sertMi=(S,C)=>!C.liste&&(C.db[S.s]!=null||(C.ref&&S.uw[C.ref]!=null));
 /* URUN-KONFIG-SERI-MIRAS (01.12.2026, Melih): 68s, 78s, 90s detayları çok yakın seriler — küçük serinin sertifika değeri (ör. akustik Ürün Rw+Ctr) büyük seri için de geçerli sayılır.
