@@ -102,6 +102,7 @@
   .uyari{background:#fff7e6;border:1px solid #f3d9a4;color:#7a4b00;border-radius:7px;padding:5px 9px;font-size:12px;margin:0 0 8px}
 </style>
 <style>/* TAM-EKRAN (20.11.2026, Melih): sayfa ekranın tamamını kullanır (eski .wrap max-width ortalı) */ .wrap{max-width:none!important;margin-left:0!important;margin-right:0!important}</style>
+<script src="../cam_kural.js?v=261214"></script><!-- CAM-LAM-TEMPER -->
 </head>
 <body>
 <header>
@@ -384,6 +385,7 @@ function kontrol(r,h){
   return {ok:mk.length===0, miss, ceza, fazla, n};
 }
 function filtre(r,h){
+  if(window.camLamTemper&&camLamTemper(r.kombinasyon)) return false; /* CAM-LAM-TEMPER (14.12.2026): aynı cam katında lamine + temper olan kombinasyon önerilmez */
   if(h.yapi&&r.yapi!==h.yapi) return false;
   if(h.lam!==""){ /* CAM-KONFIG-PVB: Yok = laminesiz; k = 0,38×k mm PVB ara katmanlı cam içerir */
     const pk=camlar(r.kombinasyon).map(x=>Math.round(x.pvb/0.38)).filter(x=>x>0);
