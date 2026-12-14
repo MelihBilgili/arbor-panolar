@@ -232,7 +232,7 @@ const $=id=>document.getElementById(id);
 const esc=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KISI=(ARB_ACTIVE===ARB_MB_SB)?{kod:"MB",ad:"Melih Bilgili"}:((window.ARB_KISI_AL&&ARB_KISI_AL(window.ARB_EM))||{kod:"",ad:""});
 $("pr-kim").textContent="Giriş: "+(KISI.kod?KISI.kod+" — "+(KISI.ad||KISI.kod):window.ARB_EM)+" · yalnız görüntüleme";
-$("pr-cikis").onclick=async()=>{ /* PRJ-CIKIS-261210: kapı oturumu da kapanır, kod yeniden istenir */ try{ await ARB_GATE_SB.auth.signOut({scope:"local"}); }catch(e){} try{ await sb.auth.signOut({scope:"local"}); }catch(e){} try{ localStorage.removeItem("arb_kisi_"+window.ARB_FORM_YOL); }catch(e){} location.reload(); };
+$("pr-cikis").onclick=async()=>{ try{ await sb.auth.signOut({scope:"local"}); }catch(e){} location.reload(); };
 const SIRA=["ERP · PRJ","ERP · PEM","ARGE","SÖ","Yurt Dışı Satış 1","Yurt Dışı Satış 2","Yurt İçi Satış","Teklif Hazırlık","Toplantı Tutanakları","Sel-Arb",
   "Yurt İçi Şantiye","Yurt Dışı Şantiye 1.1","Yurt Dışı Şantiye 1.2","Yurt Dışı Şantiye 1.3","Yurt Dışı Şantiye 1.4","Yurt Dışı Şantiye 2.1","Yurt Dışı Şantiye 2.2",
   "Etüt","Etüt Hata Yakalama","Proje Hata Yakalama","MK Faaliyet","MY Faaliyet","ÖB Faaliyet","BE Cam Sipariş","Müşteri Memnuniyet Anketi","Devlet Destek"];
@@ -377,6 +377,10 @@ async function pdAc(a){
       m.innerHTML=YDL.map(x=>'<a data-id="'+esc(x.id)+'">'+esc(x.t)+'</a>').join(""); w.appendChild(m);
       m.onclick=ev=>{ ev.stopPropagation(); const a=ev.target.closest("a[data-id]"); if(a){ m.remove(); TK_DEGER.ac(a.dataset.id,g.ad); } }; }; }
   ic.innerHTML='<div class="hint">'+G.size+' kaynak · '+(data||[]).length+' kayıt'+(PD_MB?'':' · tutar alanları gösterilmez')+'</div>'+h.join("");
+  /* YAZISMA-PROJE + YAZISMA-URETIM-NOTU (14.12.2026, Melih): YD projesinde yazışma notları (üretim) ve tüm yazışmalar */
+  const ydAd=((data||[]).find(r=>/Yurt Dışı Satış/.test(r.kaynak||"")&&(r.veri||{}).proje)||{}).veri;
+  if(ydAd){ const k=document.createElement("div"); k.className="kay"; k.style.padding="8px 12px"; ic.insertBefore(k,ic.children[1]||null);
+    const yuk=()=>{ if(window.ARB_YNOT) ARB_YNOT.panel(k,ydAd.proje,{yazisma:true}); else setTimeout(yuk,400); }; yuk(); }
 }
 function pdKapat(){ const bg=$("pd-bg"); if(bg){ bg.classList.remove("ac"); bg.innerHTML=""; } document.body.style.overflow=""; }
 document.querySelectorAll("table.l th[data-s]").forEach(th=>th.onclick=()=>{ const k=th.dataset.s; SORT=SORT.k===k?{k,y:-SORT.y}:{k,y:k==="k"?-1:1}; ciz(); });
