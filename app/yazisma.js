@@ -50,6 +50,7 @@
       +'<div><div style="font-weight:700;color:#16324f;margin-bottom:6px" data-baslik>Yeni mail</div><div data-uy></div>'
       +'<label>Kime</label><input data-to placeholder="ad@firma.com; ikinci@firma.com"><label>Cc</label><input data-cc>'
       +'<label>Konu</label><input data-konu><label>Metin</label><textarea data-metin rows="10"></textarea>'
+      +'<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px"><label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-imza checked style="width:auto"> İmza ekle (logolu standart imza; elle imza yazmayınız)</label><span>Dil <select data-dil style="width:auto;padding:2px 4px"><option value="">Otomatik</option><option value="tr">Türkçe</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></span><a href="#" data-imzaon>İmzayı göster</a></div><div data-imzagos style="display:none;border:1px dashed #cfd8e2;border-radius:6px;padding:6px 8px;margin-top:4px;background:#fff;overflow:auto"></div>'
       +'<label>Ekler</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" data-ek multiple style="flex:1;min-width:200px"><button class="yt" data-arsiv type="button" style="padding:4px 10px">📁 Arşivden ekle</button></div><div data-seckin style="margin-top:4px"></div>'
       +'<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-gonder>Gönder</button><button class="yt" data-yeni style="display:none;margin-top:10px">Yanıt yerine yeni mail</button><span data-msg style="font-size:12px;margin-top:10px"></span></div></div></div></div>';
     document.body.appendChild(bg); document.body.style.overflow="hidden";
@@ -62,6 +63,10 @@
     if(!d.hazir){ q("[data-uy]").innerHTML='<div class="uy">Gönderme henüz kapalı: Microsoft 365 uygulama kaydı bilgi işlem firmasında bekliyor. Zincir, bağlantı kurulunca dolmaya başlar.</div>'; q("[data-gonder]").disabled=true; }
     await liste(q);
     CUR.arsiv=[];
+    /* YAZISMA-IMZA (14.12.2026): standart imza önizlemesi */
+    var imzaGoster=async function(){ var g=q("[data-imzagos]"); if(g.style.display==="none"&&!g.dataset.zorla) return; g.innerHTML="Yükleniyor…"; var r=await fn({islem:"imza",yd:CUR.yd,dil:q("[data-dil]").value||undefined}).catch(function(){ return {}; }); g.innerHTML=r.html||"İmza tanımlı değil."; if(r.dil&&!q("[data-dil]").value) q("[data-dil]").title="Otomatik: "+r.dil.toUpperCase(); };
+    q("[data-imzaon]").onclick=function(e){ e.preventDefault(); var g=q("[data-imzagos]"); var ac2=g.style.display==="none"; g.style.display=ac2?"":"none"; this.textContent=ac2?"İmzayı gizle":"İmzayı göster"; if(ac2) imzaGoster(); };
+    q("[data-dil]").onchange=imzaGoster;
     var seckinCiz=function(){ q("[data-seckin]").innerHTML=CUR.arsiv.map(function(e,i){ return '<span style="display:inline-block;background:#eef3f8;border:1px solid #cfd8e2;border-radius:10px;padding:1px 8px;margin:2px 4px 0 0;font-size:11.5px">📎 '+esc(e.ad)+(e.boyut?' ('+boy(e.boyut)+')':'')+' <a href="#" data-sil="'+i+'" style="color:#b40000;text-decoration:none">✕</a></span>'; }).join("");
       q("[data-seckin]").querySelectorAll("[data-sil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); CUR.arsiv.splice(+a.dataset.sil,1); seckinCiz(); }; }); };
     q("[data-arsiv]").onclick=async function(){ var o=document.createElement("div"); o.style.cssText="position:fixed;inset:0;background:rgba(10,20,35,.35);z-index:30001;display:flex;align-items:center;justify-content:center";
@@ -82,7 +87,7 @@
       b.disabled=true; m.style.color="#5a6b7d";
       try{ for(var i=0;i<fs.length;i++) ekler.push(await depoYukle(fs[i],CUR.yd,m)); }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
       m.textContent="Gönderiliyor…";
-      var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit,kisi:kisi()}).catch(function(e){ return {error:String(e)}; });
+      var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit,kisi:kisi(),imza:q("[data-imza]").checked,dil:q("[data-dil]").value||undefined}).catch(function(e){ return {error:String(e)}; });
       b.disabled=false; if(!r.ok){ m.style.color="#b40000"; m.textContent=r.hata||r.error||"Gönderilemedi."; return; }
       m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:""); q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
     };
