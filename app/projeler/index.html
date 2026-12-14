@@ -232,7 +232,7 @@ const $=id=>document.getElementById(id);
 const esc=x=>String(x==null?"":x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const KISI=(ARB_ACTIVE===ARB_MB_SB)?{kod:"MB",ad:"Melih Bilgili"}:((window.ARB_KISI_AL&&ARB_KISI_AL(window.ARB_EM))||{kod:"",ad:""});
 $("pr-kim").textContent="Giriş: "+(KISI.kod?KISI.kod+" — "+(KISI.ad||KISI.kod):window.ARB_EM)+" · yalnız görüntüleme";
-$("pr-cikis").onclick=async()=>{ try{ await sb.auth.signOut({scope:"local"}); }catch(e){} location.reload(); };
+$("pr-cikis").onclick=async()=>{ /* PRJ-CIKIS-261210: kapı oturumu da kapanır, kod yeniden istenir */ try{ await ARB_GATE_SB.auth.signOut({scope:"local"}); }catch(e){} try{ await sb.auth.signOut({scope:"local"}); }catch(e){} try{ localStorage.removeItem("arb_kisi_"+window.ARB_FORM_YOL); }catch(e){} location.reload(); };
 const SIRA=["ERP · PRJ","ERP · PEM","ARGE","SÖ","Yurt Dışı Satış 1","Yurt Dışı Satış 2","Yurt İçi Satış","Teklif Hazırlık","Toplantı Tutanakları","Sel-Arb",
   "Yurt İçi Şantiye","Yurt Dışı Şantiye 1.1","Yurt Dışı Şantiye 1.2","Yurt Dışı Şantiye 1.3","Yurt Dışı Şantiye 1.4","Yurt Dışı Şantiye 2.1","Yurt Dışı Şantiye 2.2",
   "Etüt","Etüt Hata Yakalama","Proje Hata Yakalama","MK Faaliyet","MY Faaliyet","ÖB Faaliyet","BE Cam Sipariş","Müşteri Memnuniyet Anketi","Devlet Destek"];
