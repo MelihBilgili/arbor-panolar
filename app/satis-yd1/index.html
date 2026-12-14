@@ -886,7 +886,7 @@ function eksikBos(r,f,key){
    Talebe İlişkin Notlar, Şartname Ahşap?, Teklif Birimi Notları, Öncelik yok, Takip Notları geniş. Veri ve COLS değişmedi. */
 const YD_GIZ={1:['agac','iskonto_yuzde','net_tutar','para_birimi'],2:['gelen_tarih','istenen_tarih','talebe_iliskin_notlar','sartname_ahsap','teklif_birimi_notlari']};
 const YD_NOT_W={1:{talebe_iliskin_notlar:300,teklif_birimi_notlari:300},2:{}};
-const YD_TK_W={2:432}; const YD_NO_W=32; /* YD-NO-SUTUN (01.12.2026, Melih): en solda kayıt no (#id) sütunu */ /* YD-DURUM-GRUP: iki tablonun toplam eni eşit */
+const YD_TK_W={2:443}; /* YD-TKTARIH-DAR (14.12.2026, Melih): Takip Tarihi %15 dar (72→61), fark Takip Notları'na */ const YD_NO_W=32; /* YD-NO-SUTUN (01.12.2026, Melih): en solda kayıt no (#id) sütunu */ /* YD-DURUM-GRUP: iki tablonun toplam eni eşit */
 function ydCols(g){ return COLS.filter(c=>YD_GIZ[g].indexOf(c.f)<0).map(c=>YD_NOT_W[g][c.f]?Object.assign({},c,{w:YD_NOT_W[g][c.f]}):c); }
 function ydGrup(r){ return tkYasak(r)?1:2; }
 /* YD1-KAROLAJ-KILIT (26.11.2026, Melih): YD1'de Kemer/Karolaj "Yalnız karolaj" ya da "Hepsi" seçili satır, durum boş / Teklif Talebi Geldi / Teklif İncelendi / Teklif Bekleniyor iken tüm satır kırmızı ve değiştirilemez (sağ tık, not, ilgili kartı dahil). Melih (int@) kilitten muaf. */
@@ -934,7 +934,7 @@ function render(){
     if(!idx.length && g===2) return;
     const ncol=GC.length+1+(g===2?3:0); /* YD-NO-SUTUN */ /* YD-DURUM-GRUP: grup başlığı yok; her durum kendi başlık satırıyla */
     const W1=ydCols(1).reduce((a,c)=>a+c.w,0)+YD_NO_W; /* YD-NO-SUTUN */ /* YD-EN-ESIT: iki tablo aynı sabit en, içerik eni büyütemez */
-    h+='<table class="yd-g'+g+'" style="width:'+W1+'px"><colgroup><col style="width:'+YD_NO_W+'px">'+GC.map(c=>'<col style="width:'+c.w+'px">').join('')+(g===2?'<col style="width:72px"><col style="width:84px"><col style="width:'+YD_TK_W[2]+'px">':'')+'</colgroup><thead><tr><th class="ydno" title="Kayıt No">No</th>'
+    h+='<table class="yd-g'+g+'" style="width:'+W1+'px"><colgroup><col style="width:'+YD_NO_W+'px">'+GC.map(c=>'<col style="width:'+c.w+'px">').join('')+(g===2?'<col style="width:61px"><col style="width:84px"><col style="width:'+YD_TK_W[2]+'px">':'')+'</colgroup><thead><tr><th class="ydno" title="Kayıt No">No</th>'
       +GC.map(c=>'<th title="'+esc(c.h)+'">'+c.h+'</th>').join('')
       +(g===2?'<th class="pairA gs">Takip Tarihi</th><th class="pairA">Görevli</th><th class="pairA">Takip Notları / Görevleri</th>':'')
       +'</tr></thead><tbody>';
