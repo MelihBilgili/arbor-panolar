@@ -3195,5 +3195,46 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,800); }); else setTimeout(basla,800);
 })();
 </script>
+<script>/* SOUM-261215-POZ-ONERI (15.12.2026, Melih; Ronceray A-002): Claude Pencad'deki ya da formdaki bir pozu kendisi DEĞİŞTİRMEZ; değişikliği tk_poz_oneri'ye önerir.
+   Öneri bu kartta hazırlayana sunulur: ⓘ (neden + kural) · Onayla · Reddet (neden zorunlu). Onaylanan öneriyi hazırlayan Pencad'de uygular ve formu yeniden kaydeder.
+   Bekleyen öneri varken Formu kaydet / Excel / PDF çalışmaz (eski ölçüyle teklif çıkmasın). rpc tk_poz_oneri_liste / tk_poz_oneri_karar. */
+(function(){
+  var L=[], YD=null, YUK=false;
+  function sb(){ try{ return window.ARB_ACTIVE||ARB_ACTIVE; }catch(e){ return null; } }
+  function yd(){ try{ return ydId(); }catch(e){ return null; } }
+  function kisi(){ try{ var e=(typeof ARB_EMAIL!=="undefined")?ARB_EMAIL:""; var k=window.ARB_KISI_AL&&ARB_KISI_AL(e); return (k&&k.kod)||(e==="int@arbor.com.tr"?"MB":e); }catch(e){ return ""; } }
+  function esc(x){ return String(x==null?"":x).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+  var AD={olcu:"Ölçü (G×Y)",adet:"Adet",tip:"Tip",seri:"Seri",acilim:"Açılım",cam:"Cam",agac:"Ağaç",renk:"Renk",karolaj:"Karolaj"};
+  function bekleyen(){ return L.filter(function(o){ return o.durum==="bekliyor"; }); }
+  function mesaj(){ var b=bekleyen(); return b.length+" poz değişikliği önerisi kararınızı bekliyor ("+b.slice(0,5).map(function(o){return o.poz;}).join(", ")+(b.length>5?"…":"")+"). «Claude poz değişikliği önerileri» kartında Onaylayın ya da Reddedin; onaylananı Pencad'de uygulayıp formu öyle kaydedin."; }
+  function uyar(){ var m=mesaj(); try{ durum(m,"hata"); }catch(e){ var d=document.getElementById("durum"); if(d){ d.className="durum hata"; d.textContent=m; } } var k=document.getElementById("tkpo"); if(k) k.scrollIntoView({behavior:"smooth",block:"center"}); }
+  async function yukle(){ var c=sb(), y=yd(); YD=y; if(!c||!y){ L=[]; ciz(); return; } YUK=true;
+    try{ var r=await c.rpc("tk_poz_oneri_liste",{p_yd:+y}); L=r.data||[]; }catch(e){ L=[]; } YUK=false; ciz(); }
+  function ciz(){ var k=document.getElementById("tkpo"); if(!L.length){ if(k) k.remove(); return; }
+    if(!k){ k=document.createElement("div"); k.id="tkpo"; k.className="kart"; var a=document.getElementById("kfInline"); if(!a||!a.parentNode) return; a.parentNode.insertBefore(k,a); }
+    var b=bekleyen().length;
+    k.style.border=b?"2px solid #c0392b":""; 
+    k.innerHTML='<div class="tit">Claude poz değişikliği önerileri <span>('+(b?b+' öneri kararınızı bekliyor — karar verilmeden form kaydedilmez, Excel/PDF alınmaz':'hepsine karar verildi')+')</span></div>'
+      +'<div style="overflow:auto"><table class="tkp-t"><thead><tr><th>Poz</th><th>Alan</th><th>Şimdiki</th><th>Önerilen</th><th>Neden</th><th>Karar</th></tr></thead><tbody>'
+      +L.map(function(o){ var kr=o.durum==="bekliyor"?'<button type="button" data-po="i" data-id="'+o.id+'">i</button> <button type="button" data-po="ok" data-id="'+o.id+'" style="background:#1f6b43;color:#fff">Onayla</button> <button type="button" data-po="red" data-id="'+o.id+'" style="background:#c0392b;color:#fff">Reddet</button>'
+          :(o.durum==="onaylandi"?'<span style="color:#1f6b43">✓ Onaylandı</span>':'<span style="color:#c0392b">✕ Reddedildi</span>')+' <span style="color:#6b7785">'+esc(o.karar_kim||"")+(o.karar_at?' · '+new Date(o.karar_at).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"")+(o.karar_not?' · '+esc(o.karar_not):"")+'</span>';
+        return '<tr><td><b>'+esc(o.poz)+'</b>'+(o.pencad_no?'<div style="color:#6b7785;font-size:11px">Pencad '+esc(o.pencad_no)+'</div>':'')+'</td><td>'+esc(AD[o.alan]||o.alan)+'</td><td>'+esc(o.eski||"—")+'</td><td><b style="color:#8a5a00">'+esc(o.yeni)+'</b></td><td>'+esc(o.neden)+(o.kural_id?' <span style="color:#6b7785">(kural #'+o.kural_id+')</span>':'')+'</td><td style="white-space:nowrap">'+kr+'</td></tr>'; }).join("")
+      +'</tbody></table></div><div style="font-size:11px;color:#6b7785;margin-top:4px">Claude bu değişiklikleri Pencad\'de ya da formda kendisi yapmaz. Onayladığınız öneriyi Pencad\'de uygulayın, sonra formu kaydedin.</div>';
+    k.querySelectorAll("[data-po]").forEach(function(bt){ bt.onclick=function(e){ e.preventDefault(); karar(bt.dataset.po,+bt.dataset.id); }; }); }
+  async function karar(t,id){ var o=L.find(function(x){return x.id===id;}); if(!o) return;
+    if(t==="i"){ alert("Poz "+o.poz+" · "+(AD[o.alan]||o.alan)+"\nŞimdiki: "+(o.eski||"—")+"\nÖnerilen: "+o.yeni+"\n\nNeden: "+o.neden+(o.kural?"\n\nKural #"+o.kural_id+": "+o.kural:"")+"\n\nÖneren: "+(o.oneren||"Claude")+" · "+new Date(o.created_at).toLocaleString("tr-TR")); return; }
+    var not=null; if(t==="red"){ not=prompt("Reddetme nedeni (zorunlu):",""); if(not==null) return; }
+    else if(!confirm("Poz "+o.poz+": "+(o.eski||"—")+" → "+o.yeni+" önerisini onaylıyor musunuz? Onaydan sonra değişikliği Pencad'de siz uygulayın.")) return;
+    var r=await sb().rpc("tk_poz_oneri_karar",{p_id:id,p_karar:t==="ok"?"onaylandi":"reddedildi",p_not:not,p_kisi:kisi()});
+    if(r.error){ alert(r.error.message); return; } yukle(); }
+  /* Bekleyen öneri varken kayıt/çıktı düğmeleri durur (yakalama aşaması: özgün işleyiciden önce) */
+  var DUR=/^(btnKaydet|btnExcel|btnPdf|btnExcelDe|btnPdfDe|btnKontrol)$/;
+  document.addEventListener("click",function(e){ var b=e.target&&e.target.closest&&e.target.closest("button[id]"); if(!b||!DUR.test(b.id)||!bekleyen().length) return; e.preventDefault(); e.stopImmediatePropagation(); uyar(); },true);
+  function sarmala(){ if(!window.TKD||TKD.__po) return; var o=TKD.kayitIzni; TKD.kayitIzni=function(){ if(bekleyen().length){ uyar(); return false; } return o.apply(this,arguments); }; TKD.__po=1; }
+  window.TKPO={yenile:yukle,bekleyen:function(){ return bekleyen().length; }};
+  function basla(){ sarmala(); yukle(); setInterval(function(){ sarmala(); var y=yd(); if(String(y||"")!==String(YD||"")&&!YUK) yukle(); },2000); setInterval(function(){ if(!YUK&&YD) yukle(); },60000); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,900); }); else setTimeout(basla,900);
+})();
+</script>
 </body>
 </html>
