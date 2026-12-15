@@ -239,7 +239,7 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
   let AD={}, R=[], DONEMLER=[], D=null;
   /* OBL-TEKLIF-ONAY (04.12.2026, Melih): ay içinde verilen teklif onayları — tarih, proje · müşteri (Teklif arşivinden), teklifteki ürün adedi (o proje-müşterinin teklifleri; varsayılan son teklif). Tablo obl_teklif_onay. */
   /* OBL-TEKLIF-KONTROL (15.12.2026, Melih): elle giriş kalktı. Teklif Hazırlama'daki durum hareketleri soum_durum_log'a (RPC soum_durum_ata) yazılır, iki blok buradan dolar.
-     Onay = teklifin «Kontrol edildi» / «Yönetim onayı» ile müşteriye gönderilmeye hazır olması (aynı ref + müşteri ayda bir satır, son onay). Kontrol = KONTROL_KISI'deki kişilerin «Kontrol edildi» ve «Düzeltme» işlemleri (her işlem bir satır).
+     OBL-ONAY-KONTROL-EDILDI: Onay = yalnız «Kontrol edildi» hareketi; «Yönetim onayı» listelenmez (aynı ref + müşteri ayda bir satır, son onay). Kontrol = KONTROL_KISI'deki kişilerin «Kontrol edildi» ve «Düzeltme» işlemleri (her işlem bir satır).
      Yeni kontrolcü: KONTROL_KISI'ye kod eklenir. Eski elle tablo obl_teklif_onay okunmaz. */
   const KONTROL_KISI=["AYO"], LOG_BAS="2026-12";
   let LOG=[], LOGHATA="";
@@ -247,7 +247,7 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
   const pmT=l=>es(l.proje||"—")+(l.firma?" · "+es(l.firma):"");
   const tkT=l=>(l.soum_teklif_id?"#"+l.soum_teklif_id:"")+(l.ref?" · "+es(l.ref):"")+(l.revize?" · rev.":"");
   const adT=k=>es(AD[k]||k||"—");
-  const onaylar=()=>{ const M=new Map(); LOG.filter(l=>l.yeni==="gonderilecek").forEach(l=>{ const k=l.ref?l.ref+"|"+(l.firma||""):"#"+l.soum_teklif_id; M.delete(k); M.set(k,l); }); return [...M.values()]; };
+  const onaylar=()=>{ const M=new Map(); LOG.filter(l=>l.hareket==="kontrol_edildi").forEach(l=>{ const k=l.ref?l.ref+"|"+(l.firma||""):"#"+l.soum_teklif_id; M.delete(k); M.set(k,l); }); return [...M.values()]; };
   const adetT=L=>L.reduce((s,l)=>s+(l.urun_adet||0),0).toLocaleString("tr-TR");
   const bosT=(n,t)=>'<tr><td colspan="'+n+'" class="tonbos">'+(LOGHATA?"Okunamadı: "+es(LOGHATA):D<LOG_BAS?"Hareket kaydı 01.12.2026'da başlar.":t)+'</td></tr>';
   function onayHTML(){
