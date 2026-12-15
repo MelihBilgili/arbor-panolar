@@ -2610,6 +2610,12 @@ function syUyari(kutu){ const u=kutu&&kutu.parentNode&&kutu.parentNode.querySele
   u.innerHTML=L.length?'<div style="margin-top:6px;padding:6px 8px;background:#fff3f3;border:1px solid #f0b4b4;border-radius:6px;color:#b00020;font-size:12px">'+L.map(x=>'• '+x).join("<br>")+'</div>':""; }
 S.sayim=[];
 const sayimDolu=r=>!!r&&SAYIM.some(([k])=>String(r[k]||"").trim());
+/* SOUM-261215-CLAUDE-SAYIM (15.12.2026, Melih): Claude'un müşteri dosyalarından çıkardığı sayım (tk_proje_deger alan='sayim', deger = satır dizisi JSON) Sayım boşsa tabloya girer; onay/düzeltme tk script'inde */
+function claudeSayimYukle(R,yd){ try{ if(!Array.isArray(R)||!R.length) return false; if((S.sayim||[]).some(sayimDolu)) return false; if(S.__syYd===String(yd)) return false;
+  const K=SAYIMg().map(([k])=>k); S.sayim=R.map(r=>{ const o={}; K.forEach(k=>{ if(r[k]!=null&&String(r[k]).trim()!=="") o[k]=String(r[k]); }); if(r.poz!=null) o.poz=String(r.poz); return o; }).filter(sayimDolu); S.__syYd=String(yd);
+  document.querySelectorAll("[data-sykutu]").forEach(k=>{ try{ sayimKur(k); }catch(_e){} });
+  if(S.poz&&S.poz.length){ try{ syEkUygula(); sayimPoz(); pozCiz(); hesapla(); }catch(_e){} } return true; }catch(e){ return false; } }
+function claudeSayimJson(){ const K=SAYIMg().map(([k])=>k); return JSON.stringify((S.sayim||[]).filter(sayimDolu).map(r=>{ const o={}; K.forEach(k=>{ if(String(r[k]||"").trim()) o[k]=String(r[k]); }); return o; })); }
 function sayimKur(kutu){ if(!kutu) return; S.sayim=(S.sayim||[]).filter(sayimDolu);
   const sat=(r,i)=>'<tr><td style="padding:2px 4px;color:#6b7c8d">'+(i+1)+'</td>'+SAYIM.map(([k])=>'<td style="padding:2px"><input data-sy="'+i+'" data-syk="'+k+'" value="'+esc(r[k]||"")+'" style="width:100%;min-width:'+(k==="tip"?"12ch":"7ch")+';padding:3px 5px;border:1px solid #cdd6df;border-radius:4px;font:inherit;font-size:12px"></td>').join("")+'</tr>';
   const EKK=syEkL().map(x=>x.k), Es=S.ekstra||[];
@@ -3161,9 +3167,11 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
   function alanEl(g){ var p=g.parentElement; if(!p) return null; return p.querySelector("[data-kf]")||p.querySelector("input[id],select[id],textarea[id]"); }
   function alanAd(el){ return el?(el.getAttribute("data-kf")||el.id||""):""; }
   async function yukle(){ var c=sb(), y=yd(); if(!c||!y){ R={}; ID={}; P=[]; YD=y; boya(); pozCiz(); return; } YUK=true;
-    try{ var r=await c.rpc("tk_teklif_deger_liste",{p_yd:+y}); R={}; ID={}; P=[]; (r.data||[]).forEach(function(x){ ID[x.id]=x; if(!x.poz) R[x.alan]=x; else P.push(x); }); }catch(e){ R={}; ID={}; P=[]; } YD=y; YUK=false; boya(); pozCiz(); }
+    try{ var r=await c.rpc("tk_teklif_deger_liste",{p_yd:+y}); R={}; ID={}; P=[]; (r.data||[]).forEach(function(x){ ID[x.id]=x; if(!x.poz) R[x.alan]=x; else P.push(x); }); }catch(e){ R={}; ID={}; P=[]; } YD=y; YUK=false;
+    if(R.sayim&&R.sayim.durum!=="duzeltildi"&&typeof claudeSayimYukle==="function"){ try{ claudeSayimYukle(JSON.parse(R.sayim.deger||"[]"),y); }catch(_e){} } /* SOUM-261215-CLAUDE-SAYIM */
+    boya(); pozCiz(); syBar(); }
   function kilit(el,ac){ if(!el) return; if(el.tagName==="SELECT"){ el.disabled=!ac; } else { el.readOnly=!ac; } el.style.background=ac?"":"#f4f7fa"; }
-  function boya(){ document.querySelectorAll(".tbd").forEach(function(g){ var el=alanEl(g), a=alanAd(el), x=R[a], b=g.querySelectorAll("button");
+  function boya(){ try{ syBar(); }catch(_e){} document.querySelectorAll(".tbd").forEach(function(g){ var el=alanEl(g), a=alanAd(el), x=R[a], b=g.querySelectorAll("button");
       if(g.classList.contains("tbd-p")) return; g.dataset.alan=a; g.classList.remove("bek","onay","duz");
       if(!x){ b.forEach(function(t){ t.disabled=true; }); b[0].title="Bu alan için Claude değeri yok (15.12.2026'dan itibaren yeni taleplerde dolar)"; return; }
       g.dataset.id=x.id; g.classList.add(x.durum==="onaylandi"?"onay":x.durum==="duzeltildi"?"duz":"bek");
@@ -3204,10 +3212,12 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
       +'<div data-hata style="color:#b40000;font-weight:600;min-height:18px;margin-top:8px"></div><div style="text-align:right"><button data-ileri class="btn">Devam</button></div>');
     var tur=o.querySelector("[data-tur]"), ac=o.querySelector("[data-ac]"), yw=o.querySelector("[data-yeniw]"), yn=o.querySelector("[data-yeni]"), h=o.querySelector("[data-hata]"), bt=o.querySelector("[data-ileri]"), asama=1;
     yn.value=el?el.value:(x.deger||"");
+    var syMi=x.alan==="sayim"&&typeof claudeSayimJson==="function"; if(syMi){ yn.value=claudeSayimJson(); o.querySelector("[data-yeniw] label").textContent="Yeni değer: Sayım tablosunun şimdiki hâli kaydedilir (önce tabloyu düzeltin)"; yn.readOnly=true; } /* SOUM-261215-CLAUDE-SAYIM */
     bt.onclick=async function(){ h.textContent="";
       if(!tur.value){ h.textContent="Düzeltme sebebini seçin."; return; }
       if(asama===1){ var r=await sb().rpc("tk_sebep_hata",{p_aciklama:ac.value,p_yeni:"",p_eski:x.deger}); if(r.error){ h.textContent=r.error.message; return; } if(r.data){ h.textContent=r.data; return; }
         asama=2; tur.disabled=true; ac.readOnly=true; yw.style.display=""; bt.textContent="Düzeltmeyi kaydet"; yn.focus(); return; }
+      if(syMi) yn.value=claudeSayimJson();
       var r2=await sb().rpc("tk_deger_duzelt",{p_id:x.id,p_yeni:yn.value,p_tur:tur.value,p_aciklama:ac.value,p_kisi:kisi()}); if(r2.error){ h.textContent=r2.error.message; return; }
       x.durum="duzeltildi"; x.deger=yn.value; if(el){ el.__tkdAc=1; kilit(el,true); el.value=yn.value; el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); }
       o.remove(); boya(); pozCiz(); };
@@ -3221,6 +3231,14 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
     document.querySelectorAll(".kart").forEach(function(k){ var t=k.querySelector(".tit"); if(!t||!KAPSAM.test(t.textContent.trim())) return;
       k.querySelectorAll(".g>div").forEach(function(d){ if(!d.querySelector("label")||!d.querySelector("input,select,textarea,[id^=f_]")) return; grup(d,function(w){ d.appendChild(w); }); }); });
     boya(); }
+  /* SOUM-261215-CLAUDE-SAYIM: Sayım tablosunun üstünde Claude sayımının kaynağı · ⓘ · Onayla · Düzelt (düzeltme = tablodaki son hâl) */
+  function syBar(){ var x=R.sayim, kutu=document.querySelector("[data-sykutu]"), b=document.getElementById("tksy");
+    if(!x||!kutu){ if(b) b.remove(); return; }
+    if(!b||b.nextElementSibling!==kutu){ if(b) b.remove(); b=document.createElement("div"); b.id="tksy"; kutu.parentNode.insertBefore(b,kutu); }
+    var n=0; try{ n=JSON.parse(x.deger||"[]").length; }catch(e){} var cl=x.durum==="onaylandi"?"onay":x.durum==="duzeltildi"?"duz":"bek", iac=!!x.i_at;
+    var h='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 6px;padding:5px 8px;border:1px solid #cfd8e2;border-radius:6px;background:'+(cl==="bek"?"#fff7e6":"#eef6ee")+';font-size:12px"><b style="color:#16324f">Claude sayımı</b><span>'+n+' satır · kaynak: '+esc(x.dosya||"—")+'</span><span class="tbd tbd-p '+cl+'" data-id="'+x.id+'"><button type="button" class="i">i</button><button type="button"'+(!iac||x.durum!=="bekliyor"?" disabled":"")+' title="Onayla">Onayla</button><button type="button"'+(!iac||x.durum==="duzeltildi"?" disabled":"")+' title="Önce tabloda düzeltin, sonra sebebi yazın">Düzelt</button></span><span style="color:#5a6b7d">'+(x.durum==="bekliyor"?"Tabloyu kontrol edin; yanlış satırı tabloda düzeltip «Düzelt»e basın.":x.durum==="onaylandi"?"Onaylandı.":"Düzeltildi.")+'</span></div>';
+    if(b.dataset.sig===h) return; b.dataset.sig=h; b.innerHTML=h;
+    var w=b.querySelector(".tbd-p"), bt=w.querySelectorAll("button"); bt[0].onclick=function(e){ e.preventDefault(); iAc(w); }; bt[1].onclick=function(e){ e.preventDefault(); onayla(w); }; bt[2].onclick=function(e){ e.preventDefault(); duzelt(w); }; }
   /* SOUM-261211-POZ-DEGER: Claude'un poz bilgileri (tk_proje_deger poz dolu) — Pencad çizimine girdi; her hücrede ⓘ · ✓ · ✎ */
   var PSUT=[["olcu","Ölçü (G×Y)"],["adet","Adet"],["tip","Tip"],["seri","Seri"],["acilim","Açılım"],["cam","Cam"],["agac","Ağaç"],["renk","Renk"],["karolaj","Karolaj"],["not","Not"]];
   function pozCiz(){ var k=document.getElementById("tkp"); if(!P.length){ if(k) k.remove(); return; }
