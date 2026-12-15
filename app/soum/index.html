@@ -762,7 +762,7 @@ async function ydRevNot(q){ try{ if(!q) return ""; let y=null;
 /* SOUM-261211-KLON (11.12.2026, Melih — OBL): arşivde «Klonla» kayıtlı formu başka müşteri için yeni bağımsız kayıt olarak açar (asıl form arşivde kalır). YD satırı (Teklif Bekleniyor) seçtirilir; Şirket, ilgili, müşteri adresi ve YD bağı yeni satırdan gelir, müşteri sınıfı ve iskonto çarpanı yeni müşteriden yeniden hesaplanır (elle/devir/onay iskontosu sıfırlanır). Ref boşalır: yeni müşteri adına Pencad raporu alınıp okununca dolar. Pozlar, ekstralar, notlar ve diğer alanlar aynen kalır. */
 async function klonAc(r){ if(!r||!r.form_yolu) return; if(!await formAc(r)) return;
   S.kaynak=null; S.ydSec=null; S.ydIdK=null; S.sonKayit=null; S.rev=null;
-  $("f_revize").value="0"; $("f_revnot").value=""; $("f_ref").value=""; if($("pcNo")) $("pcNo").value=""; $("f_tarih").value=new Date().toISOString().slice(0,10);
+  delete $("f_uretim").dataset.elle; uretimYaz(); $("f_revize").value="0"; $("f_revnot").value=""; $("f_ref").value=""; if($("pcNo")) $("pcNo").value=""; $("f_tarih").value=new Date().toISOString().slice(0,10);
   { const e=$("f_kat"); S.iskId=null; S.iskAcik=""; S.fyBek=null; S.fyOnay=null; S.iskOnayBrut=null; e.readOnly=false; delete e.dataset.elle; if($("iskPanel")) $("iskPanel").dataset.acik=""; }
   try{ kaydetTik(false); }catch(e){} revGoster(); hesapla(); setTimeout(butonDurum,0);
   durum("#"+r.id+" klonlandı (yeni kayıt). Yeni müşterinin YD satırını seçiniz; sonra yeni müşteri adına Pencad raporu alıp <b>Oku</b> ile okuyunuz ve <b>Formu kaydet</b>e basınız. Asıl form arşivde kalır.","ok");
@@ -2207,7 +2207,7 @@ async function formKaydet(o){ o=o||{}; if(!ydZorunlu()) return; if(window.TKD&&!
     (S.pnotKayit||[]).forEach(k=>{ if(!pnot.some(x=>x.ad===k.ad)) pnot.push(k); });
     const pencad=[]; for(const d of S.dosya.filter(d=>PC_ROL.includes(d.rol))){ const yol=kok+"_p"+pencad.length+"_"+dosyaTem(d.f.name); pencad.push(Object.assign({ad:d.f.name},await dpYukle(yol,d.f))); }
     (S.pcKayit||[]).forEach(k=>{ if(!pencad.some(x=>x.ad===k.ad)) pencad.push(k); }); /* SOUM-261120-PCINDIR */
-    const alan={}; document.querySelectorAll("#sonuc input[id],#sonuc select[id],#sonuc textarea[id]").forEach(e=>{ if(e.type==="file"||e.type==="checkbox") return; alan[e.id]={v:e.value,e:e.dataset.elle||""}; });
+    const alan={}; document.querySelectorAll("#sonuc input[id],#sonuc select[id],#sonuc textarea[id]").forEach(e=>{ if(e.type==="file"||e.type==="checkbox") return; alan[e.id]={v:e.value,e:e.dataset.elle||""}; }); if(alan.f_uretim&&alan.f_uretim.e){ const u=uretimHafta(); alan.f_uretim.t=u?u.v:null; } /* SOUM-TERMIN-ELLE */
     const grup={}; FORM_GRUP.forEach(g=>grup[g]=[...document.querySelectorAll("#"+g+" input:checked")].map(x=>x.value));
     const J={v:1,kayit:z.toISOString(),S:{poz:S.poz,ekstra:S.ekstra.map(e=>Object.assign({},e)),ekstraTop:S.ekstraTop,pdfTop:S.pdfTop,of:S.of?{top:S.of.top,ekstra:S.of.ekstra}:null,agacOp:S.agacOp||null /* SOUM-261211-MKB56-AGAC */,dpgf:S.dpgf,cctpAdres:S.cctpAdres,adetTop:S.adetTop,baslik:S.baslik,psi:S.psi,yd:S.yd,firma:S.firma,bas:S.bas||{},rev:S.rev||null,indElle:S.indElle==null?null:S.indElle,isk:{id:S.iskId||null,acik:S.iskAcik||"",fyOnay:S.fyOnay||null,fyBek:S.fyBek||null,onayBrut:S.iskOnayBrut!=null?S.iskOnayBrut:null},uwMod:S.uwMod||"avg",dip:S.dip||null},alan,grup,pnot,pencad,notGorsel:S.notGorsel||{notlar:[],etut:[]},kf:S.kf||null,sayim:(S.sayim||[]).filter(sayimDolu),ydSec:S.ydSec||null,camSecim:S.camSecim||null /* SOUM-261130-MKB20 */}; /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ /* SOUM-NOT-GORSEL / SOUM-KESIF-FORM */ /* SOUM-REMISE-ELLE / SOUM-UW-MOD / SOUM-DIPNOT */
     const tar=$("f_tarih").value?new Date($("f_tarih").value+"T12:00:00"):z, yy=tar.toISOString().slice(2,10).replace(/-/g,"");
@@ -2234,6 +2234,8 @@ function formYukle(J){ const X=J.S||{};
   $("f_proto").innerHTML=pl(false); $("f_temoin").innerHTML=pl(false); $("f_vitro").innerHTML=pl(true); /* SOUM-261125-MKB3B */
   notDoldur();
   Object.keys(J.alan||{}).forEach(id=>{ const e=$(id), a=J.alan[id]; if(!e||!a) return; e.value=a.v; if(a.e) e.dataset.elle=a.e; else delete e.dataset.elle; });
+  /* SOUM-TERMIN-ELLE (15.12.2026, Melih): elle yazılan üretim süresi yalnız Termin tablosu o günkü değerindeyken korunur; tablo değiştiyse (revizyon, taslak) güncel termin yazılır */
+  { const e=$("f_uretim"), a=(J.alan||{}).f_uretim, u=uretimHafta(); if(e&&e.dataset.elle&&u&&(!a||a.t!==u.v)) delete e.dataset.elle; }
   FORM_GRUP.forEach(g=>{ const L=(J.grup||{})[g]||[]; document.querySelectorAll("#"+g+" input").forEach(x=>x.checked=L.includes(x.value)); });
   { const P=$("iskPanel"); if(P){ P.dataset.acik=""; P.dataset.anah=""; } $("f_kat").readOnly=false; } /* SOUM-ISK-ONAY */
   S.kfSon={}; kfForm(true); /* SOUM-261210-MKB54-MONT */
