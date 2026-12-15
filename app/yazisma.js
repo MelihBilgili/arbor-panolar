@@ -50,7 +50,8 @@
       +'<div class="ic"><div><div style="font-weight:700;color:#16324f;margin-bottom:6px">Yazışma zinciri</div><div data-liste>Yükleniyor…</div></div>'
       +'<div><div style="font-weight:700;color:#16324f;margin-bottom:6px" data-baslik>Yeni mail</div><div data-uy></div>'
       +'<label>Kime</label><input data-to placeholder="ad@firma.com; ikinci@firma.com"><label>Cc</label><input data-cc>'
-      +'<label>Konu</label><input data-konu spellcheck="false"><label>Metin</label><textarea data-metin data-imla="YAZISMA-IMLA-KAPALI" spellcheck="false" rows="10"></textarea>'
+      +'<label>Konu</label><input data-konu spellcheck="false"><label>Metin <span style="font-weight:400;color:#5a6b7d">(görseli metne yapıştırabilir ya da sürükleyebilirsiniz; yerinde «[Görsel n]» yazar, mailde orada görünür)</span></label><textarea data-metin data-imla="YAZISMA-IMLA-KAPALI" spellcheck="false" rows="10"></textarea>'
+      +'<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px"><button class="yt" data-gorsel type="button" style="padding:4px 10px">🖼 Metne görsel ekle</button><input type="file" data-gorseldosya accept="image/*" multiple style="display:none"><div data-gorseller style="display:flex;gap:6px;flex-wrap:wrap"></div></div>'
       +'<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px"><label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-imza checked style="width:auto"> İmza ekle (logolu standart imza; elle imza yazmayınız)</label><span>Dil <select data-dil style="width:auto;padding:2px 4px"><option value="">Otomatik</option><option value="tr">Türkçe</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></span><a href="#" data-imzaon>İmzayı göster</a></div><div data-imzagos style="display:none;border:1px dashed #cfd8e2;border-radius:6px;padding:6px 8px;margin-top:4px;background:#fff;overflow:auto"></div>'
       +'<label>Ekler</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" data-ek multiple style="flex:1;min-width:200px"><button class="yt" data-arsiv type="button" style="padding:4px 10px">📁 Arşivden ekle</button></div><div data-seckin style="margin-top:4px"></div>'
       +'<label>Teklif <span style="font-weight:400;color:#5a6b7d">(müşteriye teklif gönderiyorsanız zorunlu)</span></label><select data-teklif><option value="">— Bu mail teklif değil —</option></select><div data-tkbilgi style="font-size:11.5px;color:#5a6b7d;margin-top:2px"></div>'
@@ -65,6 +66,21 @@
     if(!d.hazir){ q("[data-uy]").innerHTML='<div class="uy">Gönderme henüz kapalı: Microsoft 365 uygulama kaydı bilgi işlem firmasında bekliyor. Zincir, bağlantı kurulunca dolmaya başlar.</div>'; q("[data-gonder]").disabled=true; }
     await liste(q);
     CUR.arsiv=[];
+    /* YAZISMA-GORSEL (15.12.2026, MN): metne satır içi görsel — yapıştır / sürükle / düğme; [Görsel n] yerinde cid ile gider */
+    CUR.gorsel=[]; CUR.gno=0;
+    var tx=q("[data-metin]");
+    var gCiz=function(){ q("[data-gorseller]").innerHTML=CUR.gorsel.map(function(g,i){ return '<span style="position:relative;display:inline-block;border:1px solid #cfd8e2;border-radius:6px;padding:2px;background:#fff"><img src="'+g.url+'" style="height:54px;display:block"><span style="font-size:10.5px;color:#5a6b7d">[Görsel '+g.n+']</span> <a href="#" data-gsil="'+i+'" style="color:#b40000;text-decoration:none">✕</a></span>'; }).join("");
+      q("[data-gorseller]").querySelectorAll("[data-gsil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var g=CUR.gorsel.splice(+a.dataset.gsil,1)[0]; if(g) tx.value=tx.value.split("[Görsel "+g.n+"]").join(""); gCiz(); }; }); };
+    var kucult=function(f){ return new Promise(function(res){ var im=new Image(), u=URL.createObjectURL(f); im.onload=function(){ var W=1400, sc=Math.min(1,W/im.naturalWidth); if(sc===1&&f.size<1.5e6){ res(f); return; } var c=document.createElement("canvas"); c.width=Math.round(im.naturalWidth*sc); c.height=Math.round(im.naturalHeight*sc); var x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); var png=/png/i.test(f.type)&&f.size<1.5e6; c.toBlob(function(b){ res(b||f); },png?"image/png":"image/jpeg",0.88); }; im.onerror=function(){ res(f); }; im.src=u; }); };
+    var gEkle=async function(fs){ for(var i=0;i<fs.length;i++){ var f=fs[i]; if(!f||!/^image\//.test(f.type||"")) continue; var b=await kucult(f), n=++CUR.gno, uz=/png/i.test(b.type)?"png":"jpg";
+        var dosya=new File([b],"gorsel"+n+"."+uz,{type:b.type||"image/jpeg"}); CUR.gorsel.push({n:n,file:dosya,url:URL.createObjectURL(dosya)});
+        var t="[Görsel "+n+"]", a=tx.selectionStart!=null?tx.selectionStart:tx.value.length, z=tx.selectionEnd!=null?tx.selectionEnd:a; tx.value=tx.value.slice(0,a)+"\n"+t+"\n"+tx.value.slice(z); tx.selectionStart=tx.selectionEnd=a+t.length+2; }
+      gCiz(); };
+    tx.addEventListener("paste",function(e){ var it=(e.clipboardData&&e.clipboardData.items)||[], fs=[]; for(var i=0;i<it.length;i++) if(it[i].kind==="file"&&/^image\//.test(it[i].type)) fs.push(it[i].getAsFile()); if(fs.length){ e.preventDefault(); gEkle(fs); } });
+    tx.addEventListener("dragover",function(e){ e.preventDefault(); });
+    tx.addEventListener("drop",function(e){ var fs=[].filter.call((e.dataTransfer&&e.dataTransfer.files)||[],function(f){ return /^image\//.test(f.type); }); if(fs.length){ e.preventDefault(); gEkle(fs); } });
+    q("[data-gorsel]").onclick=function(){ q("[data-gorseldosya]").click(); };
+    q("[data-gorseldosya]").onchange=function(){ gEkle([].slice.call(this.files)); this.value=""; };
     /* YD-TEKLIF-FORM (15.12.2026, Melih): müşteriye teklif yalnız buradan, Teklif arşivinden seçilerek gider; satır kendiliğinden Teklif Teslim Edildi olur */
     try{ var KR=await rest("satis_yd_akis?blok=eq."+encodeURIComponent(CUR.blok||row.blok||"")+"&select=id,proje,musteri,gelen_tarih"), me=KR.filter(function(x){ return x.id===yd; })[0]||{};
       var nz=function(x){ return String(x||"").toLocaleLowerCase("tr").replace(/\s+/g," ").trim(); };
@@ -99,11 +115,14 @@
       var html=esc(q("[data-metin]").value).replace(/\n/g,"<br>"), tkId=+q("[data-teklif]").value||null, TKRE=/(soum|offre|offer|devis|quotation|quote|teklif|angebot)/i, adlar=ekler.map(function(e){ return e.ad; }).concat([].map.call(fs,function(f){ return f.name; }));
       if(!tkId&&adlar.some(function(a){ return /\.pdf$/i.test(a)&&TKRE.test(a); })){ m.textContent="Teklif gönderiyorsanız «Teklif» alanından arşivdeki teklifi seçiniz."; return; }
       b.disabled=true; m.style.color="#5a6b7d";
-      try{ for(var i=0;i<fs.length;i++) ekler.push(await depoYukle(fs[i],CUR.yd,m)); }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
+      try{ for(var i=0;i<fs.length;i++) ekler.push(await depoYukle(fs[i],CUR.yd,m));
+        for(var gi=0;gi<(CUR.gorsel||[]).length;gi++){ var gg=CUR.gorsel[gi], tok=esc("[Görsel "+gg.n+"]"); if(html.indexOf(tok)<0) continue; var ge=await depoYukle(gg.file,CUR.yd,m); ge.cid="g"+gg.n+"@arbor"; ekler.push(ge);
+          html=html.split(tok).join('<img src="cid:'+ge.cid+'" alt="Görsel '+gg.n+'" style="max-width:100%;height:auto">'); } /* YAZISMA-GORSEL */
+      }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
       m.textContent="Gönderiliyor…";
       var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit,kisi:kisi(),imza:q("[data-imza]").checked,dil:q("[data-dil]").value||undefined,teklif_id:tkId||undefined}).catch(function(e){ return {error:String(e)}; });
       b.disabled=false; if(!r.ok){ m.style.color="#b40000"; m.textContent=r.hata||r.error||"Gönderilemedi."; return; }
-      m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:"")+(r.teklif?(r.teklif.hata?" — Satır işlenemedi: "+r.teklif.hata:" — Teklif satıra işlendi ("+Number(r.teklif.net).toLocaleString("tr-TR",{maximumFractionDigits:0})+" "+(r.teklif.pb||"")+(r.teklif.durum?", durum: "+r.teklif.durum:"")+")."):""); q("[data-teklif]").value=""; if(r.teklif&&!r.teklif.hata&&typeof window.ydYenile==="function") try{ window.ydYenile(); }catch(_e){} q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
+      m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:"")+(r.teklif?(r.teklif.hata?" — Satır işlenemedi: "+r.teklif.hata:" — Teklif satıra işlendi ("+Number(r.teklif.net).toLocaleString("tr-TR",{maximumFractionDigits:0})+" "+(r.teklif.pb||"")+(r.teklif.durum?", durum: "+r.teklif.durum:"")+")."):""); q("[data-teklif]").value=""; if(r.teklif&&!r.teklif.hata&&typeof window.ydYenile==="function") try{ window.ydYenile(); }catch(_e){} q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.gorsel=[]; q("[data-gorseller]").innerHTML=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
     };
   }
   var KIS=null;
@@ -122,6 +141,7 @@
     el.querySelectorAll("[data-yanit]").forEach(function(b){ b.onclick=function(){ CUR.yanit=b.dataset.yanit; q("[data-baslik]").textContent="Yanıt"; q("[data-yeni]").style.display="";
       q("[data-to]").value=b.dataset.kimden; var k=b.dataset.konu; q("[data-konu]").value=/^re:/i.test(k)?k:"RE: "+k; q("[data-metin]").focus(); }; });
     el.querySelectorAll("[data-ekyol]").forEach(function(a){ a.onclick=async function(e){ e.preventDefault(); var r=await fn({islem:"ek",yol:a.dataset.ekyol}); if(r.url) window.open(r.url,"_blank"); }; });
+    try{ var CI={}; L.forEach(function(x){ (x.ekler||[]).forEach(function(e){ if(e.cid&&e.yol) CI[e.cid]=e.yol; }); }); el.querySelectorAll("img[data-cid]").forEach(function(im){ var y=CI[im.getAttribute("data-cid")]; if(y) fn({islem:"ek",yol:y}).then(function(r){ if(r&&r.url){ im.src=r.url; im.style.maxWidth="100%"; } }); }); }catch(_e){} /* YAZISMA-GORSEL: zincirde satır içi görseller */
   }
   /* YAZISMA-CEVAP-BEKLIYOR: YD Satış formları */
   var BEK={}; function gun(v){ return String(v==null?"":v).replace(".",","); }
