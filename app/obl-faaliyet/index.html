@@ -23,6 +23,12 @@
   .yan>.b1{flex:1 1 760px;min-width:0}
   .yan>.b5{flex:1.3 1 540px;min-width:0}
   .b5>h2{background:#2a6db5}
+  /* OBL-TEKLIF-KONTROL (15.12.2026, Melih): Teklif Onayları altında Teklif Kontrolleri; ikisi de Teklif Hazırlama hareketlerinden (soum_durum_log) otomatik, salt-okur */
+  .yan>.sag{flex:1.3 1 540px;min-width:0}
+  .b6>h2{background:#0a6b57}
+  table.ton td.tr,table.ton td.kk{white-space:nowrap}
+  table.ton tr.kb td{background:#eef6f2;color:#0a5745;font-weight:600}
+  .tonbos{color:#8a97a4}
   table.ton{min-width:0}
   table.ton td{vertical-align:middle}
   table.ton select.cell,table.ton input.cell{font:inherit;font-size:12.5px;border:1px solid #cdd6df;border-radius:6px;padding:4px 6px;background:#fff;width:100%}
@@ -232,24 +238,33 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
   const HES={k2x:1,hatax:1,top:1};
   let AD={}, R=[], DONEMLER=[], D=null;
   /* OBL-TEKLIF-ONAY (04.12.2026, Melih): ay içinde verilen teklif onayları — tarih, proje · müşteri (Teklif arşivinden), teklifteki ürün adedi (o proje-müşterinin teklifleri; varsayılan son teklif). Tablo obl_teklif_onay. */
-  let O=[], TK=[], CIFT=new Map();
-  const ckey=(p,f)=>String(p||"").trim()+" — "+String(f||"").trim();
-  const tSec=t=>"#"+t.id+(t.ref?" · "+t.ref:"")+(t.tarih?" · "+String(t.tarih).split("-").reverse().join("."):"")+" · "+(t.urun_adet!=null?t.urun_adet+" adet":"adet yok")+(t.revize?" · rev.":"");
-  const bugunD=()=>{ const d=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Istanbul"})); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+  /* OBL-TEKLIF-KONTROL (15.12.2026, Melih): elle giriş kalktı. Teklif Hazırlama'daki durum hareketleri soum_durum_log'a (RPC soum_durum_ata) yazılır, iki blok buradan dolar.
+     Onay = teklifin «Kontrol edildi» / «Yönetim onayı» ile müşteriye gönderilmeye hazır olması (aynı ref + müşteri ayda bir satır, son onay). Kontrol = KONTROL_KISI'deki kişilerin «Kontrol edildi» ve «Düzeltme» işlemleri (her işlem bir satır).
+     Yeni kontrolcü: KONTROL_KISI'ye kod eklenir. Eski elle tablo obl_teklif_onay okunmaz. */
+  const KONTROL_KISI=["AYO"], LOG_BAS="2026-12";
+  let LOG=[], LOGHATA="";
+  const trT=t=>new Date(t).toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"numeric"});
+  const pmT=l=>es(l.proje||"—")+(l.firma?" · "+es(l.firma):"");
+  const tkT=l=>(l.soum_teklif_id?"#"+l.soum_teklif_id:"")+(l.ref?" · "+es(l.ref):"")+(l.revize?" · rev.":"");
+  const adT=k=>es(AD[k]||k||"—");
+  const onaylar=()=>{ const M=new Map(); LOG.filter(l=>l.yeni==="gonderilecek").forEach(l=>{ const k=l.ref?l.ref+"|"+(l.firma||""):"#"+l.soum_teklif_id; M.delete(k); M.set(k,l); }); return [...M.values()]; };
+  const adetT=L=>L.reduce((s,l)=>s+(l.urun_adet||0),0).toLocaleString("tr-TR");
+  const bosT=(n,t)=>'<tr><td colspan="'+n+'" class="tonbos">'+(LOGHATA?"Okunamadı: "+es(LOGHATA):D<LOG_BAS?"Hareket kaydı 01.12.2026'da başlar.":t)+'</td></tr>';
   function onayHTML(){
     if(!D) return "";
-    const dl='<datalist id="ton-dl">'+[...CIFT.keys()].map(k=>'<option value="'+es(k)+'">').join("")+'</datalist>';
-    const satir=o=>{ const k=o.proje||o.musteri?ckey(o.proje,o.musteri):""; const L=CIFT.get(k)||[];
-      const sec=L.length?L.map(t=>'<option value="'+t.id+'"'+(t.id===o.soum_teklif_id?" selected":"")+'>'+es(tSec(t))+'</option>').join(""):'<option value="">— önce proje seçiniz —</option>';
-      return '<tr data-o="'+o.id+'"><td style="width:128px"><input class="cell" type="date" data-ot="tarih" value="'+es(o.tarih||"")+'"></td>'
-        +'<td><input class="cell" list="ton-dl" data-ot="pm" placeholder="Proje — müşteri seçiniz…" autocomplete="off" value="'+es(k)+'"></td>'
-        +'<td><select class="cell" data-ot="tk">'+sec+'</select></td>'
-        +'<td class="ad">'+(o.urun_adet!=null?o.urun_adet:"")+'</td>'
-        +'<td><button class="del" title="Onayı sil" data-odel="'+o.id+'">×</button></td></tr>'; };
-    const top=O.reduce((s,o)=>s+(o.urun_adet||0),0);
-    return '<div class="blk b5"><h2>Teklif Onayları — '+dAd(D)+'</h2><div class="tblwrap"><table class="ton"><thead><tr><th>Tarih</th><th>Proje · Müşteri</th><th>Teklif</th><th class="n">Ürün adedi</th><th></th></tr></thead><tbody>'
-      +(O.length?O.map(satir).join(""):'<tr><td colspan="5" style="color:#8a97a4">Bu ay için onay girilmedi.</td></tr>')+'</tbody></table></div>'+dl
-      +'<div class="blkfoot"><button class="btn sec" id="ton-ekle" type="button">+ Onay ekle</button><span class="subt">'+O.length+' onay · Toplam ürün adedi: <b>'+top.toLocaleString("tr-TR")+'</b></span></div></div>';
+    const L=onaylar();
+    return '<div class="blk b5"><h2>Teklif Onayları — '+dAd(D)+'</h2><div class="tblwrap"><table class="ton"><thead><tr><th>Tarih</th><th>Proje · Müşteri</th><th>Teklif</th><th>Onaylayan</th><th class="n">Ürün adedi</th></tr></thead><tbody>'
+      +(L.length?L.map(l=>'<tr><td class="tr">'+trT(l.at)+'</td><td>'+pmT(l)+'</td><td class="kk">'+tkT(l)+'</td><td class="kk">'+adT(l.kisi_kod)+'</td><td class="ad">'+(l.urun_adet!=null?l.urun_adet.toLocaleString("tr-TR"):"")+'</td></tr>').join(""):bosT(5,"Bu ay onaylanan teklif yok."))
+      +'</tbody></table></div><div class="blkfoot"><span class="subt">'+L.length+' onay · Toplam ürün adedi: <b>'+adetT(L)+'</b></span></div></div>';
+  }
+  function kontrolHTML(){
+    if(!D) return "";
+    const L=LOG.filter(l=>KONTROL_KISI.includes(l.kisi_kod)&&(l.hareket==="kontrol_edildi"||l.hareket==="duzeltme"));
+    const g=KONTROL_KISI.map(k=>{ const X=L.filter(l=>l.kisi_kod===k); if(!X.length) return ""; const dz=X.filter(l=>l.hareket==="duzeltme").length;
+      return '<tr class="kb"><td colspan="5">'+adT(k)+' — '+X.length+' kontrol'+(dz?' ('+dz+' düzeltme)':'')+' · '+adetT(X)+' ürün</td></tr>'
+        +X.map(l=>'<tr><td class="tr">'+trT(l.at)+'</td><td>'+pmT(l)+'</td><td class="kk">'+tkT(l)+'</td><td class="kk">'+(l.hareket==="duzeltme"?'<span style="color:#b25a00">Düzeltmeye alındı</span>':"Kontrol edildi")+'</td><td class="ad">'+(l.urun_adet!=null?l.urun_adet.toLocaleString("tr-TR"):"")+'</td></tr>').join(""); }).join("");
+    return '<div class="blk b6"><h2>Teklif Kontrolleri — '+dAd(D)+'</h2><div class="tblwrap"><table class="ton"><thead><tr><th>Tarih</th><th>Proje · Müşteri</th><th>Teklif</th><th>Sonuç</th><th class="n">Ürün adedi</th></tr></thead><tbody>'
+      +(g||bosT(5,"Bu ay yapılan kontrol yok."))+'</tbody></table></div><div class="blkfoot"><span class="subt">'+L.length+' kontrol · Toplam ürün adedi: <b>'+adetT(L)+'</b></span></div></div>';
   }
   const carp=r=>1+0.1*(num(r.kidem)||0), carpH=r=>1+0.2*(num(r.kidem)||0); /* Excel'den: 2. Kriter ×(1+0,1×Kıdem), Hata ×(1+0,2×Kıdem) */
   const yuv=x=>Math.sign(x)*Math.round(Math.abs(x)); /* Excel gibi: yarım sıfırdan uzağa */
@@ -268,11 +283,10 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
     DONEMLER=[...new Set((b.data||[]).map(x=>x.donem))];
     D=sec&&DONEMLER.includes(sec)?sec:(DONEMLER[0]||null);
     if(D){ const r=await sb.from("obl_faaliyet").select("*").eq("donem",D).order("sira").order("id"); R=r.data||[]; } else R=[];
-    /* OBL-TEKLIF-ONAY: onaylar + Teklif arşivi (proje · firma çiftleri, en yeni teklif önce) */
-    if(D){ const [o,t]=await Promise.all([sb.from("obl_teklif_onay").select("*").eq("donem",D).order("tarih").order("id"),
-        sb.from("soum_teklif").select("id,proje,firma,ref,tarih,urun_adet,revize,olusturma").order("olusturma",{ascending:false}).limit(2000)]);
-      O=o.data||[]; TK=t.data||[]; CIFT=new Map(); TK.forEach(x=>{ if(!x.proje) return; const k=ckey(x.proje,x.firma); if(!CIFT.has(k)) CIFT.set(k,[]); CIFT.get(k).push(x); }); }
-    else { O=[]; TK=[]; CIFT=new Map(); }
+    /* OBL-TEKLIF-KONTROL: dönemin Teklif Hazırlama hareketleri (İstanbul ayı) */
+    LOG=[]; LOGHATA="";
+    if(D){ const r=await sb.from("soum_durum_log").select("id,at,soum_teklif_id,yeni,hareket,kisi_kod,proje,firma,ref,urun_adet,revize").gte("at",D+"-01T00:00:00+03:00").lt("at",sonraki(D)+"-01T00:00:00+03:00").order("at").order("id");
+      LOG=r.data||[]; LOGHATA=r.error?r.error.message:""; }
     ciz();
   }
   function ciz(){
@@ -292,7 +306,7 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
     });
     h+=`</tbody></table></div><div class="blkfoot"><select id="of-kisi" class="cell" style="width:auto"><option value="">— Kişi ekle —</option>${kod.map(k=>`<option value="${es(k)}">${es(AD[k]||k)}</option>`).join("")}</select>
       <span class="subt">Toplam: <b id="of-gt">${fmt(R.reduce((s,r)=>s+(hesap(r).top||0),0))}</b></span></div></div>
-    ${onayHTML()}</div>
+    <div class="sag">${onayHTML()}${kontrolHTML()}</div></div>
     <div class="blk b2"><h2>Açıklamalar</h2><div style="padding:10px 14px;font-size:13px;line-height:1.6">
       <b>Teklif departmanı puanlaması için dikkate alınan kriterler:</b><br>
       (+) 1. Kriter: Verilen yönergelere uyum<br>
@@ -308,21 +322,6 @@ const sb=supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_pu
   }
   const msg=(t,ok)=>{ const m=document.getElementById("of-msg"); if(m){ m.textContent=t; m.className="msg "+(ok?"ok":"err"); } };
   function bagla(){
-    /* OBL-TEKLIF-ONAY */
-    const tonEkle=document.getElementById("ton-ekle");
-    if(tonEkle) tonEkle.onclick=async()=>{ const b=bugunD(); const t=b.slice(0,7)===D?b:D+"-01";
-      const {data,error}=await sb.from("obl_teklif_onay").insert({donem:D,tarih:t}).select("*").single();
-      if(error){ msg("Eklenemedi: "+error.message); return; } O.push(data); ciz(); const i=V.querySelector('tr[data-o="'+data.id+'"] input[data-ot="pm"]'); if(i) i.focus(); };
-    const oKaydet=async(o,deg)=>{ const {error}=await sb.from("obl_teklif_onay").update(deg).eq("id",o.id); if(error){ msg("Kaydedilemedi: "+error.message); return false; } Object.assign(o,deg); msg("Kaydedildi.",true); return true; };
-    V.querySelectorAll("tr[data-o]").forEach(tr=>{ const o=O.find(x=>x.id==tr.dataset.o); if(!o) return;
-      tr.querySelector('[data-ot="tarih"]').onchange=async e=>{ const v=e.target.value; if(v&&v.slice(0,7)!==D){ msg("Tarih "+dAd(D)+" içinde olmalı."); e.target.value=o.tarih||""; return; } await oKaydet(o,{tarih:v||null}); };
-      tr.querySelector('[data-ot="pm"]').onchange=async e=>{ const k=e.target.value.trim(), L=CIFT.get(k);
-        if(!L){ msg("Listeden bir proje — müşteri seçiniz."); e.target.value=o.proje?ckey(o.proje,o.musteri):""; return; }
-        const t=L[0]; if(await oKaydet(o,{proje:t.proje,musteri:t.firma||null,soum_teklif_id:t.id,urun_adet:t.urun_adet})) ciz(); };
-      tr.querySelector('[data-ot="tk"]').onchange=async e=>{ const t=TK.find(x=>x.id==e.target.value); if(!t) return; if(await oKaydet(o,{soum_teklif_id:t.id,urun_adet:t.urun_adet})) ciz(); };
-    });
-    V.querySelectorAll("[data-odel]").forEach(b=>b.onclick=async()=>{ const o=O.find(x=>x.id==b.dataset.odel); if(!o||!confirm("Bu onay satırı silinsin mi?")) return;
-      const {error}=await sb.from("obl_teklif_onay").delete().eq("id",o.id); if(error){ msg("Silinemedi: "+error.message); return; } O=O.filter(x=>x!==o); ciz(); });
     document.getElementById("of-don").onchange=e=>yukle(e.target.value);
     document.getElementById("of-yeni").onclick=async()=>{
       const yeni=D?sonraki(D):(new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0"));
