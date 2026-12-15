@@ -165,7 +165,7 @@
         <div class="s2"><label for="f_pror">Prorata oranı (%)</label><input id="f_pror" inputmode="decimal" value="2"></div>
         <div class="s4"><label>Prototip (birden fazla seçilebilir)</label><div id="f_proto" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-PROTO-COK -->
         <div class="s4"><label>Örnek daire / Témoin (birden fazla seçilebilir)</label><div id="f_temoin" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-261125-MKB3B -->
-        <div class="s2"><label for="f_uretim">Üretim süresi (hafta) <a href="#" id="f_uretimSifirla" class="mini">hesapla</a></label><input id="f_uretim" inputmode="numeric"></div>
+        <div class="s2" style="position:relative"><label for="f_uretim">Üretim süresi (hafta) <a href="#" id="f_uretimSifirla" class="mini">hesapla</a></label><input id="f_uretim" inputmode="numeric"><div id="trmPanel" style="position:absolute;left:0;top:100%;z-index:29"></div></div>
         <div class="s4"><label>Vitrophanie — opsiyon (pozlar seçilebilir)</label><div id="f_vitro" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-ETUT -->
       </div>
       <div class="g" style="margin-top:6px"><!-- SOUM-OPSIYON-SEC -->
@@ -762,7 +762,7 @@ async function ydRevNot(q){ try{ if(!q) return ""; let y=null;
 /* SOUM-261211-KLON (11.12.2026, Melih — OBL): arşivde «Klonla» kayıtlı formu başka müşteri için yeni bağımsız kayıt olarak açar (asıl form arşivde kalır). YD satırı (Teklif Bekleniyor) seçtirilir; Şirket, ilgili, müşteri adresi ve YD bağı yeni satırdan gelir, müşteri sınıfı ve iskonto çarpanı yeni müşteriden yeniden hesaplanır (elle/devir/onay iskontosu sıfırlanır). Ref boşalır: yeni müşteri adına Pencad raporu alınıp okununca dolar. Pozlar, ekstralar, notlar ve diğer alanlar aynen kalır. */
 async function klonAc(r){ if(!r||!r.form_yolu) return; if(!await formAc(r)) return;
   S.kaynak=null; S.ydSec=null; S.ydIdK=null; S.sonKayit=null; S.rev=null;
-  delete $("f_uretim").dataset.elle; uretimYaz(); $("f_revize").value="0"; $("f_revnot").value=""; $("f_ref").value=""; if($("pcNo")) $("pcNo").value=""; $("f_tarih").value=new Date().toISOString().slice(0,10);
+  S.trmId=null; S.trmAcik=""; delete $("f_uretim").dataset.elle; uretimYaz(); $("f_revize").value="0"; $("f_revnot").value=""; $("f_ref").value=""; if($("pcNo")) $("pcNo").value=""; $("f_tarih").value=new Date().toISOString().slice(0,10);
   { const e=$("f_kat"); S.iskId=null; S.iskAcik=""; S.fyBek=null; S.fyOnay=null; S.iskOnayBrut=null; e.readOnly=false; delete e.dataset.elle; if($("iskPanel")) $("iskPanel").dataset.acik=""; }
   try{ kaydetTik(false); }catch(e){} revGoster(); hesapla(); setTimeout(butonDurum,0);
   durum("#"+r.id+" klonlandı (yeni kayıt). Yeni müşterinin YD satırını seçiniz; sonra yeni müşteri adına Pencad raporu alıp <b>Oku</b> ile okuyunuz ve <b>Formu kaydet</b>e basınız. Asıl form arşivde kalır.","ok");
@@ -1939,7 +1939,62 @@ $("f_revize").onchange=()=>{ revGoster(); pozCiz(); hesapla(); butonDurum(); }; 
 $("f_ins_sure").oninput=()=>{ $("f_ins_sure").dataset.elle=1; hesapla(); }; $("f_insSifirla").onclick=e=>{ e.preventDefault(); delete $("f_ins_sure").dataset.elle; hesapla(); };
 $("f_pror").oninput=()=>{ hesapla(); notDoldur(); };
 $("f_kur").oninput=()=>{ kurYaz(); }; /* SOUM-KUR-SABIT */ $("f_kurSifirla").onclick=e=>{ e.preventDefault(); delete $("f_kur").dataset.elle; kurAl().then(hesapla); };
-$("f_uretim").oninput=()=>{ $("f_uretim").dataset.elle=1; notDoldur(); }; $("f_uretimSifirla").onclick=e=>{ e.preventDefault(); delete $("f_uretim").dataset.elle; uretimYaz(); notDoldur(); };
+/* SOUM-TERMIN-ONAY (15.12.2026, Melih): elle yazılan üretim süresi iskonto onayı gibi yönetim onayına bağlı. f_uretim dataset.elle: ""=Termin tablosundan ·
+   "1"=elle (onay istenmedi) · "bekliyor"=onay bekliyor (kırmızı, kilitli) · "onay"=onaylı. "1"/"bekliyor"da PDF / Excel / Projeyi mail at kapalı.
+   Talep → edge soum-termin-onay (tablo soum_termin_onay; WhatsApp Melih'e); karar app Giriş › Termin Onayı Ver. */
+function trmTablo(){ const u=uretimHafta(); return u?u.v:null; }
+/* onaydan sonra tablodaki süre değişirse (adet, seri, bölge, yeni termin) onay düşer */
+function trmM(){ const d=($("f_uretim")||{dataset:{}}).dataset, t=d.elle==="onay"&&S.trmTab!=null?trmTablo():null; if(t!=null&&t!==S.trmTab) d.elle="1"; return d.elle||""; }
+function trmKilitli(){ const m=trmM(); return m==="bekliyor"||(m==="1"&&+String($("f_uretim").value).replace(",",".")!==trmTablo()); }
+function trmNeden(){ if(!trmKilitli()) return ""; return trmM()==="bekliyor"?"üretim süresi talebi (#"+(S.trmId||"?")+") henüz onaylanmamış":"elle yazılan üretim süresi ("+$("f_uretim").value+" hafta) için yönetim onayı yok"; }
+function trmUI(){ const e=$("f_uretim"), P=$("trmPanel"); if(!e||!P) return; const m=trmM(), k=trmKilitli(), tb=trmTablo(), kD=iskKontrolde();
+  e.readOnly=m==="bekliyor"; e.style.color=k?"#c62828":""; e.style.fontWeight=k?"800":"";
+  const anah=[m,k?1:0,tb,kD?1:0,P.dataset.acik||"",S.trmId||"",e.value].join("|"); if(P.dataset.anah===anah) return;
+  const eski=($("trmAcik")||{}).value||""; P.dataset.anah=anah;
+  const bt=(x,t,c,p)=>'<button type="button" class="btn" data-trm="'+x+'" style="margin:3px 4px 2px 0;padding:5px 10px;font-size:12px;background:'+c+(p?';opacity:.45;cursor:not-allowed':'')+'">'+t+'</button>';
+  const don=bt("don","Tablodaki Süreye Dön"+(tb?" ("+tb+" hafta)":""),"#16324f"), kutu=h=>'<div style="background:#fff;border:1px solid #e3b4b4;border-radius:8px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.15);margin-top:4px;font-size:12px;width:340px;white-space:normal">'+h+'</div>';
+  if(m==="bekliyor") P.innerHTML=kutu('<b style="color:#c62828">Yönetim onayı bekleniyor</b> (talep #'+(S.trmId||"?")+')'+(S.trmAcik?'<div class="mini" style="white-space:pre-wrap;margin:3px 0">'+esc(S.trmAcik)+'</div>':'')+'<div>'+don+'</div>');
+  else if(k) P.innerHTML=kutu((P.dataset.acik==="1"?'<label for="trmAcik" style="color:#c62828;font-weight:700;white-space:normal">Özel üretim süresi açıklaması (zorunlu)</label><textarea id="trmAcik" rows="3" style="width:100%"></textarea><div>'+bt("gonder","Talebi gönder","#c62828")+don+'</div>'
+      :bt("iste","Özel Süre İçin Yönetim Onayı İste","#c62828",!kD)+don+(kD?'':'<div class="mini" style="white-space:normal;color:#c62828">Önce <b>Formu kaydet</b>, sonra <b>Kontrol İste</b>; yönetim onayı kontrol aşamasında istenir.</div>'))
+    +'<div class="mini" style="margin-top:3px;white-space:normal">Onay alınmadan PDF / Excel / Projeyi mail at kapalı.</div>');
+  else if(m==="onay") P.innerHTML='<div class="mini" style="color:#0b5d2a;font-weight:700;margin-top:2px">Yönetim onaylı</div>';
+  else P.innerHTML="";
+  if($("trmAcik")) $("trmAcik").value=eski;
+  P.querySelectorAll("[data-trm]").forEach(b=>b.onclick=()=>trmEylem(b.dataset.trm,b)); }
+function trmYenile(){ notDoldur(); iskUI(); trmUI(); }
+function trmIptal(){ if(trmM()==="bekliyor"&&S.trmId) SB.functions.invoke("soum-termin-onay",{body:{islem:"iptal",id:S.trmId}}).catch(()=>{}); }
+function trmDon(){ const e=$("f_uretim"), P=$("trmPanel"); trmIptal(); delete e.dataset.elle; S.trmId=null; S.trmAcik=""; if(P) P.dataset.acik=""; uretimYaz(); trmYenile(); }
+function trmEylem(k,b){ const P=$("trmPanel"); if(k==="don") return trmDon();
+  if(!iskKontrolde()){ durum("Yönetim onayı «Kontrol İste» aşamasında istenir: önce <b>Formu kaydet</b>, sonra <b>Kontrol İste</b>'ye basınız. Onaya kadar PDF / Excel / Projeyi mail at kapalı.","hata"); return; }
+  if(k==="iste"){ P.dataset.acik="1"; trmUI(); const a=$("trmAcik"); if(a) a.focus(); return; }
+  if(k==="gonder") return trmGonder(b); }
+async function trmGonder(b){ const a=$("trmAcik"), t=String((a&&a.value)||"").trim(), e=$("f_uretim"), v=+String(e.value).replace(",",".");
+  if(!t){ if(a){ a.style.outline="2px solid #b00020"; a.focus(); } durum("Özel üretim süresi için açıklama yazınız.","hata"); return; }
+  if(!Number.isInteger(v)||v<1||v>52){ durum("Üretim süresini tam hafta olarak yazınız (1–52).","hata"); return; }
+  if(b) b.disabled=true; durum("Onay talebi gönderiliyor…"); const u=uretimHafta();
+  try{ const {data,error}=await SB.functions.invoke("soum-termin-onay",{body:{islem:"talep",kisi_kod:iskKod(),kisi_ad:(iskKisi()||{}).ad||"",proje:$("f_proje").value,firma:$("f_firma").value,ilgili:$("f_ilgili").value,ref:$("f_ref").value,yd_satir_id:ydId(),
+      bolge:$("f_bolge").value==="fr"?"Yurt Dışı 1":"Yurt Dışı 2",adet:u?u.adet:null,tablo_hafta:u?u.v:null,tablo_satir:u?u.sat.aralik+" · "+(u.k68?"68p/78t/78a içeren":"68p/78t/78a içermeyen"):null,talep:v,aciklama:t,onceki_id:S.trmId||null}});
+    if(error||!data||!data.ok) throw new Error((data&&data.hata)||(error&&error.message)||"bilinmeyen hata");
+    S.trmId=data.id; S.trmAcik=t; $("trmPanel").dataset.acik=""; e.dataset.elle="bekliyor"; trmYenile();
+    durum("Üretim süresi talebi yönetime iletildi (#"+data.id+"). Onaylanana kadar PDF / Excel / Projeyi mail at kapalı; <b>Formu kaydet</b> ile formu arşive alabilirsiniz.","ok");
+  }catch(x){ if(b) b.disabled=false; durum("Onay talebi gönderilemedi: "+esc(x.message||x),"hata"); } }
+/* karar geldi mi; kayıtlı formda talep no yoksa aynı ref + müşteri + tablo süresi + istenen süre için verilmiş karar bağlanır */
+async function trmKontrol(){ const e=$("f_uretim"), m0=trmM(); if(!e||(m0!=="1"&&m0!=="bekliyor")) return; const v=+String(e.value).replace(",","."), kol="id,durum,talep,onay_hafta,tablo_hafta,aciklama,firma"; let d=null;
+  try{ if(m0==="bekliyor"&&S.trmId){ const r=await SB.from("soum_termin_onay").select(kol).eq("id",S.trmId).maybeSingle(); if(r.error) return; d=r.data; if(d&&d.durum==="bekliyor") return; }
+    else { const ref=String(($("f_ref")||{}).value||"").trim(), tb=trmTablo(), nf=nrmTxt(($("f_firma")||{}).value||""); if(!ref) return;
+      const r=await SB.from("soum_termin_onay").select(kol).eq("ref",ref).in("durum",["onaylandi","yeni","bekliyor"]).order("id",{ascending:false}); if(r.error) return;
+      d=(r.data||[]).find(x=>nrmTxt(x.firma||"")===nf&&+x.tablo_hafta===tb&&+x.talep===v)||null; if(!d) return; }
+  }catch(_e){ return; }
+  if(trmM()!==m0||+String(e.value).replace(",",".")!==v) return; /* bu sırada kullanıcı değiştirdi */
+  if(d&&d.durum==="bekliyor"){ S.trmId=d.id; S.trmAcik=d.aciklama||""; e.dataset.elle="bekliyor"; trmYenile(); return; }
+  if(!d||d.durum==="iptal"){ e.dataset.elle="1"; S.trmId=null; S.trmAcik=""; trmYenile(); durum("Üretim süresi talebi iptal edilmiş.","uyari"); return; }
+  const h=d.durum==="yeni"?+d.onay_hafta:+d.talep; S.trmId=d.id; S.trmAcik=d.aciklama||""; e.value=String(h); if(h===trmTablo()) delete e.dataset.elle; else { e.dataset.elle="onay"; S.trmTab=trmTablo(); } trmYenile();
+  durum(d.durum==="yeni"?"Yönetim üretim süresini belirledi: <b>"+h+" hafta</b>. PDF / Excel / Projeyi mail at açıldı.":"Özel üretim süresi ("+h+" hafta) onaylandı. PDF / Excel / Projeyi mail at açıldı.","ok");
+  SB.functions.invoke("soum-termin-onay",{body:{islem:"goruldu",id:d.id}}).catch(()=>{}); }
+$("f_uretim").oninput=()=>{ $("f_uretim").dataset.elle=1; trmYenile(); };
+$("f_uretim").onchange=()=>{ const v=String($("f_uretim").value).trim(); if(trmM()==="1"&&(!v||+v.replace(",",".")===trmTablo())) trmDon(); };
+$("f_uretimSifirla").onclick=e=>{ e.preventDefault(); trmDon(); };
+setInterval(trmKontrol,60000); window.addEventListener("focus",trmKontrol);
 $("f_kat").oninput=()=>{ const e=$("f_kat"); if(e.dataset.elle==="bekliyor") return; S.iskId=null; e.dataset.elle="1"; hesapla(); }; $("f_katSifirla").onclick=e=>{ if(e) e.preventDefault(); iskDon(); }; /* SOUM-ISK-ONAY */
 /* SOUM-ISK-ONAY (24.11.2026, Melih): standart dışı iskonto yönetim onayına bağlı. f_kat dataset.elle: ""=hesaplanan · "devir"=revizyonda aynı proje+müşterinin
    son teklifinden (<35 gün) devralınan · "1"=elle (onay istenmedi) · "bekliyor"=onay bekliyor (kırmızı, kilitli) · "onay"=yönetim onayladı / yeni değer belirledi.
@@ -1973,18 +2028,18 @@ function fyGeriAl(){ S.poz.forEach(p=>{ if(p.brutPdf!=null&&(+p.brut||0)<p.brutP
   pozCiz(); hesapla(); durum("Fiyatı düşüren elle değişiklikler geri alındı.","ok"); }
 /* SOUM-261207-ONAYBRUT (07.12.2026, Melih): onaydan sonra brüt tutar değişirse (kalem, adet, kur) onay düşer; yeniden yönetim onayı ya da hesaplanan iskontoya dönüş gerekir */
 function iskOnayBozuk(b){ const x=b!=null?b:(typeof H!=="undefined"&&H?H.brut:null); return ($("f_kat")||{dataset:{}}).dataset.elle==="onay"&&S.iskOnayBrut!=null&&x!=null&&Math.abs(n2(x)-S.iskOnayBrut)>0.01; }
-function iskKilitli(){ const m=($("f_kat")||{dataset:{}}).dataset.elle||""; return m==="1"||m==="bekliyor"||iskOnayBozuk()||fyAcik()||fyBekliyor(); }
-function iskKapi(f){ return function(){ if(iskKilitli()){ const m=$("f_kat").dataset.elle;
+function iskKilitli(){ const m=($("f_kat")||{dataset:{}}).dataset.elle||""; return m==="1"||m==="bekliyor"||iskOnayBozuk()||fyAcik()||fyBekliyor()||trmKilitli(); }
+function iskKapi(f){ return function(){ if(trmKilitli()){ durum("PDF / Excel / Projeyi mail at kapalı: "+esc(trmNeden())+". Onay isteyiniz ya da tablodaki süreye dönünüz.","hata"); $("f_uretim").scrollIntoView({block:"center"}); return; } if(iskKilitli()){ const m=$("f_kat").dataset.elle;
   durum(m==="bekliyor"||fyBekliyor()?"Özel iskonto / fiyat talebi yönetim onayı bekliyor; onaylanana kadar PDF / Excel / Projeyi mail at kapalı.":"Elle girilen iskonto ya da fiyat değişikliği için önce <b>Yönetim Onayı İste</b>'ye basınız ya da değişikliği geri alınız.","hata"); $("f_kat").scrollIntoView({block:"center"}); return; } return f.apply(this,arguments); }; }
-function iskUI(){ if(S.iskSessiz) return; const e=$("f_kat"), P=$("iskPanel"); if(!e||!P) return;
+function iskUI(){ if(S.iskSessiz) return; try{ trmUI(); }catch(_e){} const e=$("f_kat"), P=$("iskPanel"); if(!e||!P) return;
   let m=e.dataset.elle||""; const v=+String(e.value).replace(",",".");
   if(m==="onay"&&S.iskId&&S.iskOnayBrut==null&&!S.iskOBY){ S.iskOBY=1; SB.from("soum_iskonto_onay").select("brut,durum").eq("id",S.iskId).maybeSingle().then(r=>{ if(r&&r.data&&r.data.brut!=null&&(r.data.durum==="onaylandi"||r.data.durum==="yeni")){ S.iskOnayBrut=+r.data.brut; hesapla(); } }).catch(()=>{}); } /* SOUM-261207-ONAYBRUT: eski kayıtlarda onaylı brüt talepten */
   const oB=iskOnayBozuk(); if(oB) m="1"; /* SOUM-261207-ONAYBRUT */
   if(m==="1"&&S.iskHes!=null&&isFinite(v)&&Math.abs(v-S.iskHes)<0.00005&&P.dataset.acik!=="1"){ delete e.dataset.elle; m=""; }
   const FL=fyListe(), fyA=fyAcik(), fyB=fyBekliyor(), iste=m==="1"||(fyA&&m!=="bekliyor");
-  const kilit=iste||m==="bekliyor"||fyA||fyB, kirmizi=m==="bekliyor"||(m==="1"&&P.dataset.acik==="1");
+  const kilit=iste||m==="bekliyor"||fyA||fyB||trmKilitli(), kirmizi=m==="bekliyor"||(m==="1"&&P.dataset.acik==="1");
   e.style.color=kirmizi?"#c62828":""; e.style.fontWeight=kirmizi?"800":""; e.readOnly=kirmizi;
-  ["btnExcel","btnPdf","btnProjeMail"].forEach(id=>{ const b=$(id); if(!b) return; b.disabled=kilit; b.style.opacity=kilit?".45":""; b.style.cursor=kilit?"not-allowed":""; b.title=kilit?"Özel iskonto / fiyat yönetim onayına bağlı":""; });
+  ["btnExcel","btnPdf","btnProjeMail"].forEach(id=>{ const b=$(id); if(!b) return; b.disabled=kilit; b.style.opacity=kilit?".45":""; b.style.cursor=kilit?"not-allowed":""; b.title=kilit?"Özel iskonto / fiyat / üretim süresi yönetim onayına bağlı":""; });
   const kD=iskKontrolde(), bt=(k,t,c)=>'<button type="button" class="btn" data-isk="'+k+'" style="margin:3px 4px 2px 0;padding:5px 10px;font-size:12px;background:'+c+(k==="iste"&&!kD?';opacity:.45;cursor:not-allowed" title="Yönetim onayı «Kontrol İste» aşamasında istenir: önce Formu kaydet, sonra Kontrol İste':'')+'">'+t+'</button>'+(k==="iste"&&!kD?'<div class="mini" style="white-space:normal;color:#c62828">Önce <b>Formu kaydet</b>, sonra <b>Kontrol İste</b>; yönetim onayı kontrol aşamasında istenir.</div>':''); /* SOUM-261210-MKB54 */
   const liste=FL.length?'<div class="mini" style="white-space:normal;margin:3px 0"><b>Fiyat değişiklikleri:</b> '+FL.map(esc).join(" · ")+'</div>':'';
   /* sağ altta sabit kutu: Pozlar / ekstra tablosundayken de görünür */
@@ -2042,7 +2097,7 @@ async function iskOnayBagla(){ const e=$("f_kat"); if(!e||!H||H.brut==null) retu
     const d=r.data.find(x=>nrmTxt(x.firma||"")===nf&&x.brut!=null&&Math.abs(+x.brut-n2(H.brut))<=0.01&&Math.abs(+(x.durum==="yeni"?x.onay_carpan:x.talep)-v)<0.00005); if(!d) return;
     if(m==="bekliyor"&&S.iskId&&S.iskId!==d.id){ const q=await SB.from("soum_iskonto_onay").select("durum").eq("id",S.iskId).maybeSingle(); if(q.data&&q.data.durum==="bekliyor") return; }
     S.iskId=d.id; S.iskAcik=d.aciklama||S.iskAcik; e.dataset.elle="bekliyor"; }catch(_e){} }
-function iskNeden(){ const e=$("f_kat")||{dataset:{}}, m=e.dataset.elle||""; if(iskOnayBozuk()) return "onaydan sonra brüt tutar değişti ("+frN(S.iskOnayBrut,2)+" → "+frN(n2(H.brut),2)+"); yeniden Yönetim Onayı İste gerekir"; if(m==="bekliyor") return "iskonto talebi (#"+(S.iskId||"?")+") henüz onaylanmamış"; if(m==="1") return "elle girilen iskonto ("+e.value+") için onaylanmış talep bulunamadı (aynı brüt ve çarpanla)"; if(fyBekliyor()) return "fiyat değişikliği onayı bekliyor"; if(fyAcik()) return "onaylanmamış fiyat değişikliği var: "+fyListe().join(" | "); return ""; }
+function iskNeden(){ const e=$("f_kat")||{dataset:{}}, m=e.dataset.elle||""; if(iskOnayBozuk()) return "onaydan sonra brüt tutar değişti ("+frN(S.iskOnayBrut,2)+" → "+frN(n2(H.brut),2)+"); yeniden Yönetim Onayı İste gerekir"; if(m==="bekliyor") return "iskonto talebi (#"+(S.iskId||"?")+") henüz onaylanmamış"; if(m==="1") return "elle girilen iskonto ("+e.value+") için onaylanmış talep bulunamadı (aynı brüt ve çarpanla)"; if(fyBekliyor()) return "fiyat değişikliği onayı bekliyor"; if(fyAcik()) return "onaylanmamış fiyat değişikliği var: "+fyListe().join(" | "); return trmNeden(); }
 async function iskBantYenile(){ const el=$("iskBant"); if(!el) return; const kod=iskKod(); if(!kod){ el.textContent=""; return; }
   try{ const r=await SB.from("soum_iskonto_onay").select("id",{count:"exact",head:true}).eq("durum","bekliyor").eq("kisi_kod",kod); const n=r.error?0:(r.count||0);
     el.textContent=n?"Onay bekleyen "+n+" adet iskonto talebiniz var":""; }catch(e){} }
@@ -2095,13 +2150,13 @@ function kontrolYetki(){ return true; } /* SOUM-261127-MKB14 */ /* SOUM-261127-M
 function ayoMi(){ const k=xlKisi(); return !!(k&&String(k.kod||"").toUpperCase()===YONETIM_KOD); }
 async function kontrolEdildi(r,yon){ if(!r) return; if(yon&&!ayoMi()){ alert("Yönetim onayını yalnız "+YONETIM_AD+" verebilir."); return; }
   if(yon){ if(!confirm("#"+formNo(r)+" "+(r.proje||"")+"\n\nYönetim onayı verilecek; teklif PDF'i ve notlar önizlenip gönderimi onaylarsanız proje maili gidecek ve kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına geçecek. Devam edilsin mi?")) return;
-    if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */ if(iskKilitli()){ durum("Özel iskonto / fiyat onayı beklendiği için mail gönderilmedi. Neden: "+esc(iskNeden()),"hata"); return; }
+    if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */ if(iskKilitli()){ durum("Yönetim onayı beklendiği için mail gönderilmedi. Neden: "+esc(iskNeden()),"hata"); return; }
     const ok=await projeMail({oto:1}); if(ok===false) return; if(!ok){ durum("Proje maili gönderilemediği için kayıt Yönetim Onayı Bekliyor'da kaldı.","hata"); return; }
     const x=await SB.rpc("soum_durum_ata",{p_id:+r.id,p_durum:"gonderilecek",p_kisi:dzKisi(r)}); /* SOUM-261202-MKB38 */ if(x.error){ alert("Durum kaydedilemedi: "+x.error.message); return; }
     if(S.kaynak) S.kaynak.durum="gonderilecek"; $("durum").insertAdjacentHTML("beforeend",' <span class="mini">· Yönetim onayı verildi; kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına alındı.</span>'); arsivYukle(); return; } if(!kontrolYetki()){ alert("Kontrol edildi yalnız OBL, MN ve MKB içindir."); return; } if(!r.form_yolu){ alert("Bu kaydın formu yok; önce formu kaydediniz."); return; }
   if(!confirm("#"+formNo(r)+" "+(r.proje||"")+"\n\nTeklif kontrol edildi olarak işaretlenecek, teklif PDF'i proje maili ile gönderilecek ve kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına geçecek. Devam edilsin mi?")) return;
   if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */
-  if(iskKilitli()){ durum("Özel iskonto / fiyat onayı beklendiği için mail gönderilmedi; kayıt Kontrol Bekleyen'de kaldı. Neden: "+esc(iskNeden()),"hata"); return; }
+  if(iskKilitli()){ durum("Yönetim onayı beklendiği için mail gönderilmedi; kayıt Kontrol Bekleyen'de kaldı. Neden: "+esc(iskNeden()),"hata"); return; }
   { const E=pnEksik(); if(E.length){ E.forEach(e=>e.style.outline="2px solid #b00020"); durum("Proje bilgilerinde zorunlu alanlar eksik; mail gönderilmedi, kayıt Kontrol Bekleyen'de kaldı.","hata"); return; } }
   { const bl=String((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase(); if(bl==="YD1"&&(r.revize||$("f_revize").value==="1"||(S.kaynak&&S.kaynak.revize))){ /* SOUM-261130-MKB19-YONETIM */
     const x=await SB.rpc("soum_durum_ata",{p_id:+r.id,p_durum:"yonetim",p_kisi:dzKisi(r)}); /* SOUM-261202-MKB38 */ if(x.error){ alert("Durum kaydedilemedi: "+x.error.message); return; }
@@ -2209,7 +2264,7 @@ async function formKaydet(o){ o=o||{}; if(!ydZorunlu()) return; if(window.TKD&&!
     (S.pcKayit||[]).forEach(k=>{ if(!pencad.some(x=>x.ad===k.ad)) pencad.push(k); }); /* SOUM-261120-PCINDIR */
     const alan={}; document.querySelectorAll("#sonuc input[id],#sonuc select[id],#sonuc textarea[id]").forEach(e=>{ if(e.type==="file"||e.type==="checkbox") return; alan[e.id]={v:e.value,e:e.dataset.elle||""}; }); if(alan.f_uretim&&alan.f_uretim.e){ const u=uretimHafta(); alan.f_uretim.t=u?u.v:null; } /* SOUM-TERMIN-ELLE */
     const grup={}; FORM_GRUP.forEach(g=>grup[g]=[...document.querySelectorAll("#"+g+" input:checked")].map(x=>x.value));
-    const J={v:1,kayit:z.toISOString(),S:{poz:S.poz,ekstra:S.ekstra.map(e=>Object.assign({},e)),ekstraTop:S.ekstraTop,pdfTop:S.pdfTop,of:S.of?{top:S.of.top,ekstra:S.of.ekstra}:null,agacOp:S.agacOp||null /* SOUM-261211-MKB56-AGAC */,dpgf:S.dpgf,cctpAdres:S.cctpAdres,adetTop:S.adetTop,baslik:S.baslik,psi:S.psi,yd:S.yd,firma:S.firma,bas:S.bas||{},rev:S.rev||null,indElle:S.indElle==null?null:S.indElle,isk:{id:S.iskId||null,acik:S.iskAcik||"",fyOnay:S.fyOnay||null,fyBek:S.fyBek||null,onayBrut:S.iskOnayBrut!=null?S.iskOnayBrut:null},uwMod:S.uwMod||"avg",dip:S.dip||null},alan,grup,pnot,pencad,notGorsel:S.notGorsel||{notlar:[],etut:[]},kf:S.kf||null,sayim:(S.sayim||[]).filter(sayimDolu),ydSec:S.ydSec||null,camSecim:S.camSecim||null /* SOUM-261130-MKB20 */}; /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ /* SOUM-NOT-GORSEL / SOUM-KESIF-FORM */ /* SOUM-REMISE-ELLE / SOUM-UW-MOD / SOUM-DIPNOT */
+    const J={v:1,kayit:z.toISOString(),S:{poz:S.poz,ekstra:S.ekstra.map(e=>Object.assign({},e)),ekstraTop:S.ekstraTop,pdfTop:S.pdfTop,of:S.of?{top:S.of.top,ekstra:S.of.ekstra}:null,agacOp:S.agacOp||null /* SOUM-261211-MKB56-AGAC */,dpgf:S.dpgf,cctpAdres:S.cctpAdres,adetTop:S.adetTop,baslik:S.baslik,psi:S.psi,yd:S.yd,firma:S.firma,bas:S.bas||{},rev:S.rev||null,indElle:S.indElle==null?null:S.indElle,isk:{id:S.iskId||null,acik:S.iskAcik||"",fyOnay:S.fyOnay||null,fyBek:S.fyBek||null,onayBrut:S.iskOnayBrut!=null?S.iskOnayBrut:null},trm:{id:S.trmId||null,acik:S.trmAcik||""},uwMod:S.uwMod||"avg",dip:S.dip||null},alan,grup,pnot,pencad,notGorsel:S.notGorsel||{notlar:[],etut:[]},kf:S.kf||null,sayim:(S.sayim||[]).filter(sayimDolu),ydSec:S.ydSec||null,camSecim:S.camSecim||null /* SOUM-261130-MKB20 */}; /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ /* SOUM-NOT-GORSEL / SOUM-KESIF-FORM */ /* SOUM-REMISE-ELLE / SOUM-UW-MOD / SOUM-DIPNOT */
     const tar=$("f_tarih").value?new Date($("f_tarih").value+"T12:00:00"):z, yy=tar.toISOString().slice(2,10).replace(/-/g,"");
     const ad=("Form_"+$("f_proje").value+"_"+$("f_firma").value+"_"+yy+(EN()?"_EN":"")+(revNo()?"_Revizyon-"+revNo():"")).replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_")+".json", yol=kok+"_"+dosyaTem(ad);
     const up=await SB.storage.from("soum-teklif").upload(yol,new Blob([JSON.stringify(J)],{type:"application/json"}),{upsert:false,contentType:"application/json"}); if(up.error) throw up.error;
@@ -2227,7 +2282,7 @@ async function formAc(r){ if(!r||!r.form_yolu) return; durum("Kayıtlı form aç
     durum("Kayıtlı form açıldı: <b>"+esc(r.proje||r.dosya_adi||"")+"</b> · "+esc(new Date(r.olusturma).toLocaleString("tr-TR"))+". Değişiklikten sonra yeniden <b>Formu kaydet</b>'e basınız (arşivdeki kaydın yerine geçer).","ok"); ((($("basGit")||{}).closest&&$("basGit").closest(".kart"))||$("sonuc")).scrollIntoView({behavior:"smooth",block:"start"}); /* SOUM-261202-MKB40-BASGIT (02.12.2026, Melike Başaran): arşivden açılan form «Başlıklara git»ten itibaren gösterilir */ if(OTO&&OTO.n){ try{ await revizeHazirla(r,OTO.n,OTO.yd); }catch(e){ console.warn("otoRev",e); } } /* SOUM-OTO-REVIZE */ return true; }
   catch(e){ console.error(e); durum("Form açılamadı: "+esc(e.message||e),"hata"); } }
 function formYukle(J){ const X=J.S||{};
-  Object.assign(S,{poz:X.poz||[],ekstra:X.ekstra||[],ekstraTop:X.ekstraTop||0,pdfTop:X.pdfTop==null?null:X.pdfTop,of:X.of||null,agacOp:X.agacOp||null /* SOUM-261211-MKB56-AGAC */,dpgf:X.dpgf||null,cctpAdres:X.cctpAdres||"",adetTop:X.adetTop==null?null:X.adetTop,baslik:X.baslik||[],psi:X.psi==null?null:X.psi,yd:X.yd||null,firma:X.firma||null,bas:X.bas||{},rev:X.rev||null,indElle:X.indElle==null?null:X.indElle,iskId:(X.isk&&X.isk.id)||null,iskAcik:(X.isk&&X.isk.acik)||"",fyOnay:(X.isk&&X.isk.fyOnay)||null,fyBek:(X.isk&&X.isk.fyBek)||null,iskOnayBrut:(X.isk&&X.isk.onayBrut!=null)?+X.isk.onayBrut:null,iskOBY:0,uwMod:X.uwMod||"avg",dip:X.dip||null,kesif:null,rapor:null,pnotKayit:J.pnot||[],pcKayit:J.pencad||[],notGorsel:J.notGorsel||{notlar:[],etut:[]},kf:J.kf||null,sayim:J.sayim||[],ydSec:J.ydSec||null}); /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ ngCiz(); /* SOUM-NOT-GORSEL */ kfAc(false); /* SOUM-261120-MKB2-KF */ S.camSecim=J.camSecim||null; csCiz(); /* SOUM-261130-MKB20 */
+  Object.assign(S,{poz:X.poz||[],ekstra:X.ekstra||[],ekstraTop:X.ekstraTop||0,pdfTop:X.pdfTop==null?null:X.pdfTop,of:X.of||null,agacOp:X.agacOp||null /* SOUM-261211-MKB56-AGAC */,dpgf:X.dpgf||null,cctpAdres:X.cctpAdres||"",adetTop:X.adetTop==null?null:X.adetTop,baslik:X.baslik||[],psi:X.psi==null?null:X.psi,yd:X.yd||null,firma:X.firma||null,bas:X.bas||{},rev:X.rev||null,indElle:X.indElle==null?null:X.indElle,iskId:(X.isk&&X.isk.id)||null,iskAcik:(X.isk&&X.isk.acik)||"",fyOnay:(X.isk&&X.isk.fyOnay)||null,fyBek:(X.isk&&X.isk.fyBek)||null,iskOnayBrut:(X.isk&&X.isk.onayBrut!=null)?+X.isk.onayBrut:null,iskOBY:0,trmId:(X.trm&&X.trm.id)||null,trmAcik:(X.trm&&X.trm.acik)||"",uwMod:X.uwMod||"avg",dip:X.dip||null,kesif:null,rapor:null,pnotKayit:J.pnot||[],pcKayit:J.pencad||[],notGorsel:J.notGorsel||{notlar:[],etut:[]},kf:J.kf||null,sayim:J.sayim||[],ydSec:J.ydSec||null}); /* SOUM-261118-NGKORU */ /* SOUM-261118-SAYIM */ ngCiz(); /* SOUM-NOT-GORSEL */ kfAc(false); /* SOUM-261120-MKB2-KF */ S.camSecim=J.camSecim||null; csCiz(); /* SOUM-261130-MKB20 */
   S.dosya=[]; dosyaCiz(); $("kokDurum").textContent="";
   $("sonuc").style.display="";
   const pl=sec=>S.poz.map((p,i)=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" value="'+i+'" style="width:auto;margin-right:5px">'+p.no+' · '+esc(p.kod)+' ('+p.L+'×'+p.H+' · '+(p.F||0)+' adet'/* SOUM-261130-MKB24-ADET */+')</label>').join("")||'<span class="mini">Yok</span>';
@@ -2235,11 +2290,11 @@ function formYukle(J){ const X=J.S||{};
   notDoldur();
   Object.keys(J.alan||{}).forEach(id=>{ const e=$(id), a=J.alan[id]; if(!e||!a) return; e.value=a.v; if(a.e) e.dataset.elle=a.e; else delete e.dataset.elle; });
   /* SOUM-TERMIN-ELLE (15.12.2026, Melih): elle yazılan üretim süresi yalnız Termin tablosu o günkü değerindeyken korunur; tablo değiştiyse (revizyon, taslak) güncel termin yazılır */
-  { const e=$("f_uretim"), a=(J.alan||{}).f_uretim, u=uretimHafta(); if(e&&e.dataset.elle&&u&&(!a||a.t!==u.v)) delete e.dataset.elle; }
+  { const e=$("f_uretim"), a=(J.alan||{}).f_uretim, u=uretimHafta(); if(e&&e.dataset.elle&&u&&(!a||a.t!==u.v)){ trmIptal(); delete e.dataset.elle; } if(e&&!e.dataset.elle){ S.trmId=null; S.trmAcik=""; } S.trmTab=u?u.v:null; if($("trmPanel")) $("trmPanel").dataset.acik=""; }
   FORM_GRUP.forEach(g=>{ const L=(J.grup||{})[g]||[]; document.querySelectorAll("#"+g+" input").forEach(x=>x.checked=L.includes(x.value)); });
   { const P=$("iskPanel"); if(P){ P.dataset.acik=""; P.dataset.anah=""; } $("f_kat").readOnly=false; } /* SOUM-ISK-ONAY */
   S.kfSon={}; kfForm(true); /* SOUM-261210-MKB54-MONT */
-  enGoster(); revGoster(); pozCiz(); hesapla(); notDoldur(); pnotCiz(); dipCiz(); S.iskKP=iskKontrol(); /* SOUM-261210-MKB55 */ }
+  enGoster(); revGoster(); pozCiz(); hesapla(); notDoldur(); pnotCiz(); dipCiz(); S.iskKP=Promise.all([iskKontrol(),trmKontrol()]); /* SOUM-261210-MKB55, SOUM-TERMIN-ONAY */ }
 $("arsivBas").onclick=()=>{ const ic=$("arsivIc"), ac=ic.style.display==="none"; ic.style.display=ac?"":"none"; $("arsivBas").firstChild.textContent=(ac?"▾":"▸")+" Teklif arşivi "; if(ac&&!ARSIV.length) arsivYukle(); };
 $("arsivYenile").onclick=arsivYukle; $("arsivAra").oninput=arsivCiz;
 setTimeout(dipCiz,0); /* SOUM-DIPNOT */
