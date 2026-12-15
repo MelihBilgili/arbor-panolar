@@ -76,9 +76,26 @@
         var dosya=new File([b],"gorsel"+n+"."+uz,{type:b.type||"image/jpeg"}); CUR.gorsel.push({n:n,file:dosya,url:URL.createObjectURL(dosya)});
         var t="[Görsel "+n+"]", a=tx.selectionStart!=null?tx.selectionStart:tx.value.length, z=tx.selectionEnd!=null?tx.selectionEnd:a; tx.value=tx.value.slice(0,a)+"\n"+t+"\n"+tx.value.slice(z); tx.selectionStart=tx.selectionEnd=a+t.length+2; }
       gCiz(); };
-    tx.addEventListener("paste",function(e){ var it=(e.clipboardData&&e.clipboardData.items)||[], fs=[]; for(var i=0;i<it.length;i++) if(it[i].kind==="file"&&/^image\//.test(it[i].type)) fs.push(it[i].getAsFile()); if(fs.length){ e.preventDefault(); gEkle(fs); } });
+    /* YAZISMA-GORSEL-URL (15.12.2026, Melih): metinle birlikte kopyalanan görseller (Word/Outlook/web) ve web sayfasından sürüklenen görseller; CORS'ta sunucu (yazisma-url-gorsel) indirir */
+    var urlBlob=async function(u){ try{ var r0=await fetch(u); if(r0.ok){ var b0=await r0.blob(); if(/^image\//.test(b0.type)) return b0; } }catch(_e){}
+      if(!/^https?:/i.test(u)) return null;
+      try{ var r=await fetch(SB+"/functions/v1/yazisma-url-gorsel",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify({url:u})}); var o=await r.json(); if(!o.ok) return null;
+        var bs=atob(o.b64), a=new Uint8Array(bs.length); for(var k=0;k<bs.length;k++) a[k]=bs.charCodeAt(k); return new Blob([a],{type:o.tip}); }catch(_e){ return null; } };
+    var htmlGorseller=function(h){ var d=document.createElement("div"); d.innerHTML=h||""; return [].map.call(d.querySelectorAll("img"),function(im){ return im.getAttribute("src")||""; }).filter(function(u){ return /^(https?:|data:image\/)/i.test(u); }); };
+    var urlEkle=async function(U){ var fs=[], m0=q("[data-msg]"); for(var i=0;i<U.length;i++){ var b=await urlBlob(U[i]); if(b) fs.push(new File([b],"web"+(i+1)+"."+((b.type.split("/")[1]||"png").replace("jpeg","jpg")),{type:b.type})); }
+      if(fs.length<U.length&&m0){ m0.style.color="#b40000"; m0.textContent=(U.length-fs.length)+" görsel alınamadı; bilgisayara kaydedip ekleyiniz."; } if(fs.length) await gEkle(fs); };
+    var metinKoy=function(t){ var a=tx.selectionStart!=null?tx.selectionStart:tx.value.length, z=tx.selectionEnd!=null?tx.selectionEnd:a; tx.value=tx.value.slice(0,a)+t+tx.value.slice(z); tx.selectionStart=tx.selectionEnd=a+t.length; };
+    tx.addEventListener("paste",function(e){ var cd=e.clipboardData; if(!cd) return; var it=cd.items||[], fs=[]; for(var i=0;i<it.length;i++) if(it[i].kind==="file"&&/^image\//.test(it[i].type)) fs.push(it[i].getAsFile());
+      var t=cd.getData("text/plain")||"", h=cd.getData("text/html")||"", U=htmlGorseller(h), resimHtml=/<img/i.test(h);
+      if(!t.trim()){ if(fs.length){ e.preventDefault(); gEkle(fs); } else if(U.length){ e.preventDefault(); urlEkle(U); } return; }
+      if(!fs.length&&!U.length){ if(resimHtml){ var m1=q("[data-msg]"); if(m1){ m1.style.color="#b40000"; m1.textContent="Metindeki görseller kopyalamayla gelmedi; görseli ayrıca kopyalayıp yapıştırınız."; } } return; } /* yalnız metin: olağan yapıştırma */
+      e.preventDefault(); metinKoy(t);
+      if(U.length) urlEkle(U); else if(fs.length&&resimHtml) gEkle(fs); /* metinsiz seçimin resmi değil, gerçek görsel (Word yerel görselleri) */ });
     tx.addEventListener("dragover",function(e){ e.preventDefault(); });
-    tx.addEventListener("drop",function(e){ var fs=[].filter.call((e.dataTransfer&&e.dataTransfer.files)||[],function(f){ return /^image\//.test(f.type); }); if(fs.length){ e.preventDefault(); gEkle(fs); } });
+    tx.addEventListener("drop",function(e){ var dt=e.dataTransfer; if(!dt) return; var fs=[].filter.call(dt.files||[],function(f){ return /^image\//.test(f.type); });
+      if(fs.length){ e.preventDefault(); gEkle(fs); return; }
+      var U=htmlGorseller(dt.getData("text/html")); if(!U.length){ var ul=(dt.getData("text/uri-list")||"").split(/\r?\n/).filter(function(x){ return x&&x[0]!=="#"; }); if(ul.length&&/\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(ul[0])) U=ul.slice(0,1); }
+      if(U.length){ e.preventDefault(); urlEkle(U); } });
     q("[data-gorsel]").onclick=function(){ q("[data-gorseldosya]").click(); };
     q("[data-gorseldosya]").onchange=function(){ gEkle([].slice.call(this.files)); this.value=""; };
     /* YD-TEKLIF-FORM (15.12.2026, Melih): müşteriye teklif yalnız buradan, Teklif arşivinden seçilerek gider; satır kendiliğinden Teklif Teslim Edildi olur */
