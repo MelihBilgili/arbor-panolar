@@ -1744,6 +1744,7 @@ async function klasorSec(){
 S.ydSec=null; S.ydIdK=null;
 /* SOUM-261203-YDZORUNLU (03.12.2026, Melih): teklif sıfırdan oluşturulamaz; her kayıt/okuma/Excel bir YD1/YD2 satırına bağlı olmalı (seçim ya da arşivden açılan kaydın yd_satir_id'si). */
 function ydId(){ return (S.ydSec&&S.ydSec.id)||S.ydIdK||null; }
+function ydSecAl(){ return S.ydSec?{proje:String(S.ydSec.proje||"").toUpperCase(),musteri:S.ydSec.musteri||""}:null; } /* SOUM-261215-YD-PROJE-KILIT */
 function ydZorunlu(){ if(ydId()) return true; durum("Teklif yalnız YD Satış 1/2'deki bir proje satırı için hazırlanabilir. Açılan listeden projeyi seçiniz; listede yoksa önce YD Satış formunda proje satırını açtırınız.","hata"); ydSecAc(); return false; }
 /* SOUM-261118-NGKORU (18.11.2026, Melike Başaran): kayıtlı/devam eden formda (pozlar dolu) aynı proje yeniden seçilirse (ör. Pencad'i yeniden okumak için) not görselleri, Sayım ve Proje bilgileri silinmez;
    yalnız yeni ya da farklı proje seçiminde sıfırlanır. YD seçimi Formu kaydet JSON'una (ydSec) girer, Formu aç ile geri gelir. */
@@ -2413,10 +2414,10 @@ function sartHtml(){ const ul=a=>'<ul>'+a.map(t=>'<li>'+esc(t)+'</li>').join("")
   return h+'<img class="sertalt" src="'+window.SOUM_IMG.sertifika+'">'; }
 function glosHtml(){ const SR=DIL()==="en"?window.SOUM_SART_EN:window.SOUM_SART, vrVar=S.poz.some(p=>p.ozl.panjur), gl=a=>'<div class="gl">'+a.map(x=>'<b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span>').join("")+'</div>';
   return '<div class="sart glos"><h2>'+tt("GLOSSAIRE","GLOSSARY")+'</h2>'+gl(SR.glossaire)+'<h3>'+esc(SR.dimensions.t)+'</h3>'+gl(SR.dimensions.m)+(vrVar&&SR.dimensions.vr.m.length?'<div class="vrb">'+esc(SR.dimensions.vr.bas[0])+'<b>'+esc(SR.dimensions.vr.bas[1])+'</b></div><div class="gl vr">'+SR.dimensions.vr.m.map(x=>'<b>'+esc(x[0])+'</b><span>'+esc(x[1])+'</span>').join("")+'</div>':'')+'</div>'; }
-$("btnPdf").onclick=pnKapi(iskKapi(pdfIndir)); /* SOUM-261202-MKB46-PDFAC (02.12.2026, Melike Başaran; ONAY-MKB-OTO): «Teklif Müşteriye Gönderilmeyi Bekliyor» durumundaki formda da «PDF oluştur» açık (MKB14 kapatması kaldırıldı) */ /* SOUM-261127-MKB14 */ /* SOUM-ISK-ONAY */ /* SOUM-PN-ZORUNLU */ /* SOUM-261120-PDFAYNI (20.11.2026, Melike Başaran): "PDF oluştur" mailde giden PDF ile aynı (html2pdf) dosyayı indirir; yazdırma penceresindeki kalın çizgi / eksik sağ kenar sorunu yok */
+$("btnPdf").onclick=(function(){ const pf=pnKapi(iskKapi(pdfIndir)); return function(){ if(!ydZorunlu()) return; return pf.apply(this,arguments); }; })() /* SOUM-261215-YD-PROJE-KILIT */; /* SOUM-261202-MKB46-PDFAC (02.12.2026, Melike Başaran; ONAY-MKB-OTO): «Teklif Müşteriye Gönderilmeyi Bekliyor» durumundaki formda da «PDF oluştur» açık (MKB14 kapatması kaldırıldı) */ /* SOUM-261127-MKB14 */ /* SOUM-ISK-ONAY */ /* SOUM-PN-ZORUNLU */ /* SOUM-261120-PDFAYNI (20.11.2026, Melike Başaran): "PDF oluştur" mailde giden PDF ile aynı (html2pdf) dosyayı indirir; yazdırma penceresindeki kalın çizgi / eksik sağ kenar sorunu yok */
 /* SOUM-261209-MKB55-DE: Almanca indirme — bayrak yalnız indirme süresince; düğmeler yalnız İngilizce teklif + YD2 ülkesi DE iken görünür */
 async function deIndir(f){ window.SOUM_DE=1; try{ await f(); } finally{ window.SOUM_DE=0; try{ hesapla(); }catch(e){} } }
-{ const xd=pnKapi(iskKapi(()=>deIndir(excelYap))); $("btnExcelDe").onclick=function(){ if(!ydZorunlu()) return; return xd.apply(this,arguments); }; $("btnPdfDe").onclick=pnKapi(iskKapi(()=>deIndir(pdfIndir)));
+{ const xd=pnKapi(iskKapi(()=>deIndir(excelYap))); $("btnExcelDe").onclick=function(){ if(!ydZorunlu()) return; return xd.apply(this,arguments); }; { const pd=pnKapi(iskKapi(()=>deIndir(pdfIndir))); $("btnPdfDe").onclick=function(){ if(!ydZorunlu()) return; return pd.apply(this,arguments); }; } /* SOUM-261215-YD-PROJE-KILIT */
   const deGoster=()=>{ let g=false; try{ g=EN()&&deUlke(); }catch(e){} const bx=$("btnExcelDe"), bp=$("btnPdfDe"); if(bx) bx.style.display=g&&!xlYasakMi()&&$("btnExcel").style.display!=="none"?"":"none"; if(bp) bp.style.display=g?"":"none"; ["btnExcel","btnPdf"].forEach((id,i)=>{ const b=$(id), d=[bx,bp][i]; if(b&&d){ d.disabled=b.disabled; d.style.opacity=b.style.opacity; d.style.cursor=b.style.cursor; } }); };
   setInterval(deGoster,1500); setTimeout(deGoster,0); }
 async function pdfIndir(){ if(!S.poz.length){ pdfYap(); return; } const Y={yakala:1}; pdfYap(Y); if(!Y.html) return; durum("PDF hazırlanıyor…");
@@ -2555,7 +2556,7 @@ $("btnKontrolAta").onclick=()=>{ const id=S.kaynak&&(S.kaynak.id||S.kaynak.formN
     if(!r.data){ b.remove(); durum("Bu form Kontrol Bekleyen değil; kontrol sorumlusu atanmadı.","uyari"); return; }
     let mb=""; try{ const bl=((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase(); const q=await SB.functions.invoke("soum-proje-mail",{body:{mod:"kontrol",kisi,blok:bl,proje:$("f_proje").value,firma:$("f_firma").value,ref:$("f_ref").value,form_no:String(formNo(S.kaynak)||id),gonderen:atayan}}); mb=!q.error&&q.data&&q.data.ok?" "+kisi+" kişisine takip görevi maili gönderildi.":" (Takip görevi maili gönderilemedi"+(q.data&&q.data.hata?": "+q.data.hata:"")+".)"; }catch(e){ mb=" (Takip görevi maili gönderilemedi.)"; }
     if(S.kaynak) S.kaynak.kontrolSorumlu=kisi; b.remove(); butonDurum(); durum("Kontrol sorumlusu: "+esc(kisi)+"."+esc(mb),"ok"); }; };
-$("btnProjeMail").onclick=pnKapi(iskKapi(projeMail)); /* SOUM-ISK-ONAY */ /* SOUM-PROJE-MAIL */
+{ const pm=pnKapi(iskKapi(projeMail)); $("btnProjeMail").onclick=function(){ if(!ydZorunlu()) return; return pm.apply(this,arguments); }; } /* SOUM-261215-YD-PROJE-KILIT */ /* SOUM-ISK-ONAY */ /* SOUM-PROJE-MAIL */
 /* SOUM-KESIF-FORM (18.11.2026, Melike Başaran talebi, Melih onayı): YD projesi seçilince (ya da "Listede yok") Keşif Excel'indeki Proje Notu alanlarından oluşan
    "Proje bilgileri" penceresi açılır; Proje ismi doluyken "Proje klasörü seç" görünür. Değerler 6 · Proje Notu'na yazılır (Sayım/Proje Notu Excel'inden okunanların
    üzerine; elle düzeltilen alan pencere değerinden çıkar). Panjur alt alanları tek "Panjur VR" satırında birleşir. "Proje bilgileri" düğmesi pencereyi o anki
@@ -3170,6 +3171,27 @@ setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
 </script>
 <!-- /ARBOR-DRAGSCROLL -->
 <script src="../tk_dosya.js?v=261209d"></script><!-- TK-DEGER --><!-- TK-DOSYA -->
+<script>/* SOUM-261215-YD-PROJE-KILIT (15.12.2026, Melih): teklif yalnız YD Satış 1/2 satırına bağlı hazırlanır.
+   YD satırı seçilmeden Proje bilgileri ve 2 · Teklif bilgileri'ndeki Proje ismi / Şirket kapalı (yalnız proje seçme düğmesi);
+   satır seçiliyse Proje ismi ve Şirket YD satırından gelir, elle yazılmaz (arşivden açılan YD'li kayıtta kayıtlı değer kalır, salt-okunur). */
+(function(){
+  function yd(){ try{ return ydId(); }catch(e){ return null; } } function bil(){ try{ return ydSecAl(); }catch(e){ return null; } }
+  function kapat(el,k,t){ if(!el) return; if(k){ if(!el.__ykK){ el.__ykK={ro:el.readOnly,dis:el.disabled,bg:el.style.background,ti:el.title}; } if(el.tagName==="SELECT"||el.type==="checkbox"||el.type==="radio"||el.tagName==="BUTTON") el.disabled=true; else el.readOnly=true; el.style.background="#f4f7fa"; el.title=t; }
+    else if(el.__ykK){ var o=el.__ykK; el.__ykK=null; el.readOnly=o.ro; el.disabled=o.dis; el.style.background=o.bg; el.title=o.ti; } }
+  function yaz(el,v){ if(el&&v!=null&&String(el.value)!==String(v)){ el.value=v; el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); } }
+  function uygula(){ var y=yd(), b=bil(), K=document.getElementById("kfInline"), T="Önce YD Satış 1/2'den proje satırını seçiniz";
+    var ad=[document.getElementById("f_proje")].concat([].slice.call(document.querySelectorAll('[data-kf="pn_proje"]'))), fi=[document.getElementById("f_firma")].concat([].slice.call(document.querySelectorAll('[data-kf="pn_firma"]')));
+    if(K){ K.querySelectorAll("input,select,textarea").forEach(function(el){ if(ad.indexOf(el)>=0||fi.indexOf(el)>=0) return; kapat(el,!y,T); });
+      var u=document.getElementById("ykUyari"); if(!y){ if(!u){ u=document.createElement("div"); u.id="ykUyari"; u.style.cssText="margin:6px 0;padding:7px 10px;border:1px solid #f0b4b4;background:#fff3f3;border-radius:6px;color:#b00020;font-size:12.5px;font-weight:600";
+          u.innerHTML='Teklif yalnız YD Satış 1/2\'deki bir proje satırı için hazırlanabilir; proje ismi elle yazılmaz. <button type="button" class="btn2" style="margin-left:6px">Projeyi seç</button>'; u.querySelector("button").onclick=function(){ try{ ydSecAc(); }catch(e){} }; }
+        if(u.parentNode!==K.parentNode||u.nextSibling!==K) K.parentNode.insertBefore(u,K); } else if(u) u.remove(); }
+    ad.forEach(function(el){ if(!el) return; if(y&&b) yaz(el,b.proje); kapat(el,true,y?"Proje ismi YD satış satırından gelir":T); });
+    fi.forEach(function(el){ if(!el) return; if(!y){ kapat(el,true,T); return; } if(b&&b.musteri){ yaz(el,b.musteri); kapat(el,true,"Şirket YD satış satırından gelir"); } else kapat(el,false); }); }
+  var tm=null; function planla(){ clearTimeout(tm); tm=setTimeout(uygula,300); }
+  function basla(){ uygula(); new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var n=ms[i].target; if(!(n&&n.closest&&n.closest("#ykUyari"))){ planla(); return; } } }).observe(document.body,{childList:true,subtree:true}); setInterval(uygula,1500); }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,900); }); else setTimeout(basla,900);
+})();
+</script>
 <script>/* SOUM-261211-DEGER-DUGME (11.12.2026, Melih): her teklif bilgisi kutusunda ⓘ · Onayla · Düzelt (TK-YENI-ISLEYIS).
    Değerler tk_proje_deger (kim=claude) — rpc tk_teklif_deger_liste / tk_deger_i / tk_deger_onay / tk_deger_duzelt / tk_kayit_bildir.
    Claude değeri olan alan salt-okunur; ⓘ açılmadan Onayla/Düzelt kapalı; Düzelt önce sebep türü + açıklama ister (tk_sebep_hata), sonra yeni değer.
