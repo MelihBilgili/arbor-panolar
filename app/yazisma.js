@@ -55,7 +55,10 @@
    +"#yz .cip{display:inline-block;background:#eef3f8;border:1px solid #cfd8e2;border-radius:10px;padding:1px 8px;margin:4px 4px 0 0;font-size:11.5px}"
    +"#yz-ac{position:fixed;z-index:30002;background:#fff;border:1px solid #b9c8d8;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);max-height:260px;overflow:auto;font:12.5px 'Segoe UI',system-ui,sans-serif}#yz-ac div{padding:5px 10px;cursor:pointer;white-space:nowrap}#yz-ac div.s,#yz-ac div:hover{background:#e7eef6}#yz-ac small{color:#7a8794;margin-left:6px}"
    +"#yz-fab{position:fixed;left:16px;bottom:16px;z-index:9000;font:600 13px 'Segoe UI',system-ui,sans-serif;background:#1f4a73;color:#fff;border:0;border-radius:22px;padding:9px 16px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;display:none}";
+  st.textContent+="#yz [data-metin],#yz .yaz,#yz .ms .gv,#yz .zn [data-liste]{scrollbar-width:thin!important}#yz [data-metin],#yz .ms,#yz [data-imzagos]{user-select:text}";
   (document.head||document.documentElement).appendChild(st);
+  /* YAZISMA-METIN-SEC (15.12.2026, MN): sayfadaki sürükleyerek kaydırma (ARBOR-DRAGSCROLL) yazışma metninde fareyle seçimi engellemesin */
+  window.addEventListener("mousedown",function(e){ var n=e.target; if(n&&n.nodeType!==1) n=n.parentElement; if(n&&n.closest&&n.closest("#yz [data-metin],#yz .ms,#yz [data-imzagos]")) e.stopPropagation(); },true);
   var CUR=null, PARCA=45*1024*1024;
   function boy(n){ n=+n||0; return n>1048576?(n/1048576).toFixed(1)+" MB":n>1024?Math.round(n/1024)+" KB":(n?n+" B":""); }
   async function depoYukle(f,yd,m){ /* tarayıcı → tk-arsiv yazisma/<yd>/giden/ (45 MB parçalar) */
