@@ -11,7 +11,7 @@
   /* SERI-ORTAK (11.12.2026): tüm formlarda seri adlarına Seriler formu ↗ bağlantısı ve ARB_SERI (seri bilgileri) — ortak betik */
   try{ if(!window.ARB_SERI){ var _so=document.createElement("script"); _so.src="../seri_ortak.js?v=261211"; (document.head||document.documentElement).appendChild(_so); } }catch(e){}
   /* FORM-YAZISMA (11.12.2026): müşteri yazışmaları penceresi (ARB_YAZISMA) — ortak betik */
-  try{ if(!window.ARB_YAZISMA){ var _yz=document.createElement("script"); _yz.src="../yazisma.js?v=261215a"; (document.head||document.documentElement).appendChild(_yz); } }catch(e){}
+  try{ if(!window.ARB_YAZISMA){ var _yz=document.createElement("script"); _yz.src="../yazisma.js?v=261215b"; (document.head||document.documentElement).appendChild(_yz); } }catch(e){}
   /* YAZISMA-URETIM-NOTU (14.12.2026): yazışma notları (ARB_YNOT) — Projeler penceresi, Teklif Hazırlama, PGD Hazırlık */
   try{ if(!window.ARB_YNOT){ var _yn=document.createElement("script"); _yn.src="../yazisma_notlari.js?v=261214a"; (document.head||document.documentElement).appendChild(_yn); } }catch(e){}
   var MB="int@arbor.com.tr", t0=Date.now();
