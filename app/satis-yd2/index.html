@@ -225,7 +225,7 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
     <span class="tkgsay" id="tk-gorev-say"></span><!-- TAKIP-GOREV -->
     <span class="msg" id="msg"></span>
     <span class="ydb" id="ydb"><!-- YD-BIRAK-BANT -->
-      <label class="ydb-cip" id="ydm-alan" title="Gönderilen teklif maili: müşteriye gönderdiğiniz teklif mailini Outlook'ta Gönderilmiş Öğeler'den buraya sürükleyin ya da tıklayıp .msg / .eml seçin. Teklif PDF'i tek başına bırakılmaz. Outlook web / Yeni Outlook'ta maili önce kaydedip bırakın.">&#9993; Teklif maili<input type="file" id="ydm-dosya" accept=".msg,.eml" multiple></label>
+      <label class="ydb-cip" id="ydm-alan" style="display:none" title="Gönderilen teklif maili: müşteriye gönderdiğiniz teklif mailini Outlook'ta Gönderilmiş Öğeler'den buraya sürükleyin ya da tıklayıp .msg / .eml seçin. Teklif PDF'i tek başına bırakılmaz. Outlook web / Yeni Outlook'ta maili önce kaydedip bırakın.">&#9993; Teklif maili<input type="file" id="ydm-dosya" accept=".msg,.eml" multiple></label>
       <label class="ydb-cip" id="ydt-alan" title="İlk temas maili: müşterinin size gelen ilk mailini ORİJİNAL hâliyle (Gelen Kutusu'ndan, iletmeden) buraya sürükleyin ya da .msg / .eml seçin. İletilen (FW), yanıtlanan, taslak ya da düzenlenmiş mail geçersizdir. Claude proje satırını açar.">&#128233; İlk temas<input type="file" id="ydt-dosya" accept=".msg,.eml" multiple></label>
       <button type="button" class="ydb-cip" id="ydb-ihale" title="İhale duyurusu: kamu ihalesi için ilk temas maili yerine duyuru bilgilerini girin (ihale linki zorunlu); satır hemen açılır.">&#127963; İhale duyurusu</button>
       <label class="ydb-cip" id="ytt-alan" title="Toplantı transkripti: Teams toplantısının transkriptini (.docx / .vtt) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar.">&#127908; Transkript<input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt"></label>
@@ -250,7 +250,7 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
     <table class="ydm-lst" id="ytt-lst"></table>
   </div>
   <div class="ydb-ov" id="ydb-ov">
-    <div class="ydb-hd" data-hedef="teklif"><b>&#9993; Gönderilen teklif maili</b><span>Müşteriye gönderdiğiniz teklif maili — Outlook'ta <b>Gönderilmiş Öğeler</b>'den. Teklif PDF'i mailin ekinde olmalı.</span></div>
+    <div class="ydb-hd" data-hedef="teklif" style="display:none"><!-- YD-TEKLIF-FORM (15.12.2026, Melih): teklif maili bırakma kapandı; teklif Proje yazışmaları'ndan arşivden seçilerek gönderilir --><b>&#9993; Gönderilen teklif maili</b><span>Müşteriye gönderdiğiniz teklif maili — Outlook'ta <b>Gönderilmiş Öğeler</b>'den. Teklif PDF'i mailin ekinde olmalı.</span></div>
     <div class="ydb-hd" data-hedef="temas"><b>&#128233; İlk temas maili</b><span>Müşterinin size gelen <b>ilk</b> maili — orijinal hâliyle, <b>Gelen Kutusu</b>'ndan. İletilen (FW), yanıtlanan ya da düzenlenen mail geçersizdir. Claude proje satırını açar.</span></div>
     <div class="ydb-hd" data-hedef="transkript"><b>&#127908; Toplantı transkripti</b><span>Teams transkripti (.docx / .vtt). Ardından projeyi ve toplantı türünü seçersiniz; Claude tutanağı hazırlar.</span></div>
   </div>
@@ -592,7 +592,7 @@ function arsIsk(x){ const k=Number(x); return (x==null||!isFinite(k))?null:Strin
 function arsTutar(v,pb){ return v==null?"":Number(v).toLocaleString("tr-TR",{maximumFractionDigits:0})+" "+(pb||""); }
 async function arsAc(key,o){ const KZ=!!(o&&o.kazandik); /* YD-KAZANDIK-ARSIV (08.12.2026, Melih): Kazandık için arşivden teklif seçimi zorunlu, herkes seçer */
   /* YD-ARSIV-CLAUDE (17.11.2026, Melih): arşivden seçim personelde kapalı; Claude, müşteriye giden teklif mailinden ("Claude:" mailine ekli) işler */
-  if(!KZ){ setMsg("Teklif arşivinden seçimi Claude yapar: müşteriye gönderdiğiniz teklif mailini \"Claude:\" konulu bir maile ekleyerek int@arbor.com.tr adresine iletiniz.",false); return; }
+  if(!KZ){ setMsg("Teklifi müşteriye Proje yazışmaları penceresinden, «Teklif» alanında arşivdeki teklifi seçerek gönderiniz; satır kendiliğinden işlenir.",false); return; } /* YD-TEKLIF-FORM */
   const r=getRow(key); if(!r||key==="draft"){ setMsg("Önce satırı kaydedin; arşiv seçimi kayıtlı satırda yapılır.",false); return; }
   /* YD-ARSIV-HERKES (17.11.2026, Melih): arşivi tüm personel açar ve seçer (OBL dahil; ALAN_YASAK yalnız elle girişte) */
   const ov=document.createElement("div");
@@ -674,7 +674,7 @@ function computeAutoTier(r){
 }
 function computeAutoTier0(r){
   if(!rangeFilled(r,1,6)) return 0;
-  if(rangeFilled(r,8,11) && rangeFilled(r,13,17) && (daysAgo(r.teklif_teslim_tarihi)||0)>=0) return 4; /* YD-TESLIM-GELECEK (19.11.2026, Melih): teslim tarihi bugünden ileride iken Teslim Edildi olmaz */ /* BEKLENIYOR-TESLIM (08.10.2026, Melih): Teslim Edildi = Teklif Bekleniyor şartları + 13-18 dolu */
+  if(rangeFilled(r,8,11) && rangeFilled(r,13,17) && (daysAgo(r.teklif_teslim_tarihi)||0)>=0 && (r.net_tutar!=null||(DURUM_SIRA[r.durum]||0)>=4)) return 4; /* YD-TEKLIF-FORM (15.12.2026): Teslim Edildi yalnız formdan teklif gönderilince (tutarı Claude yazar) */ /* YD-TESLIM-GELECEK (19.11.2026, Melih): teslim tarihi bugünden ileride iken Teslim Edildi olmaz */ /* BEKLENIYOR-TESLIM (08.10.2026, Melih): Teslim Edildi = Teklif Bekleniyor şartları + 13-18 dolu */
   if(rangeFilled(r,8,11)) return 3; /* BEKLENIYOR-8-11 (08.10.2026, Melih): Teklif Bekleniyor için 8-11 de dolu olmalı */ /* YD-ONCELIK-YOK: öncelik şartı yok; İncelendi yalnız ilgili kartı eksikse (ILG-ZORUNLU) */
   return 1;
 }

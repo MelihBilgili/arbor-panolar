@@ -3,6 +3,7 @@
    Mail MKB (YD2) / MN (YD1) kendi kutusundan edge musteri-yazisma ile gider (Microsoft Graph); konu etiketi [YDn-id].
    Okuma: tablo tk_yazisma (RLS: satırı görebilen form kullanıcısı). Teklif Hazırlama'da YD seçiliyken sol altta «✉ Proje yazışmaları».
    YAZISMA-EK-BUYUK (13.12.2026, Melih): ek boyut sınırı yok — bilgisayardan seçilen dosya önce tk-arsiv yazisma/<yd>/giden/ altına (45 MB parçalar) yüklenir, edge Graph yükleme oturumuyla ekler (üst sınır Exchange gönderim sınırı).
+   YD-TEKLIF-FORM (15.12.2026, Melih): «Teklif» seçimi — müşteriye teklif yalnız arşivden seçilerek; edge satırı işler.
    YAZISMA-ARSIV-EK: «📁 Arşivden ekle» — teklif arşivi Excel'leri, Pencad raporları, gönderilen teklif PDF'leri, önceki yazışma ekleri, proje dosyaları (edge islem:dosyalar).
    YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) üstte bant + satırda «✉ Cevap bekliyor (n gün)». */
 (function(){
@@ -52,6 +53,7 @@
       +'<label>Konu</label><input data-konu><label>Metin</label><textarea data-metin rows="10"></textarea>'
       +'<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px"><label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-imza checked style="width:auto"> İmza ekle (logolu standart imza; elle imza yazmayınız)</label><span>Dil <select data-dil style="width:auto;padding:2px 4px"><option value="">Otomatik</option><option value="tr">Türkçe</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option></select></span><a href="#" data-imzaon>İmzayı göster</a></div><div data-imzagos style="display:none;border:1px dashed #cfd8e2;border-radius:6px;padding:6px 8px;margin-top:4px;background:#fff;overflow:auto"></div>'
       +'<label>Ekler</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input type="file" data-ek multiple style="flex:1;min-width:200px"><button class="yt" data-arsiv type="button" style="padding:4px 10px">📁 Arşivden ekle</button></div><div data-seckin style="margin-top:4px"></div>'
+      +'<label>Teklif <span style="font-weight:400;color:#5a6b7d">(müşteriye teklif gönderiyorsanız zorunlu)</span></label><select data-teklif><option value="">— Bu mail teklif değil —</option></select><div data-tkbilgi style="font-size:11.5px;color:#5a6b7d;margin-top:2px"></div>'
       +'<div style="display:flex;gap:8px;align-items:center"><button class="btn" data-gonder>Gönder</button><button class="yt" data-yeni style="display:none;margin-top:10px">Yanıt yerine yeni mail</button><span data-msg style="font-size:12px;margin-top:10px"></span></div></div></div></div>';
     document.body.appendChild(bg); document.body.style.overflow="hidden";
     document.addEventListener("keydown",function k(e){ if(e.key==="Escape"){ kapat(); document.removeEventListener("keydown",k); } });
@@ -63,6 +65,17 @@
     if(!d.hazir){ q("[data-uy]").innerHTML='<div class="uy">Gönderme henüz kapalı: Microsoft 365 uygulama kaydı bilgi işlem firmasında bekliyor. Zincir, bağlantı kurulunca dolmaya başlar.</div>'; q("[data-gonder]").disabled=true; }
     await liste(q);
     CUR.arsiv=[];
+    /* YD-TEKLIF-FORM (15.12.2026, Melih): müşteriye teklif yalnız buradan, Teklif arşivinden seçilerek gider; satır kendiliğinden Teklif Teslim Edildi olur */
+    try{ var KR=await rest("satis_yd_akis?blok=eq."+encodeURIComponent(CUR.blok||row.blok||"")+"&select=id,proje,musteri,gelen_tarih"), me=KR.filter(function(x){ return x.id===yd; })[0]||{};
+      var nz=function(x){ return String(x||"").toLocaleLowerCase("tr").replace(/\s+/g," ").trim(); };
+      var ay=KR.filter(function(x){ return nz(x.proje)===nz(me.proje)&&nz(x.musteri)===nz(me.musteri); }), ids=ay.map(function(x){ return x.id; });
+      var gel=ay.map(function(x){ return x.gelen_tarih||""; }).filter(Boolean).sort()[0]||"", yeni=gel>"2026-12-01";
+      var TL=ids.length?await rest("soum_teklif?yd_satir_id=in.("+ids.join(",")+")&or=(gecerli.is.null,gecerli.eq.true)&select=id,olusturma,proje,firma,ref,net_montaj_haric,para_birimi,iskonto,form_yolu,pdf_yolu,depo_yolu&order=olusturma.desc&limit=40"):[];
+      TL=TL.filter(function(t){ return t.net_montaj_haric!=null&&t.iskonto!=null&&(!yeni||t.form_yolu); }); CUR.tl=TL;
+      var sel=q("[data-teklif]"); sel.innerHTML='<option value="">— Bu mail teklif değil —</option>'+TL.map(function(t){ return '<option value="'+t.id+'">#'+t.id+' · '+esc(t.ref||"")+' · '+esc(t.firma||t.proje||"")+' · '+Number(t.net_montaj_haric).toLocaleString("tr-TR",{maximumFractionDigits:0})+' '+esc(t.para_birimi||"EUR")+' · '+new Date(t.olusturma).toLocaleDateString("tr-TR")+(t.form_yolu?"":" · eski şablon")+'</option>'; }).join("");
+      var bil=function(){ var t=TL.filter(function(x){ return String(x.id)===sel.value; })[0], el=q("[data-tkbilgi]");
+        el.innerHTML=!sel.value?(TL.length?"":"Arşivde bu projeye ait gönderilebilir teklif yok"+(yeni?" (01.12.2026'dan sonra gelen projede yalnız Teklif Hazırlama formunda hazırlanan teklifler)":"")+"."):(t&&(t.pdf_yolu||/\.pdf$/i.test(t.depo_yolu||""))?"Teklif PDF'i kendiliğinden eklenecek. Gönderilince satır Teklif Teslim Edildi'ye alınır; tutar ve iskonto arşivden yazılır.":"Bu teklifin PDF'ini (Teklif Hazırlama › PDF) ekleyiniz; PDF'te ref "+esc(t&&t.ref||"")+" aranır. Gönderilince satır Teklif Teslim Edildi'ye alınır."); };
+      sel.onchange=bil; bil(); }catch(e){ console.warn(e); }
     /* YAZISMA-IMZA (14.12.2026): standart imza önizlemesi */
     var imzaGoster=async function(){ var g=q("[data-imzagos]"); if(g.style.display==="none"&&!g.dataset.zorla) return; g.innerHTML="Yükleniyor…"; var r=await fn({islem:"imza",yd:CUR.yd,dil:q("[data-dil]").value||undefined}).catch(function(){ return {}; }); g.innerHTML=r.html||"İmza tanımlı değil."; if(r.dil&&!q("[data-dil]").value) q("[data-dil]").title="Otomatik: "+r.dil.toUpperCase(); };
     q("[data-imzaon]").onclick=function(e){ e.preventDefault(); var g=q("[data-imzagos]"); var ac2=g.style.display==="none"; g.style.display=ac2?"":"none"; this.textContent=ac2?"İmzayı gizle":"İmzayı göster"; if(ac2) imzaGoster(); };
@@ -83,13 +96,14 @@
       var to=q("[data-to]").value.split(/[;,\s]+/).filter(Boolean), cc=q("[data-cc]").value.split(/[;,\s]+/).filter(Boolean);
       if(!to.length){ m.textContent="Alıcı yazın."; return; } if(!q("[data-metin]").value.trim()){ m.textContent="Metin boş."; return; }
       var ekler=CUR.arsiv.map(function(d){ return {ad:d.ad,tip:d.tip||"",bucket:d.bucket,yol:d.yol,parca:d.parca||0}; }), fs=q("[data-ek]").files;
-      var html=esc(q("[data-metin]").value).replace(/\n/g,"<br>");
+      var html=esc(q("[data-metin]").value).replace(/\n/g,"<br>"), tkId=+q("[data-teklif]").value||null, TKRE=/(soum|offre|offer|devis|quotation|quote|teklif|angebot)/i, adlar=ekler.map(function(e){ return e.ad; }).concat([].map.call(fs,function(f){ return f.name; }));
+      if(!tkId&&adlar.some(function(a){ return /\.pdf$/i.test(a)&&TKRE.test(a); })){ m.textContent="Teklif gönderiyorsanız «Teklif» alanından arşivdeki teklifi seçiniz."; return; }
       b.disabled=true; m.style.color="#5a6b7d";
       try{ for(var i=0;i<fs.length;i++) ekler.push(await depoYukle(fs[i],CUR.yd,m)); }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
       m.textContent="Gönderiliyor…";
-      var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit,kisi:kisi(),imza:q("[data-imza]").checked,dil:q("[data-dil]").value||undefined}).catch(function(e){ return {error:String(e)}; });
+      var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit,kisi:kisi(),imza:q("[data-imza]").checked,dil:q("[data-dil]").value||undefined,teklif_id:tkId||undefined}).catch(function(e){ return {error:String(e)}; });
       b.disabled=false; if(!r.ok){ m.style.color="#b40000"; m.textContent=r.hata||r.error||"Gönderilemedi."; return; }
-      m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:""); q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
+      m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:"")+(r.teklif?(r.teklif.hata?" — Satır işlenemedi: "+r.teklif.hata:" — Teklif satıra işlendi ("+Number(r.teklif.net).toLocaleString("tr-TR",{maximumFractionDigits:0})+" "+(r.teklif.pb||"")+(r.teklif.durum?", durum: "+r.teklif.durum:"")+")."):""); q("[data-teklif]").value=""; if(r.teklif&&!r.teklif.hata&&typeof window.ydYenile==="function") try{ window.ydYenile(); }catch(_e){} q("[data-metin]").value=""; q("[data-ek]").value=""; CUR.arsiv=[]; seckinCiz(); CUR.yanit=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; await liste(q);
     };
   }
   var KIS=null;
