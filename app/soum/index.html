@@ -2806,6 +2806,9 @@ async function ozetPdf(){ const uk=GBP(), fr=frTeklif(); if(!uk&&!fr) return nul
     if($("f_par").value){ pg.drawRectangle({x:582,y:PH-129.5,width:103,height:52,color:P.rgb(1,1,1)}); hucre([$("f_par").value],581,686,75.5,130.8,9.5); }
     hucre([tarih],686,784.9,75.5,130.8,9.5); { const t=fN(h.adet||0,0), w=f.widthOfTextAtSize(t,10); pg.drawText(t,{x:247-w,y:PH-152.6,size:10,font:f,color:siyah}); }
     hucre([para(livre-pose)],209.7,292.1,186.2,215.6,10,"r"); hucre([para(pose)],209.7,292.1,215.6,241.9,10,"r"); hucre([para(livre)],209.7,292.1,241.9,268.2,10,"r"); }
+  /* SOUM-OZET-TERMIN (15.12.2026, Melih): şablondaki sabit termin (FR s.2 «10 semaines», UK s.16 «8 weeks») yerine formdaki üretim süresi (Ürün Fiyatlandırma › Termin) */
+  { const u=(String($("f_uretim").value||"").match(/\d{1,2}/)||[""])[0]; if(u){ const [s,x0,x1,y,sz0]=uk?[15,244.6,250.3,452.85,9.2]:[1,304.7,314.1,193.92,8.15], g=d.getPage(s), H2=g.getHeight(), sz=uk&&u.length>1?7.4:sz0, w=f.widthOfTextAtSize(u,sz);
+    g.drawRectangle({x:x0,y:H2-y-1.2,width:x1-x0,height:sz0*0.95,color:P.rgb(1,1,1)}); g.drawText(u,{x:uk?(x0+x1)/2-w/2:x1-0.2-w,y:H2-y,size:sz,font:f,color:siyah}); } }
   return {blob:new Blob([await d.save()],{type:"application/pdf"}),ad}; }
 /* SOUM-261130-MKB19-ONIZLE: gönderilecek PDF'ler ve müşteriye bildirilecek notlar (düzenlenmiş + çeviri) gösterilir, "Gönderimi onaylıyor musunuz?" */
 function gonderOnay(o){ return new Promise(son=>{ const U=[], url=b=>{ const u=URL.createObjectURL(b); U.push(u); return u; }, ov=document.createElement("div");
