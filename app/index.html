@@ -4198,38 +4198,57 @@ function fiySnapNorm(s){
   if(s&&typeof s==="object") return {parametre:s.parametre||null,termin:s.termin||null,ahsap:s.ahsap||null,sinif:s.sinif||null};
   return {parametre:null,termin:null,ahsap:null,sinif:null};
 }
-function fiyDiffListe(onc,yeni,cfg){
-  if(!Array.isArray(onc)) return [];   // önceki yayında bu liste yok → kıyas yapılmaz
-  const out=[], E=new Map(onc.map(r=>[String(r.id),r])), Y=new Map((yeni||[]).map(r=>[String(r.id),r]));
-  Y.forEach((r,id)=>{
-    const e=E.get(id);
-    if(!e){ out.push(`${cfg.on}${fiyV(cfg.ad(r))} — YENİ${cfg.alan.length?" ("+cfg.alan.map(a=>a[1]+": "+fiyV(r[a[0]])).join(" · ")+")":""}`); return; }
-    const d=[];
-    if(fiyV(cfg.ad(e))!==fiyV(cfg.ad(r))) d.push(`Tanım değişti (önceki: ${fiyV(cfg.ad(e))})`);
-    cfg.alan.forEach(a=>{ if(fiyV(e[a[0]])!==fiyV(r[a[0]])) d.push(`${a[1]}: ${fiyV(e[a[0]])} → ${fiyV(r[a[0]])}`); });
-    if(d.length) out.push(`${cfg.on}${fiyV(cfg.ad(r))} — ${d.join(" · ")}`);
-  });
-  E.forEach((e,id)=>{ if(!Y.has(id)) out.push(`${cfg.on}${fiyV(cfg.ad(e))} — ÇIKARILDI`); });
-  return out;
-}
+/* FIYAT-MAIL-SABLON (2026-12-15, Melih): bildirim maili — konu ve ilk cümle en önemli değişiklik (termin varsa termin),
+   Eski/Yeni tabloları, tek rica cümlesi. konu+html fiyat_yayin.bildirim_konu/bildirim_html'e yazılır; edge fiyat-degisiklik-mail oradan okur. */
+const FIY_FORM_URL="https://melihbilgili.github.io/arbor-panolar/app/teklif/";
 function fiyBildirimMetni(onceki,simdi){
-  const o=fiySnapNorm(onceki);
-  const d=[]
-    .concat(fiyDiffListe(o.parametre,simdi.parametre,{on:"",ad:r=>r.baslik,alan:[["fransa_deger","Yurt Dışı 1"],["diger_deger","Yurt Dışı 2"]]}))
-    .concat(fiyDiffListe(o.termin,simdi.termin,{on:"Termin (MVT) · ",ad:r=>((r.bolge||"yd1")==="yd2"?"Yurt Dışı 2 · ":"Yurt Dışı 1 · ")+r.aralik,alan:[["ic_68","68p/78t/78a içeren"],["numune","Numune"],["std_disi","Std. dışı cam"]]}))
-    .concat(fiyDiffListe(o.ahsap,simdi.ahsap,{on:"Ahşap · ",ad:r=>r.ad,alan:[["durum","Durum"],["aciklama","Açıklama"]]}))
-    .concat(fiyDiffListe(o.sinif,simdi.sinif,{on:"Müşteri sınıfı · ",ad:r=>`${FIY_SINIF_AD[r.sinif]||("Sınıf "+r.sinif)} · ${r.ad}`,alan:[]}));
-  const kiyas=Array.isArray(o.parametre)||Array.isArray(o.termin)||Array.isArray(o.ahsap)||Array.isArray(o.sinif);
-  if(!kiyas) return {metin:"Fiyatlandırma kurallarında değişiklik yapılmıştır.\n\n"+FIY_KAPANIS,adet:-1};
-  if(!d.length) return {metin:"Fiyatlandırma kuralları yeniden yayınlanmıştır; önceki yayına göre değişen madde yoktur.\n\n"+FIY_KAPANIS,adet:0};
-  return {metin:"Fiyatlandırma kurallarında aşağıdaki değişiklikler yapılmıştır:\n\n"+d.map(x=>"• "+x).join("\n")+"\n\n"+FIY_KAPANIS,adet:d.length};
+  const o=fiySnapNorm(onceki), BL={yd1:"Yurt Dışı 1",yd2:"Yurt Dışı 2"}, bol=r=>(r&&r.bolge)||"yd1";
+  const hx=v=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const V=v=>{ const t=fiyV(v); return t==="—"?"–":t; }, hf=v=>/^\d+([.,]\d+)?$/.test(V(v))?V(v)+" hafta":V(v);
+  const kiyas=["parametre","termin","ahsap","sinif"].some(k=>Array.isArray(o[k]));
+  if(!kiyas) return {metin:"Fiyatlandırma kurallarında değişiklik yapılmıştır.\n\n"+FIY_KAPANIS,adet:-1,konu:null,html:null};
+  const cift=(a,b)=>{ if(!Array.isArray(a)) return []; const E=new Map(a.map(r=>[String(r.id),r])), Y=new Map((b||[]).map(r=>[String(r.id),r])); return [...new Set([...E.keys(),...Y.keys()])].map(id=>[E.get(id)||null,Y.get(id)||null]); };
+  const T=[], D=[]; /* T: termin satırları {b,ad,e,y}; D: diğer {ad,kisa,b,e,y} */
+  const alt=r=>+((String(r.aralik||"").match(/\d+/)||[0])[0]);
+  const aralikAd=(r,L)=>{ const en=Math.max(...(L||[]).filter(x=>bol(x)===bol(r)).map(alt)); return alt(r)===en?alt(r)+" adet ve üzeri":V(r.aralik); };
+  cift(o.termin,simdi.termin).forEach(([e,y])=>{ const r=y||e, b=bol(r), ad=aralikAd(r,y?simdi.termin:o.termin), g=(x,k)=>x?V(x[k]):"–";
+    const s=["ic_68","std_disi","numune"].map(k=>[g(e,k),g(y,k)]), [a,c,n]=s;
+    if(a[0]===c[0]&&a[1]===c[1]){ if(a[0]!==a[1]) T.push({b,ad,e:a[0],y:a[1]}); }
+    else { if(a[0]!==a[1]) T.push({b,ad:ad+" (68p, 78t, 78a içeren)",e:a[0],y:a[1]}); if(c[0]!==c[1]) T.push({b,ad:ad+" (68p, 78t, 78a içermeyen)",e:c[0],y:c[1]}); }
+    if(n[0]!==n[1]) T.push({b,ad:ad+" (numune)",e:n[0],y:n[1]});
+    if(e&&y&&V(e.aralik)!==V(y.aralik)) D.push({ad:"Termin adet aralığı, "+BL[b],kisa:"Termin adet aralığı",b,e:V(e.aralik),y:V(y.aralik)}); });
+  const yz=(r,v)=>{ const t=V(v); return /iskonto|buyukluk|renovasyon|montaj|duvar_disi|ihracat/.test(r.anahtar||"")&&/^\d+([.,]\d+)?$/.test(t)?"%"+t:t; };
+  cift(o.parametre,simdi.parametre).forEach(([e,y])=>{ const r=y||e, ad=V(r.baslik).replace(/^>\s*/,"").replace(/ için Proje büyüklüğü sürşarjı$/," proje büyüklüğü sürşarjı");
+    if(e&&y&&V(e.baslik)!==V(y.baslik)) D.push({ad:"Tanım",kisa:"Tanım",b:null,e:V(e.baslik),y:V(y.baslik)});
+    [["fransa_deger","yd1"],["diger_deger","yd2"]].forEach(([k,b])=>{ const a=e?yz(r,e[k]):"–", c=y?yz(r,y[k]):"–"; if(a!==c) D.push({ad:ad+", "+BL[b],kisa:ad,b,e:a,y:c}); }); });
+  cift(o.ahsap,simdi.ahsap).forEach(([e,y])=>{ const r=y||e; [["durum","temin durumu"],["aciklama","açıklama"]].forEach(([k,t])=>{ const a=e?V(e[k]):"–", c=y?V(y[k]):"–"; if(a!==c) D.push({ad:"Ahşap "+V(r.ad)+", "+t,kisa:"Ahşap "+V(r.ad)+" "+t,b:null,e:a,y:c}); }); });
+  { const sn=r=>FIY_SINIF_AD[r.sinif]||("Sınıf "+r.sinif), cik=[], gir=[]; /* listeden çıkıp başka sınıfa eklenen müşteri tek satır */
+    const ek=(ad,e,y)=>D.push({ad:"Müşteri: "+ad,kisa:ad+" müşteri sınıfı",b:null,e,y});
+    cift(o.sinif,simdi.sinif).forEach(([e,y])=>{ if(!e) gir.push(y); else if(!y) cik.push(e); else { if(V(e.ad)!==V(y.ad)) D.push({ad:"Müşteri adı",kisa:"Müşteri adı",b:null,e:V(e.ad),y:V(y.ad)}); if(String(e.sinif)!==String(y.sinif)) ek(V(y.ad),sn(e),sn(y)); } });
+    gir.forEach(y=>{ const i=cik.findIndex(e=>V(e.ad).toLocaleLowerCase("tr")===V(y.ad).toLocaleLowerCase("tr")); const e=i>=0?cik.splice(i,1)[0]:null; if(!e||String(e.sinif)!==String(y.sinif)) ek(V(y.ad),e?sn(e):"–",sn(y)); });
+    cik.forEach(e=>ek(V(e.ad),sn(e),"Listeden çıkarıldı")); }
+  const adet=T.length+D.length;
+  if(!adet) return {metin:"Fiyatlandırma kuralları yeniden yayınlanmıştır; önceki yayına göre değişen madde yoktur.\n\n"+FIY_KAPANIS,adet:0,konu:null,html:null};
+  let konu, bas; const say=v=>parseFloat(String(v).replace(",","."));
+  if(T.length){ const bl=[...new Set(T.map(t=>t.b))].sort(), t=T[0], tek=T.length===1&&say(t.e)>0&&say(t.y)>0;
+    if(tek){ const yon=say(t.y)>say(t.e)?"çıktı":"indi"; konu=`Termin ${t.y} haftaya ${yon} – ${BL[t.b]}`; bas=`${BL[t.b]}'de ${t.ad} için termin ${t.e} haftadan ${t.y} haftaya ${yon}.`; }
+    else { konu="Termin değişti – "+bl.map(b=>BL[b]).join(", "); bas=bl.map(b=>BL[b]).join(" ve ")+"'de termin değişti."; } }
+  else { const d=D[0]; if(D.length===1){ konu=d.kisa+" değişti"+(d.b?" – "+BL[d.b]:""); bas=`${d.ad}: ${d.e} yerine ${d.y}.`; } else { konu="Fiyatlandırma kuralları değişti"; bas=`Fiyatlandırma kurallarında ${D.length} değişiklik yapıldı.`; } }
+  const not=T.length?"Süre fabrikadan çıkışa kadardır; transit ayrıca eklenir. Henüz göndermediğiniz tekliflerin PDF'ini formdan yeniden oluşturmanızı rica ederim.":"";
+  const td='style="border:1px solid #cdd6df;padding:5px 10px;text-align:left"', tablo=(b,L)=>`<table style="border-collapse:collapse;margin:6px 0 14px"><tr style="background:#eef2f6"><th ${td}>${hx(b)}</th><th ${td}>Eski</th><th ${td}>Yeni</th></tr>`+L.map(x=>`<tr><td ${td}>${hx(x[0])}</td><td ${td}>${hx(x[1])}</td><td ${td}><b>${hx(x[2])}</b></td></tr>`).join("")+"</table>";
+  const TB=["yd1","yd2"].map(b=>[BL[b],T.filter(t=>t.b===b).map(t=>[t.ad,hf(t.e),hf(t.y)])]).filter(x=>x[1].length), DL=D.map(d=>[d.ad,d.e,d.y]);
+  const html=`<p><b>${hx(bas)}</b></p>`+TB.map(x=>tablo(x[0],x[1])).join("")+(not?`<p>${hx(not)}</p>`:"")
+    +(DL.length?(T.length?"<p><b>Diğer değişiklikler</b></p>":"")+tablo("Konu",DL):"")+`<p>Güncel tablo: <a href="${FIY_FORM_URL}">Ürün Fiyatlandırma formu</a></p><p>Melih Bilgili</p>`;
+  const yaz=L=>L.map(x=>"• "+x[0]+": "+x[1]+" → "+x[2]).join("\n");
+  const metin=[bas].concat(TB.map(x=>x[0]+"\n"+yaz(x[1])),not?[not]:[],DL.length?[(T.length?"Diğer değişiklikler\n":"")+yaz(DL)]:[],["Güncel tablo: "+FIY_FORM_URL,"Melih Bilgili"]).join("\n\n");
+  return {metin,adet,konu,html};
 }
 /* FIYAT-OTO-BILDIRIM (2026-10-07): GUNCELLE yayindan hemen sonra fiyat-degisiklik-mail edge fn'ini
    cagirir (arbor-mail -> Outlook int@). Basariliysa bildirim_beklemede=false; hata olursa beklemede kalir,
    panodaki BILDIRIMI GONDER dugmesiyle tekrar denenir. metin=null -> fiyat_yayin.bildirim_metni kullanilir. */
 async function fiyBildirimGonder(metin){
   try{
-    const {data,error}=await sb.functions.invoke("fiyat-degisiklik-mail",{body:metin?{metin}:{}});
+    const {data,error}=await sb.functions.invoke("fiyat-degisiklik-mail",{body:{}}); /* FIYAT-MAIL-SABLON: konu/html/metin fiyat_yayin'dan */
     if(error||!data||!data.ok) return {ok:false,hata:(error&&error.message)||(data&&data.error)||"bilinmeyen hata"};
     const u=await sb.from("fiyat_yayin").update({bildirim_beklemede:false}).eq("id",1);
     if(u.error) return {ok:true,adet:data.gonderilen,hata:u.error.message};
@@ -4253,11 +4272,11 @@ async function fiyGuncelle(){
                ahsap:(aa&&!aa.error)?(aa.data||[]):[],
                sinif:(mm&&!mm.error)?(mm.data||[]):[]};
   const onceki=((yy.data&&yy.data[0])||{}).snapshot;
-  const {metin}=fiyBildirimMetni(onceki,simdi);
-  if(!confirm("Fiyatlandırma değerleri yayınlanacak ve aşağıdaki bilgi maili fiyat bildirim listesindeki alıcılara gönderilecek (int@arbor.com.tr Outlook):\n\n"+metin+"\n\nOnaylıyor musunuz?")) return;
+  const {metin,konu,html}=fiyBildirimMetni(onceki,simdi);
+  if(!confirm("Fiyatlandırma değerleri yayınlanacak ve aşağıdaki bilgi maili fiyat bildirim listesindeki alıcılara gönderilecek (int@arbor.com.tr Outlook):\n\n"+(konu?"Konu: Claude: "+konu+"\n\n":"")+metin+"\n\nOnaylıyor musunuz?")) return;
   btn.disabled=true; btn.textContent="Yayınlanıyor…";
   // Yayınla + bildirim beklemeye al (asıl gönderim Outlook üzerinden yapılır — Resend dış gönderim yapmıyor)
-  const {error}=await sb.from("fiyat_yayin").update({ yayin_at:new Date().toISOString(), snapshot:simdi, bildirim_beklemede:true, bildirim_metni:metin }).eq("id",1);
+  const {error}=await sb.from("fiyat_yayin").update({ yayin_at:new Date().toISOString(), snapshot:simdi, bildirim_beklemede:true, bildirim_metni:metin, bildirim_konu:konu, bildirim_html:html }).eq("id",1);
   btn.disabled=false; btn.textContent="GÜNCELLE";
   if(error){ alert("Hata: "+error.message); return; }
   btn.disabled=true; btn.textContent="Mail gönderiliyor…";
