@@ -223,6 +223,7 @@ async function sharepoint(url: string): Promise<Liste> {
   if (/link has expired|set to expire/i.test(govde)) throw new Error("sharepoint: bağlantının süresi dolmuş");
   if (/login\.microsoftonline\.com|\/_forms\//i.test(u)) throw new Error("sharepoint: oturum istiyor (kişiye özel paylaşım)");
   const x = new URL(u); const id = x.searchParams.get("id");
+  if ((!id || !id.startsWith("/")) && /verif|passcode|one-time|security code|doğrula|identit|txtTOAAEmail|guestemail/i.test(govde)) throw new Error("sharepoint: oturum istiyor (davet edilen kişinin e-posta koduyla açılıyor)");
   if (!id || !id.startsWith("/")) throw new Error("sharepoint: klasör açılamadı (" + durum + " " + x.pathname.slice(-60) + ")");
   const web = x.origin + x.pathname.replace(/\/_layouts\/.*$/i, "").replace(/\/(Documents|Shared Documents)\/.*$/i, "");
   const h = { "User-Agent": UA, Accept: "application/json;odata=nometadata", Cookie: [...cerez].map(([a, b]) => a + "=" + b).join("; ") };
@@ -263,11 +264,36 @@ async function hataYaz(srv: any, url: string, birak: number | null, hata: string
 }
 async function cozuldu(srv: any, url: string) { try { await srv.from("tk_link_hata").update({ cozuldu_at: new Date().toISOString() }).eq("url", url).is("cozuldu_at", null); } catch (_) { /* */ } }
 
+// Büyük klasör zip'i (Dropbox) belleğe alınmadan 45 MB parçalarla depoya yazılır; zip'i `tk-od` (TK-OD-ZIP) açar.
+const PARCA = 45 * 1024 * 1024;
+async function akisZip(srv: any, s: any, is_id: number, url: string, deneme = false) {
+  const x = new URL(sarmalAc(url)); x.searchParams.set("dl", "1");
+  const r = await fetch(x.toString(), { headers: { "User-Agent": UA }, redirect: "follow" });
+  if (!r.ok || !r.body) throw new Error("dropbox: GET " + r.status + (r.status === 404 || r.status === 410 ? " (bağlantı silinmiş ya da süresi dolmuş)" : ""));
+  if ((r.headers.get("content-type") || "").includes("text/html")) { await r.body.cancel(); throw new Error("dropbox: dosya yerine sayfa döndü"); }
+  const ad = adBul(r, url) || "dropbox.zip"; const yol = `${s.blok}/${s.satir_id}/is${is_id}/${guvenliAd(ad)}`;
+  let tampon = new Uint8Array(PARCA), dolu = 0, no = 0, toplam = 0;
+  const yaz = async (hedef: string) => { const u = await srv.storage.from("tk-arsiv").upload(hedef, tampon.subarray(0, dolu), { upsert: true, contentType: "application/octet-stream" }); if (u.error) throw new Error("depo: " + u.error.message); dolu = 0; };
+  const rd = r.body.getReader();
+  while (true) {
+    const { value, done } = await rd.read(); if (done) break;
+    let v = value; toplam += v.length;
+    while (dolu + v.length >= PARCA) { const k = PARCA - dolu; tampon.set(v.subarray(0, k), dolu); dolu = PARCA; await yaz(`${yol}.p${no++}`); v = v.subarray(k); }
+    if (v.length) { tampon.set(v, dolu); dolu += v.length; }
+  }
+  const parca = no > 0 ? (dolu > 0 ? no + 1 : no) : 0;
+  if (dolu > 0) await yaz(parca ? `${yol}.p${no}` : yol);
+  if (!toplam) throw new Error("dropbox: boş yanıt");
+  if (deneme) { const sil = parca ? Array.from({ length: parca }, (_, i) => `${yol}.p${i}`) : [yol]; await srv.storage.from("tk-arsiv").remove(sil); return { ad, boyut: toplam, parca, deneme: true }; }
+  const { error } = await srv.from("tk_musteri_dosya").upsert({ satir_id: s.satir_id, birak_id: null, kaynak: "temas_link", dosya_adi: ad, dosya_yolu: yol, boyut: toplam, parca, tip: (ad.split(".").pop() || "").toLowerCase(), sinif: "diger", yukleyen: "claude" }, { onConflict: "dosya_yolu" });
+  return { id: 0, satir_id: s.satir_id, tur: "dropbox-akis", toplam: 1, indirilen: 1, kalan: 0, sonuc: [{ ad, boyut: toplam, hata: error?.message }] };
+}
 async function indir(srv: any, id: number, url: string, butceMb: number, adet: number, metinMb: number, is?: { satir_id: number; is_id: number }) {
   let s: any;
   if (is) { const { data: a } = await srv.from("satis_yd_akis").select("id,blok").eq("id", is.satir_id).maybeSingle(); s = a ? { id: null, blok: a.blok, satir_id: a.id } : null; }
   else ({ data: s } = await srv.from("yd_mail_birak").select("id,blok,satir_id").eq("id", id).maybeSingle());
   if (!s) return { id, hata: "kayıt yok" };
+  if (is && /dropbox\.com\/(scl\/fo|sh)\//i.test(sarmalAc(url))) { try { return await akisZip(srv, s, is.is_id, url); } catch (e) { return { id, url, hata: String((e as Error).message) }; } }
   let l: Liste;
   try { l = await listele(url); } catch (e) { const h = String((e as Error).message); if (!is) await hataYaz(srv, url, id, h); return { id, url, hata: h }; }
   await cozuldu(srv, url);
@@ -346,6 +372,7 @@ Deno.serve(async (req) => {
         hata: kotu.length ? (kotu.length + " dosya inmedi: " + kotu.slice(0, 3).map((y: any) => y.ad + " (" + y.hata + ")").join("; ")).slice(0, 400) : null });
       return json({ is: k2.id, durum, toplam: x.toplam, inen: iyi, kalan: x.kalan });
     }
+    if (b.islem === "akis_test") return json(await akisZip(srv, { blok: "TEST", satir_id: 0 }, Date.now(), String(b.url), true)); // indirir, ölçer, siler; kayıt açmaz
     if (b.islem === "ayikla") return json({ baglantilar: paylasimlar(String(b.metin || "")) });
     if (!b.id) { const l = await listele(String(b.url)); return json({ tur: l.tur, toplam: l.dosyalar.length, mb: Math.round(l.dosyalar.reduce((a, d) => a + d.boyut, 0) / 1048576), dosyalar: l.dosyalar.map((d) => ({ yol: d.yol, boyut: d.boyut })) }); }
     return json(await indir(srv, Number(b.id), String(b.url), Number(b.butce_mb) || 20, Number(b.adet) || 6, Number(b.metin_mb) || 4));
