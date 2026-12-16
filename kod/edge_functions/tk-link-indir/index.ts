@@ -73,7 +73,7 @@ const PAYLASIM = [
   /\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/,               // Nextcloud / ownCloud / j-doc
   /dropbox\.com\/(?:s|scl|sh)\//i, /drive\.google\.com\/(?:file\/d|drive\/folders|open)/i, /docs\.google\.com\//i,
   /1drv\.ms\//i, /onedrive\.live\.com\//i, /sharepoint\.com\/:[a-z]:\//i,
-  /wetransfer\.com\/downloads\//i, /we\.tl\//i, /box\.com\/s\//i, /swisstransfer\.com\/d\//i, /fromsmash\.com\//i, /filemail\.com\/d\//i,
+  /wetransfer\.com\/downloads\//i, /we\.tl\//i, /box\.com\/s\//i, /swisstransfer\.com\/d\//i, /fromsmash\.com\//i, /\/VMPSatellite\/public\/company\/project\//i, /filemail\.com\/d\//i,
   /\.(pdf|zip|xlsx?|dwg|dxf|rar|7z)(\?|$)/i,
 ];
 const HARIC = /signature\.|arborfenetres|arbor\.com\.tr|holzfenster|arborwindows|linkedin|facebook|instagram|twitter|youtube|google\.com\/maps|mailto:/i;
@@ -241,8 +241,26 @@ async function sharepoint(url: string): Promise<Liste> {
   if (!dosyalar.length) throw new Error("sharepoint: klasör boş");
   return { tur: "sharepoint", dosyalar };
 }
+// COSINEX (16.12.2026): Alman kamu ihale portalları (vergabe-westfalen.de vb., «VMPSatellite») herkese açık ihale dokümanlarını girişsiz listeler.
+async function cosinex(url: string): Promise<Liste> {
+  const kok = url.match(/^(https?:\/\/[^/]+\/VMPSatellite\/public\/company\/project\/[A-Z0-9]+\/)/i)?.[1];
+  if (!kok) throw new Error("ihale portalı: adres tanınmadı");
+  const r = await fetch(kok + "de/documents", { headers: { "User-Agent": UA } });
+  if (!r.ok) throw new Error("ihale portalı: GET " + r.status + (r.status === 404 ? " (ihale kaldırılmış)" : ""));
+  const h = await r.text(); const cerez = ((r.headers as any).getSetCookie?.() || []).map((c: string) => c.split(";")[0]).join("; ");
+  const dosyalar: Dosya[] = []; const gor = new Set<string>();
+  for (const m of h.matchAll(/href="\.\/(documents\/(?!archive|preview)([A-Za-z]+)\/([^";?]+))/g)) {
+    if (gor.has(m[1])) continue; gor.add(m[1]);
+    let ad = m[3].replace(/\+/g, " "); for (let i = 0; i < 2; i++) try { ad = decodeURIComponent(ad); } catch (_) { /* */ }
+    dosyalar.push({ yol: m[2] + "/" + ad, boyut: 0, al: async () => (await getBuf(kok + "de/" + m[1], { Cookie: cerez })).buf });
+  }
+  if (!dosyalar.length) throw new Error("ihale portalı: sayfada doküman yok (ihale kapanmış ya da giriş istiyor)");
+  const sira = (y: string) => /^serviceDescription/.test(y) ? 0 : /\bLV|Leistungsverz/i.test(y) ? 0 : 1;
+  return { tur: "cosinex", dosyalar: dosyalar.sort((a, b) => sira(a.yol) - sira(b.yol)) };
+}
 async function listele(url0: string): Promise<Liste> {
   const url = sarmalAc(url0);
+  if (/\/VMPSatellite\/public\//i.test(url)) return cosinex(url);
   if (/\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/.test(url) && !/dropbox|box\.com|sharepoint\.com/i.test(url)) return nextcloud(url);
   if (/dropbox\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("dl", "1"); return tekDosya(x.toString(), "dropbox"); }
   const gd = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
@@ -273,7 +291,9 @@ async function akisZip(srv: any, s: any, is_id: number, url: string, deneme = fa
   if ((r.headers.get("content-type") || "").includes("text/html")) { await r.body.cancel(); throw new Error("dropbox: dosya yerine sayfa döndü"); }
   const ad = adBul(r, url) || "dropbox.zip"; const yol = `${s.blok}/${s.satir_id}/is${is_id}/${guvenliAd(ad)}`;
   let tampon = new Uint8Array(PARCA), dolu = 0, no = 0, toplam = 0;
-  const yaz = async (hedef: string) => { const u = await srv.storage.from("tk-arsiv").upload(hedef, tampon.subarray(0, dolu), { upsert: true, contentType: "application/octet-stream" }); if (u.error) throw new Error("depo: " + u.error.message); dolu = 0; };
+  const yaz = async (hedef: string) => { // supabase-js yüklemesi 45 MB'ı birkaç kez kopyalayıp bellek sınırını aşıyordu: ham istek
+    const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; const u = await fetch(`${Deno.env.get("SUPABASE_URL")}/storage/v1/object/tk-arsiv/${hedef}`, { method: "POST", headers: { Authorization: "Bearer " + k, apikey: k, "x-upsert": "true", "Content-Type": "application/octet-stream" }, body: tampon.subarray(0, dolu) });
+    if (!u.ok) throw new Error("depo: " + u.status + " " + (await u.text()).slice(0, 120)); else await u.body?.cancel(); dolu = 0; };
   const rd = r.body.getReader();
   while (true) {
     const { value, done } = await rd.read(); if (done) break;
