@@ -199,7 +199,10 @@ async function smash(url: string): Promise<Liste> {
     if (!p.next || p.next === start) break;
     start = String(p.next);
   }
-  if (!dosyalar.length) throw new Error("smash: dosya listesi boş");
+  if (!dosyalar.length) {
+    const son = t.availabilityEndDate ? String(t.availabilityEndDate) : "";
+    throw new Error(son && Date.parse(son) < Date.now() ? "smash: bağlantının süresi " + son + " tarihinde dolmuş" : "smash: dosya listesi boş (durum " + (t.status || "?") + (son ? ", geçerlilik " + son : "") + ")");
+  }
   if (t.filesNumber && dosyalar.length < t.filesNumber) throw new Error(`smash: ${t.filesNumber} dosyanın ${dosyalar.length} tanesi listelendi`);
   return { tur: "smash", dosyalar };
 }
