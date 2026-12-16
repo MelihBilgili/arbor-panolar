@@ -220,7 +220,7 @@ async function sharepoint(url: string): Promise<Liste> {
     if (r.status >= 300 && r.status < 400 && l) { await r.body?.cancel(); u = new URL(l, u).toString(); if (/login\.microsoftonline\.com|\/_forms\/|AccessDenied/i.test(u)) break; continue; }
     govde = await r.text(); break;
   }
-  if (/link has expired|set to expire/i.test(govde)) throw new Error("sharepoint: bağlantının süresi dolmuş");
+  if (/link has expired|set to expire|lien a expiré|lien a expir&|abgelaufen|ha caducado|è scaduto|süresi dol/i.test(govde)) throw new Error("sharepoint: bağlantının süresi dolmuş");
   if (/login\.microsoftonline\.com|\/_forms\//i.test(u)) throw new Error("sharepoint: oturum istiyor (kişiye özel paylaşım)");
   const x = new URL(u); const id = x.searchParams.get("id");
   if ((!id || !id.startsWith("/")) && /verif|passcode|one-time|security code|doğrula|identit|txtTOAAEmail|guestemail/i.test(govde)) throw new Error("sharepoint: oturum istiyor (davet edilen kişinin e-posta koduyla açılıyor)");
