@@ -1,0 +1,294 @@
+// TK-LINK (07.12.2026, Melih): ilk temas mailindeki doküman PAYLAŞIM BAĞLANTISINDAKİ dosyaları
+// tk-arsiv/<blok>/<satir>/<birak>/<yol> deposuna indirir, tk_musteri_dosya'ya yazar (kaynak 'temas_link').
+// PDF metni yalnız metin belgelerinde (CCTP, MEX/carnet, notice, tableau, DPGF) ve ≤ metin_mb (vars. 4) çıkarılır.
+// xlsx/xls/csv: her sayfa CSV olarak metin'e (en çok 1 M karakter).
+// TK-LINK-COKLU (15.12.2026, Melih «#294: indirme aracını bu ve bundan sonraki bağlantı türlerine göre düzelt»):
+//   * urldefense / safelinks sarmalı açılır;
+//   * Nextcloud ailesi (j-doc/LegendreBox dahil): eski /public.php/webdav (token Basic) → olmazsa yeni /public.php/dav/files/<token>/ (NC 29+),
+//     Depth infinity reddedilirse klasörler tek tek (Depth 1) gezilir; o da olmazsa /s/<token>/download zip'i açılır;
+//   * Dropbox (dl=1), Google Drive (uc?export=download), OneDrive/SharePoint (download=1), WeTransfer (v4 API), Smash (misafir oturumu, 16.12.2026), doğrudan dosya bağlantısı;
+//   * zip içeriği açılır (fflate); bilinmeyen/başarısız tür `tk_link_hata`'ya yazılır → «Teklif otomasyonu takip» görevi o tür için
+//     buraya yeni bir adaptör ekleyip yeniden dener (kural TK-LINK-ADAPTOR).
+// Yetki: x-denetle (sistem_anahtar 'dokuman_denetle').
+// Girdi: {url} → liste | {id, url, butce_mb?, adet?} → indirilmemişleri indirir | {id, islem:'govde'} → bırakmanın gövdesindeki tüm bağlantılar
+//        {islem:'tara'} → son temas bırakmalarının gövdesindeki bağlantılar | {islem:'metin', dosya_id} → metni yeniden çıkarır.
+import { createClient } from "npm:@supabase/supabase-js@2";
+import { unzipSync } from "npm:fflate@0.8.2";
+const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+function temiz(s: unknown): string {
+  return String(s ?? "").replace(/\u0000/g, "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/g, "").replace(/(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "$1");
+}
+function guvenliAd(s: string) { return s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 120); }
+async function pdfMetin(buf: Uint8Array): Promise<string> {
+  try {
+    const { extractText, getDocumentProxy } = await import("npm:unpdf@0.12.1");
+    const pdf = await getDocumentProxy(buf);
+    const { text } = await extractText(pdf, { mergePages: false });
+    return (Array.isArray(text) ? text.map((t: string, i: number) => "--- sayfa " + (i + 1) + " ---\n" + t).join("\n") : String(text || ""));
+  } catch (_) { return ""; }
+}
+async function tabloMetin(buf: Uint8Array): Promise<string> {
+  try {
+    const mod: any = await import("npm:xlsx@0.18.5");
+    const X = mod?.default ?? mod;
+    const wb = X.read(buf, { type: "array" });
+    return wb.SheetNames.map((n: string) => "===== " + n + " =====\n" + X.utils.sheet_to_csv(wb.Sheets[n], { FS: " | ", blankrows: false }).split("\n").map((l: string) => l.replace(/( \| )+$/, "")).join("\n")).join("\n");
+  } catch (_) { return ""; }
+}
+function sinif(ad: string) {
+  const a = ad.toLowerCase();
+  const son = a.split("/").pop() || a;
+  if (/\.(jpe?g|png|heic|webp)$/.test(son)) return "foto";
+  if (/dpgf|bpu|devis|metr|quantit|leistungsverzeichnis|\blv\b|tableau|carnet des menuiseries|\bmex ?\d/.test(son)) return "dpgf";
+  if (/cctp|cahier|spec|ausschreibung/.test(son)) return "cctp";
+  if (/fabrication|werkplan|production/.test(son)) return "uretim_cizimi";
+  if (/plan|facade|façade|coupe|elevation|élévation|ansicht|grundriss|det\d|detail|détail|pers|vue|\.dwg$|\.dxf$/.test(son)) return "plan";
+  if (/\.(xlsx?|csv)$/.test(son)) return "dpgf";
+  return "diger";
+}
+async function metinCikar(ad: string, veri: Uint8Array, metinMb: number) {
+  const tip = (ad.split(".").pop() || "").toLowerCase();
+  const sn = sinif(ad);
+  if (tip === "pdf" && (sn === "cctp" || sn === "dpgf" || sn === "diger") && veri.length <= metinMb * 1048576) return temiz(await pdfMetin(veri)).slice(0, 200000);
+  if ((tip === "xlsx" || tip === "xls" || tip === "csv") && veri.length <= 15 * 1048576) return temiz(await tabloMetin(veri)).slice(0, 1000000);
+  return "";
+}
+const SISTEM = /(^|\/)(thumbs\.db|\.ds_store|desktop\.ini|__macosx\/.*)$/i;
+
+// ---------- bağlantı ayıklama ----------
+function sarmalAc(u: string): string {
+  let x = u.trim();
+  const ud = x.match(/urldefense\.com\/v3\/__(.+?)__;/i);
+  if (ud) x = ud[1].replace(/^(https?):\/(?!\/)/i, "$1://");
+  const sl = x.match(/safelinks\.protection\.outlook\.com\/\?url=([^&]+)/i);
+  if (sl) x = decodeURIComponent(sl[1]);
+  return x.replace(/[.,;:]+$/, "");
+}
+const PAYLASIM = [
+  /\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/,               // Nextcloud / ownCloud / j-doc
+  /dropbox\.com\/(?:s|scl|sh)\//i, /drive\.google\.com\/(?:file\/d|drive\/folders|open)/i, /docs\.google\.com\//i,
+  /1drv\.ms\//i, /onedrive\.live\.com\//i, /sharepoint\.com\/:[a-z]:\//i,
+  /wetransfer\.com\/downloads\//i, /we\.tl\//i, /box\.com\/s\//i, /swisstransfer\.com\/d\//i, /fromsmash\.com\//i, /filemail\.com\/d\//i,
+  /\.(pdf|zip|xlsx?|dwg|dxf|rar|7z)(\?|$)/i,
+];
+const HARIC = /signature\.|arborfenetres|arbor\.com\.tr|holzfenster|arborwindows|linkedin|facebook|instagram|twitter|youtube|google\.com\/maps|mailto:/i;
+function paylasimlar(metin: string): string[] {
+  const ham = (metin || "").match(/https?:\/\/[^\s<>"')\]]+/g) || [];
+  const out = new Set<string>();
+  for (const h of ham) {
+    const u = sarmalAc(h);
+    if (HARIC.test(u)) continue;
+    if (PAYLASIM.some((r) => r.test(u))) {
+      const nc = u.match(/^(https?:\/\/[^\s]+?\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40})/);
+      out.add(nc ? nc[1] : u);
+    }
+  }
+  return [...out];
+}
+
+// ---------- adaptörler ----------
+type Dosya = { yol: string; boyut: number; al: () => Promise<Uint8Array> };
+type Liste = { tur: string; dosyalar: Dosya[] };
+async function getBuf(url: string, h: Record<string, string> = {}) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, ...h }, redirect: "follow" });
+  if (!r.ok) throw new Error("GET " + r.status);
+  return { r, buf: new Uint8Array(await r.arrayBuffer()) };
+}
+function adBul(r: Response, url: string) {
+  const cd = r.headers.get("content-disposition") || "";
+  const m = cd.match(/filename\*=UTF-8''([^;]+)/i) || cd.match(/filename="?([^";]+)"?/i);
+  if (m) return decodeURIComponent(m[1]);
+  return decodeURIComponent((new URL(r.url || url).pathname.split("/").pop() || "dosya").replace(/\+/g, " "));
+}
+function zipAc(buf: Uint8Array, onek = ""): Dosya[] {
+  const z = unzipSync(buf);
+  return Object.entries(z).filter(([n, d]) => !n.endsWith("/") && d.length && !SISTEM.test(n))
+    .map(([n, d]) => ({ yol: onek + n, boyut: d.length, al: async () => d as Uint8Array }));
+}
+async function tekDosya(url: string, tur: string, h: Record<string, string> = {}): Promise<Liste> {
+  const { r, buf } = await getBuf(url, h);
+  const ct = (r.headers.get("content-type") || "").toLowerCase();
+  if (ct.includes("text/html")) throw new Error(tur + ": dosya yerine sayfa döndü");
+  const ad = adBul(r, url);
+  if (/\.zip$/i.test(ad) || ct.includes("zip")) return { tur, dosyalar: zipAc(buf) };
+  return { tur, dosyalar: [{ yol: ad, boyut: buf.length, al: async () => buf }] };
+}
+function davParse(t: string, kokYol: string) {
+  const out: { yol: string; boyut: number; klasor: boolean }[] = [];
+  for (const blk of t.split(/<d:response>/i).slice(1)) {
+    const h = blk.match(/<d:href>([^<]+)<\/d:href>/i);
+    if (!h) continue;
+    const href = decodeURIComponent(h[1]);
+    const i = href.indexOf(kokYol);
+    const yol = i >= 0 ? href.slice(i + kokYol.length) : href;
+    const klasor = /<d:collection\s*\/>/i.test(blk) || yol.endsWith("/");
+    const l = blk.match(/<d:getcontentlength>(\d+)<\/d:getcontentlength>/i);
+    out.push({ yol, boyut: l ? Number(l[1]) : 0, klasor });
+  }
+  return out;
+}
+async function nextcloud(url: string): Promise<Liste> {
+  const m = url.match(/^(https?:\/\/[^/]+)(.*?)\/(?:index\.php\/)?s\/([A-Za-z0-9]+)/);
+  if (!m) throw new Error("desteklenmeyen bağlantı");
+  const kok = m[1] + m[2], token = m[3];
+  const denemeler = [
+    { tur: "nextcloud-webdav", base: `${kok}/public.php/webdav/`, kokYol: "/public.php/webdav/", h: { Authorization: "Basic " + btoa(token + ":"), "X-Requested-With": "XMLHttpRequest" } },
+    { tur: "nextcloud-dav", base: `${kok}/public.php/dav/files/${token}/`, kokYol: `/public.php/dav/files/${token}/`, h: { "X-Requested-With": "XMLHttpRequest" } as Record<string, string> },
+  ];
+  const hatalar: string[] = [];
+  for (const d of denemeler) {
+    try {
+      const prop = async (yol: string, depth: string) => {
+        const r = await fetch(d.base + yol.split("/").map(encodeURIComponent).join("/"), { method: "PROPFIND", headers: { "User-Agent": UA, Depth: depth, ...d.h } });
+        if (!r.ok) throw new Error("PROPFIND " + r.status);
+        return davParse(await r.text(), d.kokYol);
+      };
+      let girdi: { yol: string; boyut: number; klasor: boolean }[] = [];
+      try { girdi = await prop("", "infinity"); }
+      catch (_) { // Depth infinity kapalı: klasörleri tek tek gez
+        const kuyruk = [""]; const seen = new Set<string>();
+        while (kuyruk.length && seen.size < 200) {
+          const y = kuyruk.shift()!; if (seen.has(y)) continue; seen.add(y);
+          for (const e of await prop(y, "1")) { if (e.yol === y) continue; girdi.push(e); if (e.klasor) kuyruk.push(e.yol); }
+        }
+      }
+      const dosyalar = girdi.filter((e) => !e.klasor && e.yol && !SISTEM.test(e.yol)).map((e) => ({
+        yol: e.yol, boyut: e.boyut,
+        al: async () => (await getBuf(d.base + e.yol.split("/").map(encodeURIComponent).join("/"), d.h)).buf,
+      }));
+      return { tur: d.tur, dosyalar };
+    } catch (e) { hatalar.push(d.tur + ": " + (e as Error).message); }
+  }
+  try { return await tekDosya(`${kok}/s/${token}/download`, "nextcloud-zip"); } catch (e) { hatalar.push("zip: " + (e as Error).message); }
+  throw new Error(hatalar.join(" · "));
+}
+async function wetransfer(url: string): Promise<Liste> {
+  let u = url;
+  if (/we\.tl\//i.test(u)) { const r = await fetch(u, { redirect: "follow", headers: { "User-Agent": UA } }); u = r.url; }
+  const m = u.match(/downloads\/([a-z0-9]+)\/(?:[a-z0-9]+\/)?([a-z0-9]+)/i);
+  if (!m) throw new Error("wetransfer: kimlik yok");
+  const r = await fetch(`https://wetransfer.com/api/v4/transfers/${m[1]}/download`, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": UA, "X-Requested-With": "XMLHttpRequest" }, body: JSON.stringify({ security_hash: m[2], intent: "entire_transfer" }) });
+  const j: any = await r.json().catch(() => ({}));
+  if (!j.direct_link) throw new Error("wetransfer: " + (j.message || r.status));
+  return tekDosya(j.direct_link, "wetransfer");
+}
+// SMASH (16.12.2026, Melih onayı «7a»): müşterinin gönderdiği fromsmash.com bağlantısı — indirme sayfasının yaptığı gibi misafir oturumu açılır,
+// dosya listesi alınır, dosyalar tek tek indirilir. Parolalı ya da süresi dolmuş bağlantı hata verir (parola denenmez).
+async function smash(url: string): Promise<Liste> {
+  const x = new URL(url); const hedef = x.host + x.pathname.replace(/\/+$/, "");
+  const js = async (u: string, init: RequestInit = {}) => {
+    const r = await fetch(u, { ...init, headers: { "User-Agent": UA, ...((init.headers as Record<string, string>) || {}) } });
+    const j: any = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error("smash " + new URL(u).pathname.split("/")[1] + " " + r.status + (r.status === 404 || r.status === 410 ? " (bağlantının süresi dolmuş ya da silinmiş)" : "") + (j?.error ? " " + String(j.error).slice(0, 80) : ""));
+    return j;
+  };
+  const a = await js("https://iam.eu-west-3.fromsmash.co/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const tk = a?.account?.token?.token;
+  if (!tk) throw new Error("smash: misafir oturumu açılamadı");
+  const h = { Authorization: "Bearer " + tk };
+  const l = await js("https://link.fromsmash.co/target/" + encodeURIComponent(hedef) + "?version=10-2019", { headers: h });
+  const id = l?.target?.target, bolge = l?.target?.region;
+  if (!id || !/^[a-z0-9-]+$/.test(bolge || "")) throw new Error("smash: bağlantı hedefi bulunamadı");
+  const kok = `https://transfer.${bolge}.fromsmash.co/transfer/${encodeURIComponent(id)}`;
+  const t = (await js(kok + "/preview?version=01-2024", { headers: h }))?.transfer || {};
+  const dosyalar: Dosya[] = []; let start = "";
+  for (let k = 0; k < 60; k++) {
+    const p = await js(kok + "/files/preview?version=01-2024&limit=100" + (start ? "&start=" + encodeURIComponent(start) : ""), { headers: h });
+    for (const f of p.files || []) if (f.download && !SISTEM.test(f.name)) dosyalar.push({ yol: f.name, boyut: Number(f.size) || 0, al: async () => (await getBuf(f.download)).buf });
+    if (!p.next || p.next === start) break;
+    start = String(p.next);
+  }
+  if (!dosyalar.length) throw new Error("smash: dosya listesi boş");
+  if (t.filesNumber && dosyalar.length < t.filesNumber) throw new Error(`smash: ${t.filesNumber} dosyanın ${dosyalar.length} tanesi listelendi`);
+  return { tur: "smash", dosyalar };
+}
+async function listele(url0: string): Promise<Liste> {
+  const url = sarmalAc(url0);
+  if (/\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/.test(url) && !/dropbox|box\.com/i.test(url)) return nextcloud(url);
+  if (/dropbox\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("dl", "1"); return tekDosya(x.toString(), "dropbox"); }
+  const gd = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
+  if (gd) return tekDosya(`https://drive.google.com/uc?export=download&confirm=t&id=${gd[1]}`, "gdrive");
+  if (/1drv\.ms|onedrive\.live\.com|sharepoint\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("download", "1"); return tekDosya(x.toString(), "onedrive"); }
+  if (/wetransfer\.com|we\.tl/i.test(url)) return wetransfer(url);
+  if (/(^|\.)fromsmash\.com$/i.test(new URL(url).host)) return smash(url);
+  return tekDosya(url, "dogrudan");
+}
+
+async function hataYaz(srv: any, url: string, birak: number | null, hata: string) {
+  try {
+    const host = new URL(sarmalAc(url)).host;
+    const { data: v } = await srv.from("tk_link_hata").select("id,adet").eq("url", url).maybeSingle();
+    if (v) await srv.from("tk_link_hata").update({ adet: (v.adet || 1) + 1, son_at: new Date().toISOString(), hata, cozuldu_at: null }).eq("id", v.id);
+    else await srv.from("tk_link_hata").insert({ url, host, birak_id: birak, hata });
+  } catch (_) { /* */ }
+}
+async function cozuldu(srv: any, url: string) { try { await srv.from("tk_link_hata").update({ cozuldu_at: new Date().toISOString() }).eq("url", url).is("cozuldu_at", null); } catch (_) { /* */ } }
+
+async function indir(srv: any, id: number, url: string, butceMb: number, adet: number, metinMb: number) {
+  const { data: s } = await srv.from("yd_mail_birak").select("id,blok,satir_id").eq("id", id).maybeSingle();
+  if (!s) return { id, hata: "kayıt yok" };
+  let l: Liste;
+  try { l = await listele(url); } catch (e) { const h = String((e as Error).message); await hataYaz(srv, url, id, h); return { id, url, hata: h }; }
+  await cozuldu(srv, url);
+  const { data: v } = await srv.from("tk_musteri_dosya").select("dosya_adi").eq("birak_id", id);
+  const olan = new Set((v || []).map((x: any) => x.dosya_adi));
+  const aday = l.dosyalar.filter((d) => !olan.has(d.yol));
+  const sonuc: any[] = [];
+  let harc = 0; const t0 = Date.now();
+  for (const d of aday) {
+    if (sonuc.length >= adet) break;
+    if (harc > 0 && (harc + d.boyut > butceMb * 1048576 || Date.now() - t0 > 60000)) break;
+    try {
+      const veri = await d.al();
+      const tip = (d.yol.split(".").pop() || "").toLowerCase();
+      const sn = sinif(d.yol);
+      const metin = await metinCikar(d.yol, veri, metinMb);
+      const yol = `${s.blok}/${s.satir_id ?? "satirsiz"}/${s.id}/${d.yol.split("/").map(guvenliAd).join("/")}`;
+      const ct = tip === "pdf" ? "application/pdf" : tip === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : undefined;
+      const up = await srv.storage.from("tk-arsiv").upload(yol, veri, { upsert: true, contentType: ct });
+      if (up.error) { sonuc.push({ ad: d.yol, hata: up.error.message }); continue; }
+      const klasor = d.yol.includes("/") ? d.yol.slice(0, d.yol.lastIndexOf("/")) : null;
+      const { error: ie } = await srv.from("tk_musteri_dosya").upsert({ satir_id: s.satir_id, birak_id: s.id, kaynak: "temas_link", dosya_adi: d.yol, dosya_yolu: yol, boyut: veri.length, tip, sinif: sn, metin: metin || null, klasor, yukleyen: "claude" }, { onConflict: "birak_id,dosya_adi" });
+      sonuc.push({ ad: d.yol, boyut: veri.length, sinif: sn, metin: metin.length, hata: ie?.message });
+      harc += veri.length || d.boyut;
+    } catch (e) { sonuc.push({ ad: d.yol, hata: String((e as Error).message) }); }
+  }
+  return { id, satir_id: s.satir_id, tur: l.tur, toplam: l.dosyalar.length, indirilen: sonuc.length, kalan: aday.length - sonuc.length, sonuc };
+}
+Deno.serve(async (req) => {
+  const srv = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const sir = req.headers.get("x-denetle") || "";
+  const { data: k } = await srv.from("sistem_anahtar").select("deger").eq("ad", "dokuman_denetle").maybeSingle();
+  if (!sir || !k || k.deger !== sir) return json({ hata: "yetki yok" }, 403);
+  let b: any = {}; try { b = await req.json(); } catch (_) { /* */ }
+  try {
+    if (b.islem === "metin") {
+      const { data: d } = await srv.from("tk_musteri_dosya").select("id,dosya_adi,dosya_yolu").eq("id", Number(b.dosya_id)).maybeSingle();
+      if (!d) return json({ hata: "dosya yok" }, 404);
+      const { data: f, error } = await srv.storage.from("tk-arsiv").download(d.dosya_yolu);
+      if (error || !f) return json({ hata: "indirilemedi" }, 500);
+      const metin = await metinCikar(d.dosya_adi, new Uint8Array(await f.arrayBuffer()), Number(b.metin_mb) || 8);
+      const { error: ue } = await srv.from("tk_musteri_dosya").update({ metin: metin || null }).eq("id", d.id);
+      return json({ id: d.id, metin: metin.length, hata: ue?.message });
+    }
+    if (b.islem === "govde" && b.id) {
+      const { data: r } = await srv.from("yd_mail_birak").select("id,govde_metin").eq("id", Number(b.id)).maybeSingle();
+      const out: any[] = [];
+      for (const u of paylasimlar(r?.govde_metin || "")) out.push(await indir(srv, Number(b.id), u, Number(b.butce_mb) || 45, Number(b.adet) || 25, Number(b.metin_mb) || 4));
+      return json({ id: b.id, baglanti: out.length, sonuc: out });
+    }
+    if (b.islem === "tara") {
+      const { data: rs } = await srv.from("yd_mail_birak").select("id,govde_metin").eq("tur", "temas").in("durum", ["hazir", "islendi"]).not("satir_id", "is", null).order("id", { ascending: false }).limit(30);
+      const out: any[] = []; const t0 = Date.now();
+      for (const r of rs || []) for (const u of paylasimlar(r.govde_metin || "")) {
+        if (Date.now() - t0 > 50000) break;
+        try { const x: any = await indir(srv, r.id, u, 20, 6, 4); if (x.indirilen || x.hata) out.push({ ...x, url: u }); } catch (e) { out.push({ id: r.id, url: u, hata: String((e as Error).message) }); }
+      }
+      return json({ tarama: out });
+    }
+    if (b.islem === "ayikla") return json({ baglantilar: paylasimlar(String(b.metin || "")) });
+    if (!b.id) { const l = await listele(String(b.url)); return json({ tur: l.tur, toplam: l.dosyalar.length, mb: Math.round(l.dosyalar.reduce((a, d) => a + d.boyut, 0) / 1048576), dosyalar: l.dosyalar.map((d) => ({ yol: d.yol, boyut: d.boyut })) }); }
+    return json(await indir(srv, Number(b.id), String(b.url), Number(b.butce_mb) || 20, Number(b.adet) || 6, Number(b.metin_mb) || 4));
+  } catch (e) { return json({ hata: String((e as Error).message) }, 500); }
+});
