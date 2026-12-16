@@ -384,7 +384,7 @@ Deno.serve(async (req) => {
       if (!k2) return json({ hata: "iş yok" }, 404);
       const yaz = (o: any) => srv.from("tk_link_is").update({ ...o, son_at: new Date().toISOString() }).eq("id", k2.id);
       await yaz({ durum: "calisiyor", deneme: (k2.deneme || 0) + 1 }); // çökerse durum «calisiyor» kalır, tarama yakalar
-      let x: any; try { x = await indir(srv, 0, k2.url, 45, 25, 4, { satir_id: k2.satir_id, is_id: k2.id }); } catch (e) { x = { hata: String((e as Error).message) }; }
+      let x: any; try { const kucuk = k2.deneme > 0 || /VMPSatellite/i.test(k2.url); x = await indir(srv, 0, k2.url, kucuk ? 12 : 45, kucuk ? 5 : 25, kucuk ? 1 : 4, { satir_id: k2.satir_id, is_id: k2.id }); } catch (e) { x = { hata: String((e as Error).message) }; }
       if (x.hata) { await yaz({ durum: "hata", hata: String(x.hata).slice(0, 400) }); return json({ is: k2.id, ...x }); }
       const kotu = x.sonuc.filter((y: any) => y.hata), iyi = x.sonuc.length - kotu.length;
       const durum = x.kalan > 0 && iyi > 0 ? "devam" : kotu.length || x.kalan > 0 ? "hata" : "tamam";
