@@ -9,6 +9,10 @@
 //   * Dropbox (dl=1), Google Drive (uc?export=download), OneDrive/SharePoint (download=1), WeTransfer (v4 API), Smash (misafir oturumu, 16.12.2026), doğrudan dosya bağlantısı;
 //   * zip içeriği açılır (fflate); bilinmeyen/başarısız tür `tk_link_hata`'ya yazılır → «Teklif otomasyonu takip» görevi o tür için
 //     buraya yeni bir adaptör ekleyip yeniden dener (kural TK-LINK-ADAPTOR).
+// LINK-YAZISMA (16.12.2026, Melih «indirmelerde konuyu atlamanı engelleyecek düzenleme yap»): bağlantı yalnız forma bırakılan ilk temas mailinden değil,
+//   projeye bağlı HER yazışmadan (tk_yazisma) ve YD satırı notlarından da gelir: SQL tetikleyicileri `tk_link_is` iş kuyruğuna yazar, cron `tk-link-is-tara`
+//   {islem:'is', id} ile buraya yollar. Sonuç işin durumuna yazılır (tamam | devam | hata); hata ve yarıda kalan iş aynı gün WhatsApp olur.
+//   SharePoint/OneDrive «herkes» klasör bağlantıları (:f:) misafir çereziyle gezilir.
 // Yetki: x-denetle (sistem_anahtar 'dokuman_denetle').
 // Girdi: {url} → liste | {id, url, butce_mb?, adet?} → indirilmemişleri indirir | {id, islem:'govde'} → bırakmanın gövdesindeki tüm bağlantılar
 //        {islem:'tara'} → son temas bırakmalarının gövdesindeki bağlantılar | {islem:'metin', dosya_id} → metni yeniden çıkarır.
@@ -80,7 +84,7 @@ function paylasimlar(metin: string): string[] {
     const u = sarmalAc(h);
     if (HARIC.test(u)) continue;
     if (PAYLASIM.some((r) => r.test(u))) {
-      const nc = u.match(/^(https?:\/\/[^\s]+?\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40})/);
+      const nc = /sharepoint\.com/i.test(u) ? null : u.match(/^(https?:\/\/[^\s]+?\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40})/);
       out.add(nc ? nc[1] : u);
     }
   }
@@ -206,12 +210,43 @@ async function smash(url: string): Promise<Liste> {
   if (t.filesNumber && dosyalar.length < t.filesNumber) throw new Error(`smash: ${t.filesNumber} dosyanın ${dosyalar.length} tanesi listelendi`);
   return { tur: "smash", dosyalar };
 }
+// SharePoint / OneDrive for Business «bağlantıya sahip herkes» paylaşımı: yönlendirmelerdeki misafir çerezi alınır, klasör REST ile gezilir. Oturum isteyen paylaşım hata verir.
+async function sharepoint(url: string): Promise<Liste> {
+  const cerez = new Map<string, string>(); let u = url, govde = "", durum = 0;
+  for (let k = 0; k < 8; k++) {
+    const r = await fetch(u, { redirect: "manual", headers: { "User-Agent": UA, Cookie: [...cerez].map(([a, b]) => a + "=" + b).join("; ") } });
+    for (const c of (r.headers as any).getSetCookie?.() || []) { const m = String(c).match(/^([^=]+)=([^;]*)/); if (m) cerez.set(m[1], m[2]); }
+    durum = r.status; const l = r.headers.get("location");
+    if (r.status >= 300 && r.status < 400 && l) { await r.body?.cancel(); u = new URL(l, u).toString(); if (/login\.microsoftonline\.com|\/_forms\/|AccessDenied/i.test(u)) break; continue; }
+    govde = await r.text(); break;
+  }
+  if (/link has expired|set to expire/i.test(govde)) throw new Error("sharepoint: bağlantının süresi dolmuş");
+  if (/login\.microsoftonline\.com|\/_forms\//i.test(u)) throw new Error("sharepoint: oturum istiyor (kişiye özel paylaşım)");
+  const x = new URL(u); const id = x.searchParams.get("id");
+  if (!id || !id.startsWith("/")) throw new Error("sharepoint: klasör açılamadı (" + durum + " " + x.pathname.slice(-60) + ")");
+  const web = x.origin + x.pathname.replace(/\/_layouts\/.*$/i, "").replace(/\/(Documents|Shared Documents)\/.*$/i, "");
+  const h = { "User-Agent": UA, Accept: "application/json;odata=nometadata", Cookie: [...cerez].map(([a, b]) => a + "=" + b).join("; ") };
+  const q = (y: string) => encodeURIComponent(y.replace(/'/g, "''"));
+  const dosyalar: Dosya[] = []; const kuyruk = [id]; let n = 0;
+  while (kuyruk.length && n++ < 200) {
+    const y = kuyruk.shift()!;
+    const r = await fetch(`${web}/_api/web/GetFolderByServerRelativePath(decodedurl='${q(y)}')?$expand=Folders,Files&$select=Folders/ServerRelativeUrl,Folders/Name,Files/ServerRelativeUrl,Files/Name,Files/Length`, { headers: h });
+    if (!r.ok) { if (y === id) throw new Error("sharepoint: klasör listesi " + r.status); else throw new Error("sharepoint: alt klasör okunamadı " + r.status + " " + y.slice(-60)); }
+    const j: any = await r.json();
+    for (const f of j.Folders || []) if (f.Name !== "Forms") kuyruk.push(f.ServerRelativeUrl);
+    for (const f of j.Files || []) if (!SISTEM.test(f.Name)) dosyalar.push({ yol: String(f.ServerRelativeUrl).slice(id.length + 1), boyut: Number(f.Length) || 0, al: async () => (await getBuf(`${web}/_api/web/GetFileByServerRelativePath(decodedurl='${q(f.ServerRelativeUrl)}')/$value`, h)).buf });
+  }
+  if (kuyruk.length) throw new Error("sharepoint: 200'den çok alt klasör, Chrome ile indirilmeli");
+  if (!dosyalar.length) throw new Error("sharepoint: klasör boş");
+  return { tur: "sharepoint", dosyalar };
+}
 async function listele(url0: string): Promise<Liste> {
   const url = sarmalAc(url0);
-  if (/\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/.test(url) && !/dropbox|box\.com/i.test(url)) return nextcloud(url);
+  if (/\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/.test(url) && !/dropbox|box\.com|sharepoint\.com/i.test(url)) return nextcloud(url);
   if (/dropbox\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("dl", "1"); return tekDosya(x.toString(), "dropbox"); }
   const gd = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
   if (gd) return tekDosya(`https://drive.google.com/uc?export=download&confirm=t&id=${gd[1]}`, "gdrive");
+  if (/sharepoint\.com\/:f:\//i.test(url)) return sharepoint(url);
   if (/1drv\.ms|onedrive\.live\.com|sharepoint\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("download", "1"); return tekDosya(x.toString(), "onedrive"); }
   if (/wetransfer\.com|we\.tl/i.test(url)) return wetransfer(url);
   if (/(^|\.)fromsmash\.com$/i.test(new URL(url).host)) return smash(url);
@@ -228,15 +263,19 @@ async function hataYaz(srv: any, url: string, birak: number | null, hata: string
 }
 async function cozuldu(srv: any, url: string) { try { await srv.from("tk_link_hata").update({ cozuldu_at: new Date().toISOString() }).eq("url", url).is("cozuldu_at", null); } catch (_) { /* */ } }
 
-async function indir(srv: any, id: number, url: string, butceMb: number, adet: number, metinMb: number) {
-  const { data: s } = await srv.from("yd_mail_birak").select("id,blok,satir_id").eq("id", id).maybeSingle();
+async function indir(srv: any, id: number, url: string, butceMb: number, adet: number, metinMb: number, is?: { satir_id: number; is_id: number }) {
+  let s: any;
+  if (is) { const { data: a } = await srv.from("satis_yd_akis").select("id,blok").eq("id", is.satir_id).maybeSingle(); s = a ? { id: null, blok: a.blok, satir_id: a.id } : null; }
+  else ({ data: s } = await srv.from("yd_mail_birak").select("id,blok,satir_id").eq("id", id).maybeSingle());
   if (!s) return { id, hata: "kayıt yok" };
   let l: Liste;
-  try { l = await listele(url); } catch (e) { const h = String((e as Error).message); await hataYaz(srv, url, id, h); return { id, url, hata: h }; }
+  try { l = await listele(url); } catch (e) { const h = String((e as Error).message); if (!is) await hataYaz(srv, url, id, h); return { id, url, hata: h }; }
   await cozuldu(srv, url);
-  const { data: v } = await srv.from("tk_musteri_dosya").select("dosya_adi").eq("birak_id", id);
+  const son = (y: string) => y.split("/").pop() || y;
+  const { data: v } = is ? await srv.from("tk_musteri_dosya").select("dosya_adi,boyut").eq("satir_id", s.satir_id).limit(5000) : await srv.from("tk_musteri_dosya").select("dosya_adi,boyut").eq("birak_id", id);
   const olan = new Set((v || []).map((x: any) => x.dosya_adi));
-  const aday = l.dosyalar.filter((d) => !olan.has(d.yol));
+  const olanB = new Set(is ? (v || []).map((x: any) => son(x.dosya_adi) + "|" + x.boyut) : []); // aynı dosya başka yoldan zaten alınmışsa tekrar indirilmez
+  const aday = l.dosyalar.filter((d) => !olan.has(d.yol) && !olanB.has(son(d.yol) + "|" + d.boyut));
   const sonuc: any[] = [];
   let harc = 0; const t0 = Date.now();
   for (const d of aday) {
@@ -248,19 +287,19 @@ async function indir(srv: any, id: number, url: string, butceMb: number, adet: n
       const tip = (d.yol.split(".").pop() || "").toLowerCase();
       const sn = sinif(d.yol);
       const metin = await metinCikar(d.yol, veri, metinMb);
-      const yol = `${s.blok}/${s.satir_id ?? "satirsiz"}/${s.id}/${d.yol.split("/").map(guvenliAd).join("/")}`;
+      const yol = `${s.blok}/${s.satir_id ?? "satirsiz"}/${is ? "is" + is.is_id : s.id}/${d.yol.split("/").map(guvenliAd).join("/")}`;
       const ct = tip === "pdf" ? "application/pdf" : tip === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : undefined;
       const up = await srv.storage.from("tk-arsiv").upload(yol, veri, { upsert: true, contentType: ct });
       if (up.error) { sonuc.push({ ad: d.yol, hata: up.error.message }); continue; }
       const klasor = d.yol.includes("/") ? d.yol.slice(0, d.yol.lastIndexOf("/")) : null;
-      const { error: ie } = await srv.from("tk_musteri_dosya").upsert({ satir_id: s.satir_id, birak_id: s.id, kaynak: "temas_link", dosya_adi: d.yol, dosya_yolu: yol, boyut: veri.length, tip, sinif: sn, metin: metin || null, klasor, yukleyen: "claude" }, { onConflict: "birak_id,dosya_adi" });
+      const { error: ie } = await srv.from("tk_musteri_dosya").upsert({ satir_id: s.satir_id, birak_id: s.id, kaynak: "temas_link", dosya_adi: d.yol, dosya_yolu: yol, boyut: veri.length, tip, sinif: sn, metin: metin || null, klasor, yukleyen: "claude" }, { onConflict: is ? "dosya_yolu" : "birak_id,dosya_adi" });
       sonuc.push({ ad: d.yol, boyut: veri.length, sinif: sn, metin: metin.length, hata: ie?.message });
       harc += veri.length || d.boyut;
     } catch (e) { sonuc.push({ ad: d.yol, hata: String((e as Error).message) }); }
   }
   // YD-ACIL-WA (16.12.2026): tek tek inmeyen dosya da tk_link_hata'ya yazılır → aynı gün WhatsApp
   const inmeyen = sonuc.filter((x) => x.hata);
-  if (inmeyen.length) await hataYaz(srv, url, id, inmeyen.length + " dosya indirilemedi: " + inmeyen.slice(0, 3).map((x) => x.ad + " (" + x.hata + ")").join("; "));
+  if (inmeyen.length && !is) await hataYaz(srv, url, id, inmeyen.length + " dosya indirilemedi: " + inmeyen.slice(0, 3).map((x) => x.ad + " (" + x.hata + ")").join("; "));
   return { id, satir_id: s.satir_id, tur: l.tur, toplam: l.dosyalar.length, indirilen: sonuc.length, kalan: aday.length - sonuc.length, sonuc };
 }
 Deno.serve(async (req) => {
@@ -293,6 +332,19 @@ Deno.serve(async (req) => {
         try { const x: any = await indir(srv, r.id, u, 20, 6, 4); if (x.indirilen || x.hata) out.push({ ...x, url: u }); } catch (e) { out.push({ id: r.id, url: u, hata: String((e as Error).message) }); }
       }
       return json({ tarama: out });
+    }
+    if (b.islem === "is" && b.id) { // LINK-YAZISMA iş kuyruğu
+      const { data: k2 } = await srv.from("tk_link_is").select("id,satir_id,url,deneme,inen").eq("id", Number(b.id)).maybeSingle();
+      if (!k2) return json({ hata: "iş yok" }, 404);
+      const yaz = (o: any) => srv.from("tk_link_is").update({ ...o, son_at: new Date().toISOString() }).eq("id", k2.id);
+      await yaz({ durum: "calisiyor", deneme: (k2.deneme || 0) + 1 }); // çökerse durum «calisiyor» kalır, tarama yakalar
+      let x: any; try { x = await indir(srv, 0, k2.url, 45, 25, 4, { satir_id: k2.satir_id, is_id: k2.id }); } catch (e) { x = { hata: String((e as Error).message) }; }
+      if (x.hata) { await yaz({ durum: "hata", hata: String(x.hata).slice(0, 400) }); return json({ is: k2.id, ...x }); }
+      const kotu = x.sonuc.filter((y: any) => y.hata), iyi = x.sonuc.length - kotu.length;
+      const durum = x.kalan > 0 && iyi > 0 ? "devam" : kotu.length || x.kalan > 0 ? "hata" : "tamam";
+      await yaz({ durum, toplam: x.toplam, inen: (k2.inen || 0) + iyi, deneme: iyi > 0 ? 0 : (k2.deneme || 0) + 1,
+        hata: kotu.length ? (kotu.length + " dosya inmedi: " + kotu.slice(0, 3).map((y: any) => y.ad + " (" + y.hata + ")").join("; ")).slice(0, 400) : null });
+      return json({ is: k2.id, durum, toplam: x.toplam, inen: iyi, kalan: x.kalan });
     }
     if (b.islem === "ayikla") return json({ baglantilar: paylasimlar(String(b.metin || "")) });
     if (!b.id) { const l = await listele(String(b.url)); return json({ tur: l.tur, toplam: l.dosyalar.length, mb: Math.round(l.dosyalar.reduce((a, d) => a + d.boyut, 0) / 1048576), dosyalar: l.dosyalar.map((d) => ({ yol: d.yol, boyut: d.boyut })) }); }
