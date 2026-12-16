@@ -726,7 +726,10 @@ async function duyuru(c: Ctx, prev: { damga: string; url: string } | null) {
   log("\n===== Duyuru → Prosedür kontrolü =====");
   if (!F.has("Duyuru.xlsx")) { log("[Duyuru] Duyuru.xlsx bulunamadı — kontrol atlandı."); c.rapor.duyuru = { durum: "dosya yok" }; return; }
   if (!prev) { log(`[Duyuru] ${damga}: önceki çekim yok (ilk Duyuru) — Prosedürler'i gözden geçir.`); c.rapor.duyuru = { durum: "önceki yok" }; return; }
-  const rowsOf = (g: V[][]) => new Set(g.map((r) => JSON.stringify(r.map((x) => (x === null ? "" : pystr(x).trim())))));
+  // DUYURU-NORM (16.12.2026, Melih): ERP dışa aktarımı satır sonunu kimi gün "_x000D_", kimi gün "_x000d_" yazıyor; yalnız bu fark
+  // bütün listeyi «yeni» saydırıyordu. Satır sonu kaçışı ve boşluklar karşılaştırmadan önce tek boşluğa indirilir.
+  const duz = (x: V) => (x === null ? "" : pystr(x).normalize("NFC").replace(/_x000d_/gi, " ").replace(/\s+/g, " ").trim());
+  const rowsOf = (g: V[][]) => new Set(g.map((r) => JSON.stringify(r.map(duz))));
   const cur = rowsOf(await F.grid("Duyuru.xlsx"));
   const old = rowsOf(await gridFromUrl(prev.url));
   const yeni = [...cur].filter((r) => !old.has(r)).map((r) => JSON.parse(r) as string[])
