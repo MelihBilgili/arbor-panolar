@@ -1,7 +1,7 @@
 // yd-ek-topla (YD-DOSYA-TAM, 16.12.2026, Melih): YD satırının yazışma maillerindeki müşteri/ihale eklerini projenin OneDrive klasörüne («Mail ekleri») alır.
 // Kaynak tk_yazisma.ekler (Graph eki ya da depodaki kopya). Arbor'un kendi ürettiği dosyalar (teklif, rapor, Pencad, hesap) ve müşteriye giden mailler alınmaz.
 // Kayıt tk_musteri_dosya (kaynak 'mail_ek') → tetikleyici tk-od OneDrive'a aktarır, .zip'i açar.
-// Gövde {id: satis_yd_akis.id, kuru?: true (yalnız listeler)}. Yetki: x-denetle (sistem_anahtar dokuman_denetle).
+// Gövde {id: satis_yd_akis.id, sonra?: ISO tarih (yalnız o andan sonraki mailler), kuru?: true (yalnız listeler)}. Çağıran: yd_ek_tara() (cron, 30 dk). Yetki: x-denetle (sistem_anahtar dokuman_denetle).
 import { createClient } from "npm:@supabase/supabase-js@2";
 const srv = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const TEN = Deno.env.get("GRAPH_TENANT_ID") || "", CID = Deno.env.get("GRAPH_CLIENT_ID") || "", SEC = Deno.env.get("GRAPH_CLIENT_SECRET") || "";
@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   const t0 = Date.now();
   try {
     const b = await req.json().catch(() => ({})); const id = Number(b.id); if (!id) return json({ hata: "id?" }, 400);
-    const { data: Y, error } = await srv.from("tk_yazisma").select("id,yon,kutu,graph_id,kimden,kime,cc,ekler,tarih").eq("yd_satir_id", id).order("tarih").limit(500);
+    const { data: Y, error } = await srv.from("tk_yazisma").select("id,yon,kutu,graph_id,kimden,kime,cc,ekler,tarih").eq("yd_satir_id", id).gte("tarih", b.sonra || "2020-01-01").order("tarih").limit(500);
     if (error) throw new Error(error.message);
     const { data: V } = await srv.from("tk_musteri_dosya").select("dosya_adi,boyut").eq("satir_id", id);
     const var_ = new Set((V || []).map((x: any) => String(x.dosya_adi).toLowerCase())); // aynı ad zincirde kopyalanır: ilk gelen alınır
