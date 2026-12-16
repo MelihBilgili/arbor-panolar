@@ -9,7 +9,9 @@ const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: 
 const IC = /@(arbor\.com\.tr|arborfenetres\.fr|arborwindows\.co\.uk|woodenwindowscompany\.co\.uk|holzfenstertueren\.de|fenetreenbois\.fr|mohen\.com\.tr)$/i;
 const BELGE = /\.(pdf|xlsx?|xlsm|docx?|dwg|dxf|zip|rar|7z|rtf|odt|ods|csv|ifc|d8[1-6]|x8[1-6]|p8[1-6]|tiff?)$/i;
 const FOTO = /\.(jpe?g|png|heic)$/i;
-const BIZIM = /^(soum|offre|offer|angebot|excel_|calcul|kurallar|pencad|rapor|report|keşif|performance|uw |sw-|arbor|kalkulat|montageteile|spezifikation_|visuelle|projectschreib|proje takip|de_teklif|teklif|quantitatif_arbor)|arbor|çizim talebi|üretime giremez|_bateg_|pencad|performance vitrage|ug ?=/i;
+const BIZIM = /^(soum|offre|offer|angebot|excel_|calcul|kurallar|pencad|rapor|report|keşif|performance|uw |sw-|arbor|kalkulat|montageteile|spezifikation_|visuelle|projectschreib|proje takip|de_teklif|teklif|quantitatif_arbor)|arbor|çizim talebi|üretime giremez|_bateg_|pencad|performance vitrage|ug ?=|teklif|[- ]offer\b|silvaseine.*reviz/i;
+// şantiye ve ihale evrakı gürültüsü (müşteri teknik dosyası değil)
+const GURULTU = /r[ée]capitulatif des actions|\bCR (EG|r[ée]union)|whatsapp|\bBPF\b|bon pour fab|eigenerkl|erklaerung|eignung|abgabe_|angebotsschreiben|mitteilung|gehaltsnachweis|^ss\.png$|^skm_|^doc\d{10,}/i;
 const MAX = 45 * 1024 * 1024;
 let TOKEN = "", BIT = 0;
 async function gtok() {
@@ -21,7 +23,7 @@ async function gh(p: string): Promise<Response> {
   for (let i = 0; ; i++) { const r = await fetch(`https://graph.microsoft.com/v1.0${p}`, { headers: { Authorization: `Bearer ${await gtok()}` } }); if (r.status !== 429 || i >= 4) return r; await r.body?.cancel(); await new Promise((z) => setTimeout(z, (+(r.headers.get("retry-after") || 0) || 5 * (i + 1)) * 1000)); }
 }
 const temizAd = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/_+/g, "_").slice(-120);
-const uygun = (ad: string, boyut: number) => !BIZIM.test(ad) && boyut <= MAX && (BELGE.test(ad) ? boyut > 5_000 : FOTO.test(ad) && boyut > 200_000);
+const uygun = (ad: string, boyut: number) => !BIZIM.test(ad) && !GURULTU.test(ad) && boyut <= MAX && (BELGE.test(ad) ? boyut > 5_000 : FOTO.test(ad) && boyut > 200_000);
 
 Deno.serve(async (req) => {
   const { data: a } = await srv.from("sistem_anahtar").select("deger").eq("ad", "dokuman_denetle").maybeSingle();
