@@ -242,6 +242,7 @@ async function indir(srv: any, id: number, url: string, butceMb: number, adet: n
   for (const d of aday) {
     if (sonuc.length >= adet) break;
     if (harc > 0 && (harc + d.boyut > butceMb * 1048576 || Date.now() - t0 > 60000)) break;
+    if (d.boyut > 48 * 1048576) { sonuc.push({ ad: d.yol, boyut: d.boyut, hata: Math.round(d.boyut / 1048576) + " MB — 48 MB sınırını aşıyor, Chrome ile indirilmeli" }); continue; }
     try {
       const veri = await d.al();
       const tip = (d.yol.split(".").pop() || "").toLowerCase();
@@ -257,6 +258,9 @@ async function indir(srv: any, id: number, url: string, butceMb: number, adet: n
       harc += veri.length || d.boyut;
     } catch (e) { sonuc.push({ ad: d.yol, hata: String((e as Error).message) }); }
   }
+  // YD-ACIL-WA (16.12.2026): tek tek inmeyen dosya da tk_link_hata'ya yazılır → aynı gün WhatsApp
+  const inmeyen = sonuc.filter((x) => x.hata);
+  if (inmeyen.length) await hataYaz(srv, url, id, inmeyen.length + " dosya indirilemedi: " + inmeyen.slice(0, 3).map((x) => x.ad + " (" + x.hata + ")").join("; "));
   return { id, satir_id: s.satir_id, tur: l.tur, toplam: l.dosyalar.length, indirilen: sonuc.length, kalan: aday.length - sonuc.length, sonuc };
 }
 Deno.serve(async (req) => {
