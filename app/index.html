@@ -475,7 +475,7 @@ async function loadGiris(){
     .gblk button.fmail{display:none}
     .ged{cursor:text}.ged:hover{background:#eef5ff;box-shadow:inset 0 0 0 1px #cfe0f1}.saveflash{background:#e6f6ea!important;transition:background .3s}
     .gnb td .cell,.gblk td .cell{width:100%;box-sizing:border-box;font:inherit;padding:2px 5px;border:1px solid #2e6da4;border-radius:5px}
-    .gr-band{border:1px solid #dfe5ec;border-radius:6px;margin:0 0 6px;background:#fff}.gr-band>summary{cursor:pointer;padding:5px 10px;font-weight:600;font-size:12.5px;background:#f6f9fc;border-radius:6px}.gr-band[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gr-band-ic{padding:6px 8px 0}.gr-bands{margin-top:6px}.gr-addrow input,.gr-addrow select{font:inherit;padding:2px 5px;border:1px solid #cdd6df;border-radius:5px;box-sizing:border-box}.gr-addrow .gr-add-btn{font:inherit;font-weight:700;padding:1px 9px;border:1px solid #2e6da4;border-radius:5px;background:#fff;color:#2e6da4;cursor:pointer}/* GIRIS-YERLESIM-261217 */#gr-agblok{width:0;min-width:100%}#gr-agblok:has(.gr-band[open]){width:auto}/* GIRIS-GUNDEM-BANT */.ag-wrap.gr-bands{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.ag-wrap.gr-bands>.gr-band{margin:0}.ag-wrap.gr-bands>.gr-band[open]{flex-basis:100%}/* GIRIS-BANT-YANYANA (07.12.2026, Melih): kapalı bantlar yan yana; açılan bant tam genişlik */
+    .gr-band{border:1px solid #dfe5ec;border-radius:6px;margin:0 0 6px;background:#fff}.gr-band>summary{cursor:pointer;padding:5px 10px;font-weight:600;font-size:12.5px;background:#f6f9fc;border-radius:6px}.gr-band[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gr-band-ic{padding:6px 8px 0}.gr-bands{margin-top:6px}.gr-addrow input,.gr-addrow select{font:inherit;padding:2px 5px;border:1px solid #cdd6df;border-radius:5px;box-sizing:border-box}.gr-addrow .gr-add-btn{font:inherit;font-weight:700;padding:1px 9px;border:1px solid #2e6da4;border-radius:5px;background:#fff;color:#2e6da4;cursor:pointer}/* GIRIS-ACK-GENIS (17.12.2026, Melih): Giriş'te acil / geçmiş / şahsi takip tabloları ekranın sağına kadar; artan yer Açıklama sütununa */#gr-my .myab>.myw:first-child>table.mya,#gr-gecmis table.gg-t,#gr-sahsi table.gg-t{width:100%}#gr-my .myab>.myw:first-child>table.mya th:last-child{width:100%}#gr-my table.mya th .thw{white-space:nowrap}#gr-my table.mya td.mack,#gr-gecmis td.gg-ack,#gr-sahsi td.gg-ack{width:100%;max-width:0}/* GIRIS-YERLESIM-261217 */#gr-agblok{width:0;min-width:100%}#gr-agblok:has(.gr-band[open]){width:auto}/* GIRIS-GUNDEM-BANT */.ag-wrap.gr-bands{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.ag-wrap.gr-bands>.gr-band{margin:0}.ag-wrap.gr-bands>.gr-band[open]{flex-basis:100%}/* GIRIS-BANT-YANYANA (07.12.2026, Melih): kapalı bantlar yan yana; açılan bant tam genişlik */
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
@@ -810,14 +810,17 @@ function grUretimGorevTd(r){
   return `<td${ss}${tt}>${esc(r.u_sorumlu||"")}</td><td${st}${tt}>${esc(r.u_gorev||"")}</td><td style="text-align:right">${esc(r.gecikme)}</td>`;
 }
 /* GIRIS-GECMIS-HIZA: geçmiş tablosunun ilk 9 sütun genişliği Acil yüklemeler tablosundan alınır (acil blok çizildiğinde ve pencere boyutu değişince yeniden) */
-function grGecmisHizala(){ document.querySelectorAll("#gr-gecmis table.gg-t, #gr-sahsi table.gg-t").forEach(grGecmisHizalaT); } /* GIRIS-SAHSI-TAKIP: şahsi takip tablosu da aynı hizada */
+function grGecmisHizala(){ document.querySelectorAll("#gr-gecmis table.gg-t, #gr-sahsi table.gg-t").forEach(grGecmisHizalaT);
+  const k=document.querySelector("#gr-my table.my-kst:not(.ks-kapali)"), m=document.querySelector("#gr-my table.mya"), kc=k?k.querySelectorAll("col"):[], mh=m?m.querySelectorAll("thead th"):[]; /* GIRIS-ACK-GENIS: açık Kesinleşen Aciller bandı da */
+  if(k&&kc.length===mh.length&&k.style.width){ mh.forEach((t,i)=>{ kc[i].style.width=t.getBoundingClientRect().width+"px"; }); k.style.width=m.getBoundingClientRect().width+"px"; } } /* GIRIS-SAHSI-TAKIP: şahsi takip tablosu da aynı hizada */
 function grGecmisHizalaT(t){
   const a=document.querySelector("#gr-my table.mya");
+  if(a&&!a._hizaRO&&window.ResizeObserver){ a._hizaRO=new ResizeObserver(()=>grGecmisHizala()); a._hizaRO.observe(a); } /* GIRIS-ACK-GENIS: acil tablosunun genişliği değişince alttakiler de */
   if(!t) return; const th=t.querySelectorAll("colgroup col"); /* GIRIS-GECMIS-GRUP: thead yok, genişlik col'a */
   const ah=a?a.querySelectorAll("thead th"):[];
   if(ah.length<9){ t.style.tableLayout=""; t.style.width=""; th.forEach(x=>{ x.style.width=""; }); return; }
   let top=0; for(let k=0;k<9;k++){ const w=ah[k].getBoundingClientRect().width; top+=w; th[k].style.boxSizing="border-box"; th[k].style.width=w+"px"; }
-  const aw=Math.max(240,Math.round(a.getBoundingClientRect().width-top)); /* GIRIS-GECMIS-SAG: Açıklama sağ sınırı acil tablosuyla eşit */ th[9].style.boxSizing="border-box"; th[9].style.width=aw+"px";
+  const aw=Math.max(240,Math.floor(a.getBoundingClientRect().width-top)); /* GIRIS-GECMIS-SAG: Açıklama sağ sınırı acil tablosuyla eşit */ th[9].style.boxSizing="border-box"; th[9].style.width=aw+"px";
   t.style.tableLayout="fixed"; t.style.width=(top+aw)+"px";
   t.querySelectorAll("tbody tr:not(.my-grp) td").forEach(td=>{ td.style.overflow="hidden"; td.style.textOverflow="ellipsis"; td.style.maxWidth="none"; });
 }
