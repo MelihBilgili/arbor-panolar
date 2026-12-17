@@ -475,7 +475,7 @@ async function loadGiris(){
     .gblk button.fmail{display:none}
     .ged{cursor:text}.ged:hover{background:#eef5ff;box-shadow:inset 0 0 0 1px #cfe0f1}.saveflash{background:#e6f6ea!important;transition:background .3s}
     .gnb td .cell,.gblk td .cell{width:100%;box-sizing:border-box;font:inherit;padding:2px 5px;border:1px solid #2e6da4;border-radius:5px}
-    .gr-band{border:1px solid #dfe5ec;border-radius:6px;margin:0 0 6px;background:#fff}.gr-band>summary{cursor:pointer;padding:5px 10px;font-weight:600;font-size:12.5px;background:#f6f9fc;border-radius:6px}.gr-band[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gr-band-ic{padding:6px 8px 0}.gr-bands{margin-top:6px}.gr-addrow input,.gr-addrow select{font:inherit;padding:2px 5px;border:1px solid #cdd6df;border-radius:5px;box-sizing:border-box}.gr-addrow .gr-add-btn{font:inherit;font-weight:700;padding:1px 9px;border:1px solid #2e6da4;border-radius:5px;background:#fff;color:#2e6da4;cursor:pointer}/* GIRIS-GUNDEM-BANT */.ag-wrap.gr-bands{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.ag-wrap.gr-bands>.gr-band{margin:0}.ag-wrap.gr-bands>.gr-band[open]{flex-basis:100%}/* GIRIS-BANT-YANYANA (07.12.2026, Melih): kapalı bantlar yan yana; açılan bant tam genişlik */
+    .gr-band{border:1px solid #dfe5ec;border-radius:6px;margin:0 0 6px;background:#fff}.gr-band>summary{cursor:pointer;padding:5px 10px;font-weight:600;font-size:12.5px;background:#f6f9fc;border-radius:6px}.gr-band[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gr-band-ic{padding:6px 8px 0}.gr-bands{margin-top:6px}.gr-addrow input,.gr-addrow select{font:inherit;padding:2px 5px;border:1px solid #cdd6df;border-radius:5px;box-sizing:border-box}.gr-addrow .gr-add-btn{font:inherit;font-weight:700;padding:1px 9px;border:1px solid #2e6da4;border-radius:5px;background:#fff;color:#2e6da4;cursor:pointer}/* GIRIS-YERLESIM-261217 */#gr-agblok{width:0;min-width:100%}#gr-agblok:has(.gr-band[open]){width:auto}/* GIRIS-GUNDEM-BANT */.ag-wrap.gr-bands{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.ag-wrap.gr-bands>.gr-band{margin:0}.ag-wrap.gr-bands>.gr-band[open]{flex-basis:100%}/* GIRIS-BANT-YANYANA (07.12.2026, Melih): kapalı bantlar yan yana; açılan bant tam genişlik */
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
@@ -844,6 +844,7 @@ function grObPrimPop(kod){ const mk=kod==="MK";
 async function grGundem(){
   const [{data,error},primH]=await Promise.all([sb.from("ana_gundem").select("*"),grPrimSart().catch(()=>"")]); /* PRIM-SART-GIRIS */
   const el=grEl("gr-gundem"); if(!el) return;
+  const agb=grEl("gr-agblok"); if(agb&&el.contains(agb)) el.after(agb); /* GIRIS-YERLESIM-261217: bant bloğu yeniden çizimde silinmez */
   if(error){ grAcilSahsi([]); el.innerHTML=`<div class="load">Hata: ${esc(error.message)}</div>`; return; }
   const all=data||[];
   const mb=all.filter(r=>r.kaynak_tip!=='pem'&&r.kaynak_tip!=='prj'&&r.ilgili==='MB'&&!/Öncelik/i.test(String(r.son_durum||""))).sort((a,b)=>String(a.kod).localeCompare(String(b.kod)));
@@ -860,8 +861,9 @@ async function grGundem(){
       pem=pem.filter(r=>{ const n=Number(r.kod); return !(sv[n]||/sevk edildi/i.test(sd[n]||"") /* GIRIS-SEVK-EDILDI: "3 Sevke Hazır" gizlenmez */); }); } }catch(e){}
   const mbRows=mb.map(r=>`<tr data-id="${r.id}"><td class="kod ged" data-f="kod" data-type="text">${esc(r.kod)}</td><td class="ged" data-f="konu" data-type="text">${esc(r.konu)}</td><td><button class="del" title="Kapat (sil)" data-id="${r.id}">✕</button></td></tr>`).join("");
   el.innerHTML=`<div class="ag-wrap">`
-    +(`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">`+(`<div class="scroll"><table class="gnb"><thead><tr><th>Kod</th><th>Konu</th><th></th></tr></thead><tbody>${mbRows}${grAgAddRow("MB",false)}</tbody></table></div>`)+`<div style="display:flex;flex-direction:column;gap:16px;min-width:0">`+(primH||"")+`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap"><div id="gr-situyk"></div><div id="gr-uretk"></div></div></div></div>`) /* URETIM-TAKIP-KONTROL */   /* SITU-YUKLEME · GIRIS-SITU-ALT (23.11.2026, Melih): Situ tablosu Prim şartını sağlayan tablosunun altında */
+    +(`<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">`+(`<div class="scroll"><table class="gnb"><thead><tr><th>Kod</th><th>Konu</th><th></th></tr></thead><tbody>${mbRows}${grAgAddRow("MB",false)}</tbody></table></div>`)+(primH||"")+`</div><div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-top:22px"><div style="min-width:0;max-width:100%"><div id="gr-situyk"></div><div id="gr-agyer" style="margin-top:14px"></div></div><div id="gr-uretk"></div></div>`) /* GIRIS-YERLESIM-261217 (17.12.2026, Melih): prim tablosu MB gündemin sağında; İlgili bantları Situ tablosunun altında, Üretim Takip Kontrolü sağda */ /* URETIM-TAKIP-KONTROL */   /* SITU-YUKLEME · GIRIS-SITU-ALT (23.11.2026, Melih): Situ tablosu Prim şartını sağlayan tablosunun altında */
     +`</div>`; /* GIRIS-ACIL-SAHSI: PEM tablosu Acil yüklemelere birleşti */
+  { const y=grEl("gr-agyer"); if(agb&&y) y.appendChild(agb); } /* GIRIS-YERLESIM-261217 */
   grAcilSahsi(pem);
   el.querySelectorAll(".del").forEach(b=>b.onclick=()=>delGundem(b.dataset.id));
   el.querySelectorAll(".ged").forEach(x=>x.onclick=()=>startEdit(x));
@@ -904,20 +906,20 @@ async function grUretimTakipKontrol(){
   const hatali=D.basarili===false;
   const bekl=D.yeniden_dene_at && (!D.son_deneme_at || new Date(D.yeniden_dene_at)>new Date(D.son_deneme_at));
   const sor=H.filter(r=>r.sonuc==="gri"||r.sonuc==="yok");
-  let x="";
+  let x="", dgm=""; /* GIRIS-YERLESIM-261217: «Günlük 13:00 kontrolü yapılamadı» satırı yok (düğmenin ipucunda); düğme Excel düğmesinin solunda */
   if(hatali||eski){
     const neden=hatali?("Üretim takip sayfasına ulaşılamadı"+(D.hata?": "+esc(D.hata):"")+" ("+tz(D.son_deneme_at)+")"):("Günlük 13:00 kontrolü yapılamadı · son başarılı kontrol: "+tz(D.son_basarili_at));
-    x+=`<div class="syk-not" style="margin:0 0 6px">${neden}</div>`
-      +(bekl?`<div class="muted" style="font-size:11.5px">Yeniden deneme istendi (${tz(D.yeniden_dene_at)}); saat başı işlenir.</div>`
-            :`<button class="syk-btn" id="gr-uretk-dene">Yeniden dene</button>`);
+    if(hatali) x+=`<div class="syk-not" style="margin:0 0 6px">${neden}</div>`;
+    dgm=(bekl?`<div class="muted" style="font-size:11.5px">Yeniden deneme istendi (${tz(D.yeniden_dene_at)}); saat başı işlenir.</div>`
+            :`<button class="syk-btn" id="gr-uretk-dene" title="${neden}">Yeniden dene</button>`);
   }
   if(sor.length){
-    x+=`<table style="margin-top:6px"><thead><tr><th>Proje</th><th>ERP No</th><th>ERP Durumu</th><th>4.1+</th><th>Üretim takipte</th></tr></thead><tbody>`
+    x+=`<table><thead><tr><th>Proje</th><th>ERP No</th><th>ERP Durumu</th><th>4.1+</th><th>Üretim takipte</th></tr></thead><tbody>`
       +sor.map(r=>`<tr class="syk-acik"><td title="${esc(r.not_||"")}">${esc(r.proje_adi||"")}</td><td>${esc(String(r.proje_no||"").replace(/^PRJ-/,""))}</td><td>${esc(r.proje_durumu||"")}</td><td>${r.ilk_41?esc(String(r.ilk_41).slice(0,10).split("-").reverse().join(".")):""}</td><td>${r.sonuc==="gri"?"Gri satır (uygulamada karşılığı yok)":"Hiç görünmüyor"}</td></tr>`).join("")
       +`</tbody></table>`;
   }
-  if(!x){ el.innerHTML=(D.son_basarili_at?`<div class="muted" style="font-size:11px">Üretim takip kontrolü: sorun yok · ${tz(D.son_basarili_at)}</div>`:""); return; }
-  el.innerHTML=`<div class="syk"><h3>Üretim Takip Kontrolü <span class="muted" style="font-weight:400;font-size:11px">(07.12 sonrası 4.1+ projeler · son kontrol ${tz(D.son_basarili_at)})</span></h3>${x}</div>`;
+  if(!x&&!dgm){ el.innerHTML=(D.son_basarili_at?`<div class="muted" style="font-size:11px">Üretim takip kontrolü: sorun yok · ${tz(D.son_basarili_at)}</div>`:""); return; }
+  el.innerHTML=`<div class="syk"><div style="display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 6px;${sor.length&&!hatali?"padding-right:58px":""}"><h3 style="margin:0">Üretim Takip Kontrolü <span class="muted" style="font-weight:400;font-size:11px">(07.12 sonrası 4.1+ projeler · son kontrol ${tz(D.son_basarili_at)})</span></h3>${dgm}</div>${x}</div>`;
   const bt=document.getElementById("gr-uretk-dene");
   if(bt) bt.onclick=async()=>{ bt.disabled=true; bt.textContent="İstek gönderiliyor…";
     const {error}=await sb.from("uretim_takip_kontrol_durum").update({yeniden_dene_at:new Date().toISOString()}).eq("id",1);
