@@ -212,6 +212,8 @@ async function smash(url: string): Promise<Liste> {
 }
 // SWISSTRANSFER (17.12.2026, Melih onayı «a»): swisstransfer.com/dl/<kimlik> bağlantısı — dosya listesi sayfadaki JSON'dan, dosya adresi sitenin kendi API'sinden girişsiz alınır.
 // Eski /d/ biçimi Ağustos 2026'da kalktı (dosyalar en çok 30 gün durur). Parola ya da e-posta doğrulaması isteyen bağlantı hata verir, doğrulama denenmez.
+// Arbor içi mailde bizim teklif/rapor dosyalarımız da bu yolla dolaşır; müşteri dosyası sayılmaz.
+const ARBOR_KENDI = /^(soum|offer|angebot|calcul|kurallar|excel|(detayl[ıi] )?rapor|ke[şs]if rapor|arbor)([\s_.-]|$)/i;
 async function swisstransfer(url: string): Promise<Liste> {
   const m = new URL(url).pathname.match(/\/(dl?)\/([0-9a-f-]{36})/i);
   if (!m) throw new Error("swisstransfer: kimlik yok");
@@ -242,7 +244,7 @@ async function swisstransfer(url: string): Promise<Liste> {
     },
   }));
   if (!dosyalar.length) throw new Error("swisstransfer: dosya listesi boş (" + (s.component || "?") + ")");
-  return { tur: "swisstransfer", dosyalar };
+  return { tur: "swisstransfer", dosyalar: dosyalar.filter((d) => !ARBOR_KENDI.test((d.yol.split("/").pop() || "").normalize("NFC"))) };
 }
 // SharePoint / OneDrive for Business «bağlantıya sahip herkes» paylaşımı: yönlendirmelerdeki misafir çerezi alınır, klasör REST ile gezilir. Oturum isteyen paylaşım hata verir.
 async function sharepoint(url: string): Promise<Liste> {
