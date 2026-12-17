@@ -1,6 +1,7 @@
 /* TK-DOSYA (04.12.2026, Melih): proje (YD satırı) bazında dosya arşivi — YD1/YD2 Satış formları ve Teklif Hazırlama.
    Dosyalar Supabase deposu `tk-arsiv` <blok>/<satır>/...; dizin `tk_musteri_dosya` (rpc tk_dosya_liste / tk_dosya_kaydet).
    Eski Teklif biriminin sunucu klasörü (OneDrive Arbor/Teklif_Arsiv) bir kerelik Claude tarafından satırlara bağlanarak buraya alınır.
+   CEVIRI (17.12.2026, Melih): «🌐 Dosya çevir» — projenin dosyaları Türkçeye çevrilir (app/ceviri.js).
    45 MB'tan büyük dosyalar 45 MB'lık parçalar hâlinde (<yol>.p0, .p1 …) yüklenir, indirmede birleştirilir. */
 (function () {
   "use strict";
@@ -60,6 +61,7 @@
     } else if (!ka.error) {
       h += "<div style='margin-bottom:10px;color:#8a6d1f'>Bu projenin OneDrive klasörü henüz yok; ilk dosya eklendiğinde otomatik açılır.</div>";
     }
+    if (window.ARB_CEVIRI) h += "<div style='margin-bottom:10px'><button type='button' data-cvdos style='font:inherit;cursor:pointer;border:1px solid #9db3c8;border-radius:6px;background:#f3f7fb;padding:5px 10px'>🌐 Dosya çevir (Türkçe)</button></div>";
     if (!L.length) h += "<div class='dur'></div>";
     else {
       h += "<table><thead><tr><th>Dosya</th><th style='width:90px'>Boyut</th><th style='width:110px'>Kaynak</th><th style='width:90px'>Tarih</th></tr></thead><tbody>";
@@ -73,6 +75,7 @@
     }
     h += "<div class='drop'>Dosya eklemek için buraya sürükleyin ya da tıklayın — projenin OneDrive klasörüne kaydedilir<input type='file' multiple style='display:none'></div><div class='dur' id='tkd-dur'></div>";
     ic.innerHTML = h;
+    var cv = ic.querySelector("[data-cvdos]"); if (cv) cv.onclick = function () { ARB_CEVIRI.proje(AKTIF.satir, AKTIF.baslik); };
     ic.querySelectorAll("a[data-y]").forEach(function (a) { a.onclick = function () { indir(a.dataset.y, +a.dataset.p, a.dataset.a); }; });
     var dr = ic.querySelector(".drop"), inp = dr.querySelector("input");
     dr.onclick = function (e) { if (e.target !== inp) inp.click(); };
