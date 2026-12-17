@@ -6,7 +6,7 @@
 //   * urldefense / safelinks sarmalı açılır;
 //   * Nextcloud ailesi (j-doc/LegendreBox dahil): eski /public.php/webdav (token Basic) → olmazsa yeni /public.php/dav/files/<token>/ (NC 29+),
 //     Depth infinity reddedilirse klasörler tek tek (Depth 1) gezilir; o da olmazsa /s/<token>/download zip'i açılır;
-//   * Dropbox (dl=1), Google Drive (uc?export=download), OneDrive/SharePoint (download=1), WeTransfer (v4 API), Smash (misafir oturumu, 16.12.2026), doğrudan dosya bağlantısı;
+//   * Dropbox (dl=1), Google Drive (uc?export=download), OneDrive/SharePoint (download=1), WeTransfer (v4 API), Smash (misafir oturumu, 16.12.2026), SwissTransfer (17.12.2026), doğrudan dosya bağlantısı;
 //   * zip içeriği açılır (fflate); bilinmeyen/başarısız tür `tk_link_hata`'ya yazılır → «Teklif otomasyonu takip» görevi o tür için
 //     buraya yeni bir adaptör ekleyip yeniden dener (kural TK-LINK-ADAPTOR).
 // LINK-YAZISMA (16.12.2026, Melih «indirmelerde konuyu atlamanı engelleyecek düzenleme yap»): bağlantı yalnız forma bırakılan ilk temas mailinden değil,
@@ -73,7 +73,7 @@ const PAYLASIM = [
   /\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/,               // Nextcloud / ownCloud / j-doc
   /dropbox\.com\/(?:s|scl|sh)\//i, /drive\.google\.com\/(?:file\/d|drive\/folders|open)/i, /docs\.google\.com\//i,
   /1drv\.ms\//i, /onedrive\.live\.com\//i, /sharepoint\.com\/:[a-z]:\//i,
-  /wetransfer\.com\/downloads\//i, /we\.tl\//i, /box\.com\/s\//i, /swisstransfer\.com\/d\//i, /fromsmash\.com\//i, /\/VMPSatellite\/public\/company\/project\//i, /filemail\.com\/d\//i,
+  /wetransfer\.com\/downloads\//i, /we\.tl\//i, /box\.com\/s\//i, /swisstransfer\.com\/dl?\//i, /fromsmash\.com\//i, /\/VMPSatellite\/public\/company\/project\//i, /filemail\.com\/d\//i,
   /\.(pdf|zip|xlsx?|dwg|dxf|rar|7z)(\?|$)/i,
 ];
 const HARIC = /signature\.|arborfenetres|arbor\.com\.tr|holzfenster|arborwindows|linkedin|facebook|instagram|twitter|youtube|google\.com\/maps|mailto:/i;
@@ -210,6 +210,40 @@ async function smash(url: string): Promise<Liste> {
   if (t.filesNumber && dosyalar.length < t.filesNumber) throw new Error(`smash: ${t.filesNumber} dosyanın ${dosyalar.length} tanesi listelendi`);
   return { tur: "smash", dosyalar };
 }
+// SWISSTRANSFER (17.12.2026, Melih onayı «a»): swisstransfer.com/dl/<kimlik> bağlantısı — dosya listesi sayfadaki JSON'dan, dosya adresi sitenin kendi API'sinden girişsiz alınır.
+// Eski /d/ biçimi Ağustos 2026'da kalktı (dosyalar en çok 30 gün durur). Parola ya da e-posta doğrulaması isteyen bağlantı hata verir, doğrulama denenmez.
+async function swisstransfer(url: string): Promise<Liste> {
+  const m = new URL(url).pathname.match(/\/(dl?)\/([0-9a-f-]{36})/i);
+  if (!m) throw new Error("swisstransfer: kimlik yok");
+  const js = async (y: string) => {
+    const r = await fetch("https://www.swisstransfer.com/api/1/links/" + y, { headers: { "User-Agent": UA, Accept: "application/json" } });
+    const j: any = await r.json().catch(() => ({})); const kod = String(j?.error?.code || "");
+    if (r.status === 404 || r.status === 410) throw new Error("swisstransfer: bağlantının süresi dolmuş ya da silinmiş" + (m[1] === "d" ? " (eski biçim)" : ""));
+    if (r.status === 401 || r.status === 403 || /password|session|validation/i.test(kod)) throw new Error("swisstransfer: oturum istiyor (parola ya da e-posta doğrulaması)");
+    if (!r.ok || j?.result !== "success") throw new Error("swisstransfer " + r.status + " " + kod);
+    return j.data;
+  };
+  const r = await fetch("https://www.swisstransfer.com/dl/" + m[2], { headers: { "User-Agent": UA, "Accept-Language": "en" } });
+  const h = await r.text();
+  if (r.status === 404 || r.status === 410) throw new Error("swisstransfer: bağlantının süresi dolmuş ya da silinmiş" + (m[1] === "d" ? " (eski biçim)" : ""));
+  let s: any = null; try { s = JSON.parse(h.match(/<script[^>]*data-page[^>]*>([\s\S]*?)<\/script>/i)?.[1] || "null"); } catch (_) { /* */ }
+  if (!s) throw new Error("swisstransfer: sayfa okunamadı (" + r.status + ")");
+  const t = s.props?.transfer || {};
+  if (!t.files && /password|protect|email|session/i.test(s.component || "")) throw new Error("swisstransfer: oturum istiyor (parola ya da e-posta doğrulaması)");
+  if (t.requires_download_session) throw new Error("swisstransfer: oturum istiyor (e-posta doğrulamalı indirme)");
+  const dosyalar: Dosya[] = (t.files || []).filter((f: any) => f?.id && f.path && !SISTEM.test(f.path)).map((f: any) => ({
+    yol: String(f.path).replace(/^\/+/, ""), boyut: Number(f.size) || 0,
+    al: async () => { // imzalı adres 1 saat geçerli; indirme anında alınır
+      const a = (await js(m[2] + "/files/" + f.id))?.url;
+      if (!/^https:\/\/[^/]+\.infomaniak\.cloud\//i.test(a || "")) throw new Error("swisstransfer: dosya adresi alınamadı");
+      const { buf } = await getBuf(a);
+      if (f.size && buf.length !== Number(f.size)) throw new Error(`swisstransfer: eksik indi (${buf.length}/${f.size})`);
+      return buf;
+    },
+  }));
+  if (!dosyalar.length) throw new Error("swisstransfer: dosya listesi boş (" + (s.component || "?") + ")");
+  return { tur: "swisstransfer", dosyalar };
+}
 // SharePoint / OneDrive for Business «bağlantıya sahip herkes» paylaşımı: yönlendirmelerdeki misafir çerezi alınır, klasör REST ile gezilir. Oturum isteyen paylaşım hata verir.
 async function sharepoint(url: string): Promise<Liste> {
   const cerez = new Map<string, string>(); let u = url, govde = "", durum = 0;
@@ -269,6 +303,7 @@ async function listele(url0: string): Promise<Liste> {
   if (/1drv\.ms|onedrive\.live\.com|sharepoint\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("download", "1"); return tekDosya(x.toString(), "onedrive"); }
   if (/wetransfer\.com|we\.tl/i.test(url)) return wetransfer(url);
   if (/(^|\.)fromsmash\.com$/i.test(new URL(url).host)) return smash(url);
+  if (/(^|\.)swisstransfer\.com$/i.test(new URL(url).host)) return swisstransfer(url);
   return tekDosya(url, "dogrudan");
 }
 
