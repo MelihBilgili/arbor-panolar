@@ -1,0 +1,78 @@
+/* SOUM-261217-DUZEN (17.12.2026, Melih): sayfa düzeni yenilendi — sabit proje şeridi + bölüm menüsü, sabit işlem çubuğu, kapanabilir kartlar, kesilmeyen etiketler; alan kimlikleri ve işleyiş aynı */
+  :root{--lac:#16324f;--lac2:#1f4a73;--yes:#2e7d54;--cizgi:#dfe6ee;--met:#1c2430;--soluk:#5d6b7a;--zemin:#eef2f6;--ust:92px;--alt:70px}
+  .wrap{padding:0 18px 12px}
+  /* ↗ proje bağlantısı bu formda yok; proje adı üst şeritten Projeler formuna açılır */
+  a.arb-pg{display:none!important}
+  /* üst şerit */
+  #ustNav{position:sticky;top:0;z-index:50;margin:0 -18px 14px;padding:8px 18px 0;background:#fff;border-bottom:1px solid var(--cizgi);box-shadow:0 2px 8px rgba(16,40,64,.08)}
+  #prjSerit{display:flex;align-items:center;gap:6px 14px;min-height:34px;flex-wrap:wrap;font-size:13px;color:var(--soluk)}
+  #prjSerit .ad{font-size:16px;font-weight:700;color:var(--lac);text-decoration:none} #prjSerit a.ad:hover{text-decoration:underline}
+  #prjSerit .ps{white-space:nowrap} #prjSerit .ps b{color:var(--met);font-weight:600}
+  #prjSerit .tutar{margin-left:auto;font-size:15px;font-weight:700;color:var(--lac);white-space:nowrap;font-variant-numeric:tabular-nums}
+  #basGit{display:flex;gap:2px;overflow-x:auto;margin:2px -10px 0}
+  #basGit a{flex:none;padding:8px 10px 7px;border-bottom:3px solid transparent;color:var(--soluk);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
+  #basGit a:hover{color:var(--lac);background:#f3f7fb} #basGit a.akt{color:var(--lac);border-bottom-color:var(--yes)} #basGit a.kapali{color:#a9b4bf}
+  #basGit a:focus-visible,.kart>.tit:focus-visible,.btn:focus-visible,.btn2:focus-visible{outline:2px solid var(--yes);outline-offset:-2px}
+  /* kartlar */
+  .kart,#kfInline [data-t1],#kfInline [data-t2]{scroll-margin-top:calc(var(--ust) + 8px)}
+  .kart{padding:0 20px 18px;border-radius:10px;box-shadow:0 1px 2px rgba(16,40,64,.06),0 0 0 1px rgba(16,40,64,.05)}
+  .kart>.tit{position:relative;margin:0 -20px 14px;padding:13px 48px 12px 20px;border-left:0;border-bottom:1px solid var(--cizgi);font-size:16px}
+  .kart>.tit[role=button]{cursor:pointer;user-select:none}
+  .kart>.tit span{font-size:12.5px;color:var(--soluk)}
+  .kart>.tit[role=button]::after{content:"";position:absolute;right:22px;top:17px;width:8px;height:8px;border:solid #7d8b99;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .kart>.tit[role=button]:hover{background:#f7fafc}
+  .kart.kpl{height:47px;overflow:hidden!important;padding-bottom:0} .kart.kpl>.tit[role=button]::after{transform:rotate(-45deg);top:19px} .kart.kpl>.tit{border-bottom-color:transparent}
+  #arsivKart{padding-bottom:0} #arsivKart>.tit{margin-bottom:0;border-bottom:0} #arsivKart.ac>.tit{border-bottom:1px solid var(--cizgi)} #arsivKart:not(.ac)>.tit[role=button]::after{transform:rotate(-45deg);top:19px} #arsivIc{padding:8px 0 18px}
+  /* alanlar: kutu içinde kutu yok, etiket kesilmez */
+  .g{grid-template-columns:repeat(12,minmax(0,1fr));gap:12px 16px}
+  .g>div,.g>.s2{grid-column:span 2} .g>.s4{grid-column:span 3} .g>.s5{grid-column:span 4} .g>.s6{grid-column:span 5} .g>.s8{grid-column:span 6}
+  .g>div{background:none;border:0;border-radius:0;padding:0;display:flex;flex-direction:column;justify-content:flex-start}
+  @media(max-width:1100px){.g>div,.g>.s2,.g>.s4{grid-column:span 4}.g>.s5,.g>.s6,.g>.s8{grid-column:span 6}}
+  @media(max-width:640px){.g>div,.g>.s2,.g>.s4,.g>.s5,.g>.s6,.g>.s8{grid-column:span 12}}
+  .kart>.g{min-width:0} .g>div>input,.g>div>select{height:34px}
+  label{padding-right:0;font-size:12.5px;line-height:1.3;white-space:normal;overflow:visible}
+  .g>div>label:first-child{margin:0 0 5px} .g>div>label:first-child+*{margin-top:auto} .g label a{font-weight:400;color:var(--lac2)}
+  label.tbd-l{padding:0}
+  input[type=checkbox],input[type=radio]{accent-color:var(--yes);padding:0}
+  .kart>.g+.g{margin-top:14px!important}
+  .ipucu{margin:0 0 12px;font-size:12.5px;line-height:1.5;color:var(--soluk);}
+  .mini{color:var(--soluk)}
+  /* Proje bilgileri: grup başlığı yok, alanlar 6 sütunda akar; ipucu düğmelerin sağında */
+  #projeKart{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start} #projeKart>*{flex:0 0 100%;min-width:0;order:3} #projeKart>.tit{order:0;flex-basis:calc(100% + 40px)}
+  #projeKart>#tkd-soum,#projeKart>#tkv-soum{flex:none;order:1;margin:0 8px 0 0!important} #projeKart>#pbIpucu{flex:1 1 300px;order:2;margin:0 0 0 6px} #projeKart>#kfInline{margin-top:14px}
+  #kfInline .kfs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 16px}
+  #kfInline .kfg{display:contents} #kfInline .kfg:not(.kfg7)>div:first-child{display:none} #kfInline .kfg:not(.kfg7)>div:last-child{display:contents!important}
+  #kfInline .kfg7>div:first-child{margin:0!important;font-size:12.5px;font-weight:600!important;color:#3c4f63!important;display:flex;flex-direction:column;gap:6px} #kfInline .kfg7>div:first-child>span{margin:0!important}
+  #kfInline .kfg7>div:last-child{grid-column:1/-1;grid-template-columns:subgrid!important;gap:14px 16px!important} #kfInline .kfg7>div:last-child:not([style*="none"]){display:grid!important}
+  #kfInline .kfg0 label{order:0} #kfInline .kfg3 label{order:1} #kfInline .kfg1 label{order:2} #kfInline .kfg2 label{order:3} #kfInline .kfg4 label{order:4} #kfInline .kfg8 label{order:5} #kfInline .kfg5 label{order:6} #kfInline .kfg6 label{order:7} #kfInline .kfg7>div{order:8}
+  #kfInline .kfg1 label:first-child,#kfInline .kfg2 label:first-child,#kfInline .kfg4 label:first-child,#kfInline .kfg5 label:first-child,#kfInline .kfg6 label:first-child{grid-column-start:1}
+  @media(max-width:1100px){#kfInline .kfs{grid-template-columns:repeat(3,minmax(0,1fr))}} @media(max-width:640px){#kfInline .kfs{grid-template-columns:minmax(0,1fr)}}
+  #kfInline label{font-size:12.5px!important}
+  #kfInline [data-t2]{margin-top:22px;padding-top:16px;border-top:1px solid var(--cizgi)}
+  #kfInline [data-syb]{display:inline-block;font-size:16px;margin:0 10px 8px 0!important} #kfInline [data-syb]+.mini{display:inline}
+  /* not görselleri yan yana */
+  [id^=ngL_]:not(:empty),[data-ngl2]:not(:empty){display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:10px 18px;margin-top:8px}
+  [id^=ngL_]>div,[data-ngl2]>div{margin:0!important;min-width:0} [id^=ngL_] img.ngz,[data-ngl2] img.ngz{max-width:190px;object-fit:cover}
+  [id^=ngL_]>div>b,[data-ngl2]>div>b{display:none}
+  /* tablolar */
+  .res{box-shadow:none;border:1px solid var(--cizgi);border-radius:8px} .res:empty{display:none}
+  .res thead th{background:var(--lac2)} .res th.ekc{background:#47627c} .res th.ekc label{color:#dbe6f0} .res td.ekc{background:#f6f9fc}
+  #pozlar,[data-sykutu]{max-height:calc(100vh - var(--ust) - var(--alt) - 20px)}
+  #pozlar{padding:10px} #dipnot{padding:10px 14px} #ekstralar>:not(table){margin-left:10px;margin-bottom:8px} #ozet td,#ekstralar td{padding:6px 10px}
+  #pozlar td.ekc:has(input[data-tk]:not(:checked)):not(:hover):not(:focus-within) .mini{visibility:hidden} /* işaretsiz malzemede çarpan gösterilmez; hücrenin üstüne gelince çıkar */
+  .res tbody tr[style*=background]:nth-child(even) td:not([style*=background]),#arsivListe tbody tr:nth-child(even) td:not([style*=background]){background:transparent} /* durum rengi şerit deseninin altında kalmaz */
+  .res tr.top td{background:#e9f4ed;color:var(--lac)}
+  /* Pencad raporu satırı */
+  .pcsat{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px} .pcsat .btn,.pcsat .btn2{margin:0} .pcsat .btn2{font-size:13.5px;font-weight:600;padding:7px 14px;border-color:#9fb4c9;font-family:inherit} .pcsat input{height:36px} .pcsat .ayr{width:1px;height:26px;background:var(--cizgi);margin:0 4px}
+  /* düğmeler: yeşil = asıl iş, lacivert çerçeve = çıktı, sarı = kontrol, kırmızı = geri alma */
+  .btn{background:var(--yes);box-shadow:none} .btn.cik{background:#fff;color:var(--lac);border:1px solid #9fb4c9;padding:7px 14px} .btn.cik:hover{background:#eef4fb;filter:none}
+  .btn.kon{background:#8a5a00} .btn.geri{background:#b3261e} .btn:disabled{cursor:not-allowed}
+  /* alt işlem çubuğu */
+  #dugmeKart{position:sticky;bottom:0;z-index:45;margin:0 -18px -12px;padding:9px 18px;background:#fff;border-top:1px solid var(--cizgi);box-shadow:0 -2px 8px rgba(16,40,64,.08)}
+  #sonuc[style*="none"]~#dugmeKart{display:none}
+  #dugmeKart .dug{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px} #dugmeKart .btn{margin:0}
+  #dugmeKart .ayr{width:1px;height:26px;background:var(--cizgi);margin:0 4px}
+  #kaydetOk:empty{display:none}
+  #altDurum{flex:1 1 240px;min-width:160px;font-size:12.5px;line-height:1.35;color:var(--lac);text-align:right;max-height:34px;overflow:hidden;cursor:pointer} #altDurum.ok{color:#0b5d2a} #altDurum.hata{color:#b40000;font-weight:600} #altDurum.uyari{color:#7a4b00}
+  #fyKutu{bottom:calc(var(--alt) + 8px)!important} #yz-fab{bottom:calc(var(--alt) + 8px)!important}
+  @media print{#ustNav,#dugmeKart{position:static}}
