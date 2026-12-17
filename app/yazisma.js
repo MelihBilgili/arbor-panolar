@@ -140,7 +140,7 @@
     /* YAZISMA-ZINCIR-AC: zincir okla açılır/kapanır */
     var zSet=function(a){ q(".ic").classList.toggle("kapali",!a); lsKoy("yz_zincir",a?"1":"0"); };
     q("[data-cvdos]").onclick=function(e){ e.stopPropagation(); if(window.ARB_CEVIRI) ARB_CEVIRI.proje(yd,CUR.proje); };
-    q("[data-cvhep]").onclick=async function(e){ e.stopPropagation(); if(!window.ARB_CEVIRI) return; var h=this, tr=h.dataset.tr!=="1", B=[].slice.call(bg.querySelectorAll("[data-liste] [data-cv]")).filter(function(b){ return !!b.closest(".ms").querySelector(".cvk").__cvTr!==tr; }), n=0; h.disabled=true;
+    q("[data-cvhep]").onclick=async function(e){ e.stopPropagation(); if(!window.ARB_CEVIRI) return; var h=this, tr=h.dataset.tr!=="1", B=[].slice.call(bg.querySelectorAll("[data-liste] [data-cv]")).filter(function(b){ return !!b.closest(".ms").querySelector(".cvk").__cvTr!==tr; }), n=0; if(tr&&B.length>20&&!confirm(B.length+" mail Türkçeye çevrilecek; birkaç dakika sürebilir. Devam edilsin mi?")) return; /* CEVIRI-COK */ h.disabled=true;
       await Promise.all([0,1,2].map(async function(){ while(B.length&&document.body.contains(h)){ var b=B.shift(); await ARB_CEVIRI.kap(b.closest(".ms").querySelector(".cvk"),b); h.textContent="Çevriliyor… ("+(++n)+")"; } })); h.dataset.tr=tr?"1":""; h.textContent=tr?"↩ Tümünü orijinal göster":"🌐 Tümünü Türkçeye çevir"; h.disabled=false; };
     q("[data-zb]").onclick=function(e){ if(e.target.closest("[data-zac]")||q(".ic").classList.contains("kapali")) zSet(q(".ic").classList.contains("kapali")); };
     var row=(await rest("satis_yd_akis?id=eq."+yd+"&select=proje,musteri,ilgili_ad,ilgili_mail,blok,ulke,teklif_teslim_tarihi"))[0]||{};
