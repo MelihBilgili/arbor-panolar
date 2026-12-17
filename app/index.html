@@ -509,20 +509,21 @@ async function grOtoIsabet(){
   let g="";
   [0,25,50,75,100].forEach(v=>{ g+=`<line x1="${Lf}" y1="${Y(v)}" x2="${W-R}" y2="${Y(v)}" stroke="${v?'#eef1f5':'#cfd8e2'}"/><text x="${Lf-4}" y="${Y(v)+3}" font-size="9" fill="#7b8794" text-anchor="end">%${v}</text>`; });
   L.forEach((r,i)=>{ if(n<=16||i%2===0||i===n-1) g+=`<text x="${X(i)}" y="${H-6}" font-size="9" fill="#7b8794" text-anchor="middle">${gl(r.gun)}</text>`; });
-  const leg=[];
-  S.forEach(s=>{ let d="";
-    L.forEach((r,i)=>{ const v=yz(r[s.d],r[s.h]); if(v==null) return; d+=(d?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1); });
+  const leg=[], AZ=20; /* OTO-ISABET-HUCRE (17.12.2026, Melih): sayım hücre hücre, her değer bir kez (DB); 20'den az ölçümlü gün soluk nokta + ölçüm sayısı, çizgiye girmez */
+  S.forEach(s=>{ let d=""; const az=r=>(r[s.d]||0)+(r[s.h]||0)<AZ;
+    L.forEach((r,i)=>{ const v=yz(r[s.d],r[s.h]); if(v==null||az(r)) return; d+=(d?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1); });
     if(d) g+=`<path d="${d}" fill="none" stroke="${s.renk}" stroke-width="1.8"/>`;
-    L.forEach((r,i)=>{ const v=yz(r[s.d],r[s.h]); if(v==null) return;
-      g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i===n-1?3.6:2.6}" fill="${s.renk}"><title>${esc(s.tip?s.tip(r,v):s.ad+" · "+gl(r.gun)+": %"+v.toFixed(1)+" — doğru "+nf(r[s.d])+", düzeltilen "+nf(r[s.h])+", boş bırakılan "+nf(r[s.e])+" "+s.bir)}</title></circle>`; });
+    L.forEach((r,i)=>{ const v=yz(r[s.d],r[s.h]); if(v==null) return; const nn=(r[s.d]||0)+(r[s.h]||0);
+      if(az(r)) g+=`<text x="${X(i).toFixed(1)}" y="${(Y(v)<T+12?Y(v)+13:Y(v)-6).toFixed(1)}" font-size="8.5" fill="#7b8794" text-anchor="middle">${nn} ölçüm</text>`;
+      g+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i===n-1?3.6:2.6}" fill="${s.renk}" fill-opacity="${az(r)?.3:1}"><title>${esc(s.tip?s.tip(r,v):s.ad+" · "+gl(r.gun)+": %"+v.toFixed(1)+" — doğru "+nf(r[s.d])+", düzeltilen "+nf(r[s.h])+", boş bırakılan "+nf(r[s.e])+" "+s.bir)}</title></circle>`; });
     const son=L.slice(-7), sd=son.reduce((a,r)=>a+(r[s.d]||0),0), sh=son.reduce((a,r)=>a+(r[s.h]||0),0), se=son.reduce((a,r)=>a+(r[s.e]||0),0);
     const sg=[...L].reverse().find(r=>yz(r[s.d],r[s.h])!=null);
     leg.push(`<span style="display:inline-flex;align-items:center;gap:5px;margin-right:18px"><span style="width:14px;height:3px;background:${s.renk};display:inline-block"></span><b>${s.ad}</b>`
-      +` son ölçüm ${sg?"%"+yz(sg[s.d],sg[s.h]).toFixed(1)+" ("+gl(sg.gun)+")":"—"} · 7 gün ${yz(sd,sh)==null?"—":"%"+yz(sd,sh).toFixed(1)} <span class="gr-muted">(${nf(sd+sh)} ${s.bir}, ${s.eb||"boş"} ${nf(se)})</span></span>`); });
+      +` son ölçüm ${sg?"%"+yz(sg[s.d],sg[s.h]).toFixed(1)+" ("+gl(sg.gun)+", "+nf((sg[s.d]||0)+(sg[s.h]||0))+" ölçüm)":"—"} · 7 gün ${yz(sd,sh)==null?"—":"%"+yz(sd,sh).toFixed(1)} <span class="gr-muted">(${nf(sd+sh)} ${s.bir}, ${s.eb||"boş"} ${nf(se)})</span></span>`); });
   el.innerHTML=`<div class="gr-card" style="margin:0 0 10px;padding:8px 10px 4px"><div class="gr-ct" style="font-weight:700;color:#16324f">Otomasyon isabeti — Claude değerinin düzeltilmeden kabul oranı</div>`
     +`<div style="font-size:12px;margin:3px 0 2px">${leg.join("")}</div>`
     +`<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;max-width:${W*1.4}px;height:auto">${g}</svg>`
-    +`<div class="gr-muted" style="font-size:10.5px;margin:2px 0 2px">Teklif: Onay ÷ (Onay + Düzeltme); 15.12 öncesi Claude gölge değeri ↔ Teklif birimi formu. Etüt: Etüt'ün hiç dokunmadan geçirdiği PGD ürün satırları (yazım farkı ve Etüt kararı olan cephe/menfez sayılmaz; Etüt PGD'si aktarılanlar hariç). Teklifte de yazım farkı («-» = «Yok») hata sayılmaz. Müşteri kaynaklı düzeltmeler sayılmaz; boş bırakılanlar ayrı.</div></div>`;
+    +`<div class="gr-muted" style="font-size:10.5px;margin:2px 0 2px">Teklif: Onay ÷ (Onay + Düzeltme); sayım tablosu hücre hücre, her değer bir kez (son karar günü) sayılır; 20'den az ölçümü olan gün soluk nokta, yanında ölçüm sayısı. 15.12 öncesi Claude gölge değeri ↔ Teklif birimi formu. Etüt: Etüt'ün hiç dokunmadan geçirdiği PGD ürün satırları (yazım farkı ve Etüt kararı olan cephe/menfez sayılmaz; Etüt PGD'si aktarılanlar hariç). Teklifte de yazım farkı («-» = «Yok») hata sayılmaz. Müşteri kaynaklı düzeltmeler sayılmaz; boş bırakılanlar ayrı.</div></div>`;
 }
 /* GIRIS-SATIS-BANT (19.11.2026, Melih): Satış panosunun ilk bloğu (Muhtemel/Alınan özeti + Değişim + proje listeleri, satisSummary)
    Giriş'te grafiklerin hemen altında kapalı açılır bantta; Satış sekmesi kaldırıldı. Hesap loadSatis ile birebir (KUR-DONDURMA, SATIS-AYBASLANGIC). */
