@@ -118,7 +118,7 @@
 <body class="prjsiz">
 <header>
   <h1>Teklif Hazırlama <span id="iskBant" style="margin-left:14px;color:#ff6b6b;font-size:14px;font-weight:800"></span><button type="button" id="csOnayBtn" style="display:none;margin-left:12px;padding:4px 10px;border:0;border-radius:6px;background:#1f6b45;color:#fff;font-size:13px;font-weight:700;cursor:pointer;vertical-align:middle">Cam Fiyat Onayınız Var</button><!-- SOUM-261210-MKB54 --></h1><!-- SOUM-ISK-ONAY -->
-  <div id="bantDug"><!-- SOUM-261217-BANT (17.12.2026, Melih): proje düğmeleri lacivert bantta; proje seçilmeden sayfanın kalanı boş --><button type="button" id="bantPrj">Projeyi seç</button><button type="button" id="tkd-soum" disabled title="Önce projeyi seçiniz">📁 Proje dosyaları (arşiv)</button><span id="rolLbl"></span></div>
+  <div id="bantDug"><!-- SOUM-261217-BANT (17.12.2026, Melih): proje düğmeleri lacivert bantta; proje seçilmeden sayfanın kalanı boş --><button type="button" id="bantPrj">Projeyi seç</button><button type="button" id="tkd-soum" hidden title="Projenin müşteri dosyaları">📁 Proje dosyaları</button><!-- SOUM-261217-DOSYA-GIZLI --><span id="rolLbl"></span></div>
   <style>/* SOUM-261215-YARDIM */ header .arb-hlp .arb-hlp-pop{max-height:78vh;overflow:auto;max-width:min(680px,calc(100vw - 24px))!important;white-space:normal}</style>
   <div class="sub" id="soumYardim"><!-- SOUM-261215-YARDIM (15.12.2026, Melih): formun bütün kullanım bilgisi başlıktaki «?» ikonunda -->
 <b style="font-size:14px">Teklif Hazırlama — kullanım kılavuzu</b><br>
@@ -126,7 +126,7 @@ Form Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, 
 <b>Projeyi seç (zorunlu)</b><br>
 • Teklif yalnız <b>YD Satış</b> (YD1 ya da YD2) formundaki bir proje satırı için hazırlanır. Üstteki lacivert banttaki <b>Projeyi seç</b> düğmesine basıp listeden projeyi seçin; yeni proje listede yoksa önce YD Satış formunda satırı açtırın.<br>
 • Listede önce <b>Teklif Bekleniyor</b> projeleri, altında arşivde teklifi olan diğer projeler durumlarıyla yer alır. Arşivde teklifi olan proje seçilince son teklifi açılır (müşteriye gönderilmişse kilitlidir); teklif bekleyen projede gönderilmiş teklif yerine yeni form gelir.<br>
-• Proje seçilmeden sayfa boştur. Proje seçilince <b>Proje dosyaları (arşiv)</b> ve <b>Teklif arşivi</b> bölümü açılır.<br>
+• Proje seçilmeden sayfa boştur. Proje seçilince <b>Proje dosyaları</b> düğmesi (müşteri dosyaları) ve <b>Teklif arşivi</b> bölümü görünür.<br>
 • <b>Proje değiştir</b> (aynı yerde) ile başka projeye geçilir. Açık formdaki değişiklikler geçmeden önce otomatik kaydedilir ve o projeye dönünce kendiliğinden geri gelir; arşive yalnız <b>Formu kaydet</b> yazar.<br>
 • Proje seçilmeden Proje bilgileri, Proje ismi / Şirket, Oku, Formu kaydet, Excel, PDF ve Projeyi mail at çalışmaz. Proje ismi ve Şirket YD satırından gelir, elle yazılmaz.<br>
 • Arşivden açılan bir kayıt kendi YD satırıyla gelir.<br><br>
@@ -3361,7 +3361,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
   /* SOUM-261217-BANT: proje (ya da arşivden açılmış form) yokken gövde «prjsiz»; uyarı/hata iletisi bandın altında */
   const bp=$("bantPrj"), bd=$("tkd-soum"), pi=$("prjsizIleti"), B=document.body, yaziKoy=(e,t)=>{ if(e.textContent!==t) e.textContent=t; };
   const bant=()=>{ const y=ydId(), yok=!y&&!(S.kaynak&&S.kaynak.id)&&!(S.poz&&S.poz.length); if(B.classList.contains("prjsiz")!==yok){ B.classList.toggle("prjsiz",yok); if(!yok) window.dispatchEvent(new Event("resize")); }
-    yaziKoy(bp,y?"Proje değiştir":"Projeyi seç"); if(bd.disabled!==!y){ bd.disabled=!y; bd.title=y?"Projenin müşteri dosyaları":"Önce projeyi seçiniz"; }
+    yaziKoy(bp,y?"Proje değiştir":"Projeyi seç"); if(bd.hidden!==!y) bd.hidden=!y;
     const d=$("durum"), t=d.textContent.trim(); yaziKoy(pi,yok&&(/hata|uyari/.test(d.className)||/açılıyor|kaydediliyor/.test(t))?t:""); pi.className=/hata/.test(d.className)?"hata":""; };
   window.soumBant=bant; bp.onclick=()=>ydSecAc(); bd.onclick=()=>{ const y=ydId(); if(y&&window.TK_DOSYA) TK_DOSYA.ac(y,String((S.ydSec&&S.ydSec.proje)||(S.yd&&S.yd.proje)||$("f_proje").value||"")); };
   const olcu=()=>{ const r=document.documentElement.style, bh=basYuk()+"px", u=basYuk()+nav.offsetHeight+"px", a=(bar.offsetHeight||0)+"px"; if(r.getPropertyValue("--bas")!==bh) r.setProperty("--bas",bh); if(r.getPropertyValue("--ust")!==u) r.setProperty("--ust",u); if(r.getPropertyValue("--alt")!==a) r.setProperty("--alt",a); };
