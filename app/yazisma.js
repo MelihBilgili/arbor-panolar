@@ -5,6 +5,7 @@
    YAZISMA-EK-BUYUK (13.12.2026, Melih): ek boyut sınırı yok — bilgisayardan seçilen dosya önce tk-arsiv yazisma/<yd>/giden/ altına (45 MB parçalar) yüklenir, edge Graph yükleme oturumuyla ekler (üst sınır Exchange gönderim sınırı).
    YD-TEKLIF-FORM (15.12.2026, Melih): «Teklif» seçimi — müşteriye teklif yalnız arşivden seçilerek; edge satırı işler.
    YAZISMA-ARSIV-EK: «📁 Arşivden ekle» — teklif arşivi Excel'leri, Pencad raporları, gönderilen teklif PDF'leri, önceki yazışma ekleri, proje dosyaları (edge islem:dosyalar).
+   CEVIRI (17.12.2026, Melih): her mailde «🌐 Türkçe», eklerde 🌐, zincir başlığında «Tümünü Türkçeye çevir» ve «Dosya çevir» (app/ceviri.js).
    YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) üstte bant + satırda «✉ Cevap bekliyor (n gün)».
    YAZISMA-EKRAN-261215 (15.12.2026, Melih — «Proje Yazışmaları Ekranı – İyileştirme Önerileri»):
      1 tam ekran, büyük metin alanı, zincir okla açılır/kapanır (YAZISMA-ZINCIR-AC, localStorage yz_zincir)
@@ -36,7 +37,7 @@
    +"#yz .ic{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:0}#yz .ic.kapali{grid-template-columns:44px minmax(0,1fr)}"
    +"#yz .zn{border-right:1px solid #e3e8ee;display:flex;flex-direction:column;min-height:0;background:#f7f9fb}#yz .zn .zb{display:flex;align-items:center;gap:8px;padding:8px 12px;font-weight:700;color:#16324f;border-bottom:1px solid #e3e8ee;flex:none}"
    +"#yz .zn .zb button{font:inherit;font-size:14px;border:1px solid #9fb4c9;background:#fff;color:#16324f;border-radius:6px;padding:0 8px;cursor:pointer}#yz .zn [data-liste]{overflow:auto;flex:1;padding:10px 12px}"
-   +"#yz .ic.kapali .zn .zb{writing-mode:vertical-rl;transform:rotate(180deg);height:100%;justify-content:flex-end;border:0;cursor:pointer;padding:12px 8px}#yz .ic.kapali .zn [data-liste]{display:none}"
+   +"#yz .ic.kapali .zn .zb{writing-mode:vertical-rl;transform:rotate(180deg);height:100%;justify-content:flex-end;border:0;cursor:pointer;padding:12px 8px}#yz .ic.kapali .zn [data-liste],#yz .ic.kapali .zn [data-cvhep],#yz .ic.kapali .zn [data-cvdos]{display:none}"
    +"#yz .yaz{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:10px 18px 14px}"
    +"#yz .ms{border:1px solid #e3e8ee;border-radius:9px;padding:8px 10px;margin-bottom:8px;background:#fff}#yz .ms.giden{background:#eef6ee;border-color:#cfe5d5}"
    +"#yz .ms .ust{display:flex;gap:8px;font-size:11.5px;color:#5a6b7d;margin-bottom:4px}#yz .ms .ust b{color:#16324f}#yz .ms .ust .sag{margin-left:auto}"
@@ -112,7 +113,7 @@
     var zAcik=lsAl("yz_zincir","1")!=="0";
     var bg=document.createElement("div"); bg.id="yz-bg"; bg.onclick=function(e){ if(e.target.closest("[data-kapat]")) kapat(); };
     bg.innerHTML='<div id="yz"><div class="bas"><b>Proje yazışmaları — '+esc(proje||("#"+yd))+'</b><span style="font-size:12px;color:#cfe0f0">'+esc(blok||"")+' · ['+esc((blok||"YD")+"-"+yd)+']</span><button data-kapat title="Kapat">✕</button></div>'
-      +'<div class="ic'+(zAcik?'':' kapali')+'"><div class="zn"><div class="zb" data-zb><button type="button" data-zac title="Yazışma zincirini aç/kapat">◀</button><span>Yazışma zinciri <span data-zsay style="font-weight:400;color:#5a6b7d"></span></span></div><div data-liste>Yükleniyor…</div></div>'
+      +'<div class="ic'+(zAcik?'':' kapali')+'"><div class="zn"><div class="zb" data-zb><button type="button" data-zac title="Yazışma zincirini aç/kapat">◀</button><span>Yazışma zinciri <span data-zsay style="font-weight:400;color:#5a6b7d"></span></span><button type="button" data-cvhep style="margin-left:auto;font-size:12px;font-weight:400" title="Zincirdeki bütün mailleri Türkçe gösterir; yeniden basınca orijinaline döner">🌐 Tümünü Türkçeye çevir</button><button type="button" data-cvdos style="font-size:12px;font-weight:400" title="Projenin dosyalarını (mail ekleri, proje klasörü) Türkçeye çevir">🌐 Dosya çevir</button></div><div data-liste>Yükleniyor…</div></div>'
       +'<div class="yaz"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><b style="font-size:14px;color:#16324f" data-baslik>Yeni mail</b><button class="yt" data-yeni style="display:none">Yanıt yerine yeni mail</button></div><div data-uy></div>'
       +'<div class="satir"><label>Mail türü</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select data-tur>'+TUR.map(function(t){ return '<option value="'+t[0]+'">'+t[1]+'</option>'; }).join("")+'</select>'
       +'<span data-tkalan style="display:none;align-items:center;gap:6px"><b style="font-size:11.5px;color:#3c4f63">Teklif</b><select data-teklif style="max-width:520px"><option value="">— Arşivden teklif seçiniz —</option></select></span>'
@@ -138,6 +139,9 @@
     document.addEventListener("keydown",function k(e){ if(!document.getElementById("yz-bg")){ document.removeEventListener("keydown",k); return; } if(e.key!=="Escape"||document.getElementById("yz-ac")) return; var t=e.target; if(t&&(t===ed||ed.contains(t)||/INPUT|SELECT|TEXTAREA/.test(t.tagName))) return; kapat(); document.removeEventListener("keydown",k); });
     /* YAZISMA-ZINCIR-AC: zincir okla açılır/kapanır */
     var zSet=function(a){ q(".ic").classList.toggle("kapali",!a); lsKoy("yz_zincir",a?"1":"0"); };
+    q("[data-cvdos]").onclick=function(e){ e.stopPropagation(); if(window.ARB_CEVIRI) ARB_CEVIRI.proje(yd,CUR.proje); };
+    q("[data-cvhep]").onclick=async function(e){ e.stopPropagation(); if(!window.ARB_CEVIRI) return; var h=this, tr=h.dataset.tr!=="1", B=[].slice.call(bg.querySelectorAll("[data-liste] [data-cv]")).filter(function(b){ return !!b.closest(".ms").querySelector(".cvk").__cvTr!==tr; }), n=0; h.disabled=true;
+      await Promise.all([0,1,2].map(async function(){ while(B.length&&document.body.contains(h)){ var b=B.shift(); await ARB_CEVIRI.kap(b.closest(".ms").querySelector(".cvk"),b); h.textContent="Çevriliyor… ("+(++n)+")"; } })); h.dataset.tr=tr?"1":""; h.textContent=tr?"↩ Tümünü orijinal göster":"🌐 Tümünü Türkçeye çevir"; h.disabled=false; };
     q("[data-zb]").onclick=function(e){ if(e.target.closest("[data-zac]")||q(".ic").classList.contains("kapali")) zSet(q(".ic").classList.contains("kapali")); };
     var row=(await rest("satis_yd_akis?id=eq."+yd+"&select=proje,musteri,ilgili_ad,ilgili_mail,blok,ulke,teklif_teslim_tarihi"))[0]||{};
     if(!CUR.blok) CUR.blok=row.blok; CUR.row=row; CUR.proje=CUR.proje||row.proje||"";
@@ -292,11 +296,13 @@
     CUR.projAdr={}; L.forEach(function(x){ [x.kimden].concat(x.kime||[],x.cc||[]).forEach(function(a){ a=String(a||"").toLowerCase(); if(a&&!/@arbor/.test(a)) CUR.projAdr[a]=1; }); }); /* YAZISMA-ADRES: bu projenin adresleri önce */
     var TURAD={ilk:"İlk teklif",rev:"Revizyon",takip:"Takip"};
     if(!L.length){ el.innerHTML='<div style="color:#8a97a4">Henüz kayıtlı yazışma yok.</div>'; return; }
-    el.innerHTML=L.map(function(x){ var ek=(x.ekler||[]).map(function(e){ return e.yol?'<a href="#" data-ekyol="'+esc(e.yol)+'">📎 '+esc(e.ad)+'</a>':'<span style="font-size:11.5px;color:#8a97a4">📎 '+esc(e.ad)+' (alınmadı)</span>'; }).join("");
-      return '<div class="ms '+(x.yon==="giden"?"giden":"")+'"><div class="ust"><b>'+(x.yon==="giden"?"→ ":"← ")+esc(ad(x.kimden,x.kimden_ad))+'</b>'+(TURAD[x.mail_turu]?'<span class="tur">'+TURAD[x.mail_turu]+'</span>':'')+'<span>'+esc(x.konu||"")+'</span><span class="sag">'+esc(new Date(x.tarih).toLocaleString("tr-TR"))+(x.kaynak==="outlook"&&x.yon==="giden"?' · Outlook':'')+'</span></div>'
-        +'<div style="font-size:11.5px;color:#667;margin:1px 0 6px">Kime: '+esc((x.kime||[]).map(function(a){ return ad(a); }).join(", "))+((x.cc||[]).length?' &nbsp;·&nbsp; Cc: '+esc(x.cc.map(function(a){ return ad(a); }).join(", ")):'')+'</div>' /* YAZISMA-KIMKIME2 (14.12.2026, Melih «mükerrer, karışık»): başlıkta yalnız gönderen adı, altında Kime/Cc adlarla; alıntılanan önceki mesajlar katlanır */
-        +'<div class="gv">'+govde(x.govde_html||esc(x.onizleme||""))+'</div><div class="ek">'+ek+'</div>'
+    el.innerHTML=L.map(function(x){ var ek=(x.ekler||[]).map(function(e,ei){ return (e.yol?'<a href="#" data-ekyol="'+esc(e.yol)+'">📎 '+esc(e.ad)+'</a>':'<span style="font-size:11.5px;color:#8a97a4">📎 '+esc(e.ad)+' (alınmadı)</span>')+(window.ARB_CEVIRI&&!e.cid?ARB_CEVIRI.ek(x.id,ei,e.ad):""); }).join("");
+      return '<div class="ms '+(x.yon==="giden"?"giden":"")+'"><div class="cvk"><div class="ust"><b data-cvy>'+(x.yon==="giden"?"→ ":"← ")+esc(ad(x.kimden,x.kimden_ad))+'</b>'+(TURAD[x.mail_turu]?'<span class="tur" data-cvy>'+TURAD[x.mail_turu]+'</span>':'')+'<span>'+esc(x.konu||"")+'</span><span class="sag" data-cvy>'+esc(new Date(x.tarih).toLocaleString("tr-TR"))+(x.kaynak==="outlook"&&x.yon==="giden"?' · Outlook':'')+'</span></div>'
+        +'<div data-cvy style="font-size:11.5px;color:#667;margin:1px 0 6px">Kime: '+esc((x.kime||[]).map(function(a){ return ad(a); }).join(", "))+((x.cc||[]).length?' &nbsp;·&nbsp; Cc: '+esc(x.cc.map(function(a){ return ad(a); }).join(", ")):'')+'</div>' /* YAZISMA-KIMKIME2 (14.12.2026, Melih «mükerrer, karışık»): başlıkta yalnız gönderen adı, altında Kime/Cc adlarla; alıntılanan önceki mesajlar katlanır */
+        +'<div class="gv">'+govde(x.govde_html||esc(x.onizleme||""))+'</div></div><div class="ek">'+ek+'</div><button class="yt" type="button" data-cv style="margin-top:6px;margin-right:6px" title="Maili Türkçe göster">🌐 Türkçe</button>'
         +(x.yon==="gelen"&&x.graph_id?'<button class="yt" data-yanit="'+esc(x.graph_id)+'" data-konu="'+esc(x.konu||"")+'" data-kimden="'+esc(x.kimden||"")+'" style="margin-top:6px">Yanıtla</button>':'')+'</div>'; }).join("");
+    el.querySelectorAll("[data-cv]").forEach(function(b){ b.onclick=function(){ if(window.ARB_CEVIRI) ARB_CEVIRI.kap(b.closest(".ms").querySelector(".cvk"),b); }; });
+    var hb=q("[data-cvhep]"); if(hb){ hb.dataset.tr=""; hb.textContent="🌐 Tümünü Türkçeye çevir"; }
     el.querySelectorAll("[data-yanit]").forEach(function(b){ b.onclick=function(){ if(CUR.yanitAc) CUR.yanitAc(b.dataset.yanit,b.dataset.konu,b.dataset.kimden); }; });
     el.querySelectorAll("[data-ekyol]").forEach(function(a){ a.onclick=async function(e){ e.preventDefault(); var r=await fn({islem:"ek",yol:a.dataset.ekyol}); if(r.url) window.open(r.url,"_blank"); }; });
     try{ var CI={}; L.forEach(function(x){ (x.ekler||[]).forEach(function(e){ if(e.cid&&e.yol) CI[e.cid]=e.yol; }); }); el.querySelectorAll("img[data-cid]").forEach(function(im){ var y=CI[im.getAttribute("data-cid")]; if(y) fn({islem:"ek",yol:y}).then(function(r){ if(r&&r.url){ im.src=r.url; im.style.maxWidth="100%"; } }); }); }catch(_e){} /* YAZISMA-GORSEL: zincirde satır içi görseller */
