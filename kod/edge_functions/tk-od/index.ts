@@ -53,7 +53,10 @@ async function hedefBul(d: any) {
   const ham = String(d.klasor || "").replace(/^İlk temas maili ekleri$/, "");
   const alt = d.kaynak === "form" ? ["Formdan eklenenler", ...ham.split("/").filter(Boolean)].join("/")
     : (d.kaynak || "").startsWith("temas") ? ["İlk temas", ...ham.split("/").filter(Boolean)].join("/") : (ham || "Diğer");
-  return { istek_id: d.id, klasor, alt, ad: d.dosya_adi };
+  // TK-DAMGA (17.12.2026, Melih): özgün ve revizyon satırlarının dosyaları aynı proje klasöründe, hangi satıra ait olduğu alt klasörde («Mail ekleri/No 292 - Rev1/…»)
+  const { data: dm, error: de } = await srv.rpc("tk_dosya_damga", { p_satir: d.satir_id });
+  const [ilk, ...kalan] = alt.split("/");
+  return { istek_id: d.id, klasor, alt: !de && dm ? [ilk, dm, ...kalan].join("/") : alt, ad: d.dosya_adi };
 }
 
 async function toplu() {
