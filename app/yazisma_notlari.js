@@ -3,6 +3,7 @@
    window.ARB_YNOT.panel(el, proje, {yazisma:true}) — kutuya çizer (Projeler penceresi, PGD Hazırlık)
    window.ARB_YNOT.ac(proje)                          — pencere (Teklif Hazırlama «📝 Yazışma notları»)
    window.ARB_YNOT.notlar(proje)                      — {notlar, mail_sayisi, guncelleme} (PGD Excel eki için)
+   CEVIRI (17.12.2026, Melih): açılan mailde «🌐 Türkçe», eklerde 🌐 (app/ceviri.js).
    Veri: rpc yazisma_proje_durum / yazisma_proje_liste, tablo yazisma_uretim_notu; not eskiyse edge musteri-yazisma islem:uretim_notu (Claude). */
 (function(){
   if(window.ARB_YNOT) return;
@@ -52,10 +53,10 @@
   }
   function mailHTML(L){
     if(!L.length) return '<div class="bos">Bu projeye bağlı yazışma yok.</div>';
-    return L.map(function(m){ var ek=(m.ekler||[]).filter(function(e){ return e&&e.ad; });
+    return L.map(function(m){ var ek=(m.ekler||[]).map(function(e,i){ return e&&e.ad?{ad:e.ad,i:i,cid:e.cid}:null; }).filter(Boolean);
       return '<div class="yk '+(m.yon==="giden"?"giden":"")+'" data-id="'+m.id+'"><div class="bs"><span>'+(m.yon==="giden"?"↗":"↙")+'</span><b>'+esc(m.yon==="giden"?(m.kimden||""):(m.kimden_ad||m.kimden||""))+'</b><span>'+esc(m.konu||"(konusuz)")+'</span><span class="sg">'+esc(m.blok+" #"+m.yd_satir_id)+' · '+esc(trTS(m.tarih))+'</span></div>'
         +'<div class="on">'+esc((m.yon==="giden"?"Kime: "+(m.kime||[]).join(", ")+" · ":"")+(m.onizleme||"").slice(0,220))+'</div>'
-        +(ek.length?'<div class="ek">📎 '+ek.map(function(e){ return esc(e.ad); }).join(" · ")+'</div>':'')+'</div>'; }).join("");
+        +(ek.length?'<div class="ek">📎 '+ek.map(function(e){ return esc(e.ad)+(window.ARB_CEVIRI&&!e.cid?ARB_CEVIRI.ek(m.id,e.i,e.ad):""); }).join(" · ")+'</div>':'')+'</div>'; }).join("");
   }
   /* kutuya çiz: notlar + (istenirse) yazışmalar */
   async function panel(el, proje, o){ o=o||{}; if(!el||!proje) return;
@@ -70,12 +71,16 @@
     el.addEventListener("click",function(ev){
       var a=ev.target.closest&&ev.target.closest("a[data-mail]"); if(a){ ev.stopPropagation(); mailGoster(+a.dataset.mail); return; }
       var b=ev.target.closest&&ev.target.closest(".yk .bs"); if(b){ ev.stopPropagation(); acKapa(b.parentNode); } });
-    function acKapa(k){ var f=k.querySelector("iframe"); if(f){ f.remove(); return; } var m=L.find(function(x){ return x.id===+k.dataset.id; }); if(!m) return;
-      f=document.createElement("iframe"); f.setAttribute("sandbox",""); f.srcdoc='<meta charset="utf-8"><base target="_blank"><style>body{font:13px Segoe UI,system-ui,sans-serif;margin:8px}img{max-width:100%}</style>'+(m.govde_html||esc(m.onizleme||"")); k.appendChild(f); }
+    function acKapa(k){ var f=k.querySelector("iframe"); if(f){ f.remove(); var cb=k.querySelector("[data-cvb]"); if(cb) cb.remove(); return; } var m=L.find(function(x){ return x.id===+k.dataset.id; }); if(!m) return;
+      f=document.createElement("iframe"); f.setAttribute("sandbox",""); f.srcdoc='<meta charset="utf-8"><base target="_blank"><style>body{font:13px Segoe UI,system-ui,sans-serif;margin:8px}img{max-width:100%}</style>'+(m.govde_html||esc(m.onizleme||""));
+      if(window.ARB_CEVIRI){ var as=f.srcdoc, tr=null, bt=document.createElement("button"); bt.type="button"; bt.setAttribute("data-cvb",""); bt.textContent="🌐 Türkçe"; bt.style.cssText="font:inherit;font-size:11.5px;border:1px solid #9fb4c9;background:#fff;color:#16324f;border-radius:10px;padding:1px 9px;cursor:pointer;margin:0 9px 6px";
+        bt.onclick=async function(ev){ ev.stopPropagation(); if(tr&&f.srcdoc===tr){ f.srcdoc=as; bt.textContent="🌐 Türkçe"; return; } if(!tr){ bt.disabled=true; bt.textContent="Çevriliyor…"; try{ tr=await ARB_CEVIRI.html(as); }catch(e){ bt.textContent="🌐 Yeniden dene"; bt.title="Çevrilemedi: "+(e.message||e); bt.disabled=false; return; } bt.disabled=false; } f.srcdoc=tr; bt.textContent="↩ Orijinal"; };
+        k.appendChild(bt); }
+      k.appendChild(f); }
     async function mailGoster(id){ if(!L.length){ try{ L=await rpc("yazisma_proje_liste",{p_ad:proje})||[]; }catch(e){} }
       var m=L.find(function(x){ return x.id===id; }); if(!m) return;
       var yb=el.querySelector(".yb"); if(yb){ var k=yb.querySelector('.yk[data-id="'+id+'"]'); if(k){ if(!k.querySelector("iframe")) acKapa(k); k.scrollIntoView({behavior:"smooth",block:"center"}); return; } }
-      var w=window.open("","_blank"); if(w){ w.document.write('<meta charset="utf-8"><title>'+esc(m.konu||"")+'</title><div style="font:13px Segoe UI,system-ui,sans-serif"><b>'+esc(m.konu||"")+'</b><br>'+esc(m.kimden||"")+' · '+esc(trTS(m.tarih))+'<hr></div>'+(m.govde_html||esc(m.onizleme||""))); w.document.close(); } }
+      var w=window.open("","_blank"); if(w){ w.document.write('<meta charset="utf-8"><title>'+esc(m.konu||"")+'</title><div style="font:13px Segoe UI,system-ui,sans-serif"><b>'+esc(m.konu||"")+'</b><br>'+esc(m.kimden||"")+' · '+esc(trTS(m.tarih))+' <button id="cvb">🌐 Türkçe</button><hr></div><div id="cvg">'+(m.govde_html||esc(m.onizleme||""))+'</div>'); w.document.close(); var cb=w.document.getElementById("cvb"); if(cb){ if(window.ARB_CEVIRI) cb.onclick=function(){ ARB_CEVIRI.kap(w.document.getElementById("cvg"),cb); }; else cb.remove(); } } }
     var is=[notCiz(false)];
     if(o.yazisma) is.push((async function(){ var yb=el.querySelector(".yb");
       try{ L=await rpc("yazisma_proje_liste",{p_ad:proje})||[]; yb.innerHTML=mailHTML(L); el.querySelector(".ys").textContent=L.length?(L.length+" mail · tıklayınca açılır"):""; }
