@@ -475,7 +475,7 @@ async function loadGiris(){
     .gblk button.fmail{display:none}
     .ged{cursor:text}.ged:hover{background:#eef5ff;box-shadow:inset 0 0 0 1px #cfe0f1}.saveflash{background:#e6f6ea!important;transition:background .3s}
     .gnb td .cell,.gblk td .cell{width:100%;box-sizing:border-box;font:inherit;padding:2px 5px;border:1px solid #2e6da4;border-radius:5px}
-    .gr-band{border:1px solid #dfe5ec;border-radius:6px;margin:0 0 6px;background:#fff}.gr-band>summary{cursor:pointer;padding:5px 10px;font-weight:600;font-size:12.5px;background:#f6f9fc;border-radius:6px}.gr-band[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gr-band-ic{padding:6px 8px 0}.gr-bands{margin-top:6px}.gr-addrow input,.gr-addrow select{font:inherit;padding:2px 5px;border:1px solid #cdd6df;border-radius:5px;box-sizing:border-box}.gr-addrow .gr-add-btn{font:inherit;font-weight:700;padding:1px 9px;border:1px solid #2e6da4;border-radius:5px;background:#fff;color:#2e6da4;cursor:pointer}/* GIRIS-ACK-GENIS (17.12.2026, Melih): Giriş'te acil / geçmiş / şahsi takip tabloları ekranın sağına kadar; artan yer Açıklama sütununa */#gr-my .myab>.myw:first-child>table.mya,#gr-gecmis table.gg-t,#gr-sahsi table.gg-t{width:100%}#gr-my .myab>.myw:first-child>table.mya th:last-child{width:100%}#gr-my table.mya th .thw{white-space:nowrap}#gr-my table.mya td.mack,#gr-gecmis td.gg-ack,#gr-sahsi td.gg-ack{width:100%;max-width:0}/* GIRIS-YERLESIM-261217 */#gr-agblok{width:0;min-width:100%}#gr-agblok:has(.gr-band[open]){width:auto}/* GIRIS-GUNDEM-BANT */.ag-wrap.gr-bands{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.ag-wrap.gr-bands>.gr-band{margin:0}.ag-wrap.gr-bands>.gr-band[open]{flex-basis:100%}/* GIRIS-BANT-YANYANA (07.12.2026, Melih): kapalı bantlar yan yana; açılan bant tam genişlik */
+    .gr-band{border:1px solid #dfe5ec;border-radius:6px;margin:0 0 6px;background:#fff}.gr-band>summary{cursor:pointer;padding:5px 10px;font-weight:600;font-size:12.5px;background:#f6f9fc;border-radius:6px}.gr-band[open]>summary{border-bottom:1px solid #e6ebf1;border-radius:6px 6px 0 0}.gr-band-ic{padding:6px 8px 0}.gr-bands{margin-top:6px}.gr-addrow input,.gr-addrow select{font:inherit;padding:2px 5px;border:1px solid #cdd6df;border-radius:5px;box-sizing:border-box}.gr-addrow .gr-add-btn{font:inherit;font-weight:700;padding:1px 9px;border:1px solid #2e6da4;border-radius:5px;background:#fff;color:#2e6da4;cursor:pointer}/* GIRIS-ACK-GENIS (17.12.2026, Melih): Giriş'te acil / geçmiş / şahsi takip tabloları ekranın sağına kadar; artan yer Açıklama sütununa */#gr-my .myab>.myw:first-child>table.mya,#gr-gecmis table.gg-t,#gr-sahsi table.gg-t{width:100%}#gr-my .myab>.myw:first-child>table.mya th:last-child{width:100%}#gr-my table.mya th .thw{white-space:nowrap}#gr-my table.mya td.mack,#gr-gecmis td.gg-ack,#gr-sahsi td.gg-ack{width:100%;max-width:0}/* GIRIS-TAKIP-DUZELT (17.12.2026, Melih): kapalı bantta Excel düğmesine yer; No sütunu ✕ + PEM no sığacak kadar */#gr-my .my-yan>.myw tr.my-grp td{padding-right:58px}#gr-my .myab>.myw:first-child>table.mya th:nth-child(5){min-width:98px}/* GIRIS-YERLESIM-261217 */#gr-agblok{width:0;min-width:100%}#gr-agblok:has(.gr-band[open]){width:auto}/* GIRIS-GUNDEM-BANT */.ag-wrap.gr-bands{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.ag-wrap.gr-bands>.gr-band{margin:0}.ag-wrap.gr-bands>.gr-band[open]{flex-basis:100%}/* GIRIS-BANT-YANYANA (07.12.2026, Melih): kapalı bantlar yan yana; açılan bant tam genişlik */
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
@@ -748,6 +748,7 @@ function grAcilSahsi(pem){
 }
 /* GIRIS-GECMIS-HAZIRSIZ (27.11.2026, Melih): Acil yüklemeler bloğunun altında termini (PEM) / AÜP tarihi (PRJ) geçmiş ama sevke hazır olmayan
    PEM ve projeler (tüm ülkeler; PEM durum < 3, PRJ durum < 8; İptal hariç) — rpc giris_gecmis_hazirsiz. Sıra: tarih (en eski üstte). Sağ tık → Ayrıntılar. */
+function grX0(s){ return String(s||"").replace(/\s*_x000d_\s*/gi,"\n").replace(/\n{2,}/g,"\n").trim(); } /* GIRIS-TAKIP-DUZELT: ERP notundaki _x000D_ satır sonu kalıntıları */
 async function grGecmisHazirsiz(){
   const el=grEl("gr-gecmis"); if(!el) return;
   const {data,error}=await sb.rpc("giris_gecmis_hazirsiz");
@@ -758,7 +759,7 @@ async function grGecmisHazirsiz(){
   /* GIRIS-GECMIS-HIZA (27.11.2026, Melih): ilk 9 sütun Acil yüklemelerle aynı sıra ve genişlik (Durum · Sorumlu · Görev · Gün · No · Proje Adı · Adet · AÜP/Termin · Hedef Yükleme);
      Gün = gecikme (gün), Sorumlu kırmızısı buna göre; Ülke/Takip/Gecikme yok; en sağda Açıklama = takip açıklaması (en yeni üstte) + PRJ üretim notu (ERP). Acildekiler sunucuda çıkarılır. */
   const ack=r=>[String(r.aciklama||"").split("\n").filter(Boolean).reverse().join("\n"),r.uretim_notu?"Üretim: "+r.uretim_notu:""].filter(Boolean).join("\n");
-  const rows=L.map(r=>{ const a=ack(r), x=Object.assign({},r,{_gun:r.gecikme});
+  const rows=L.map(r=>{ const a=grX0(ack(r)), x=Object.assign({},r,{_gun:r.gecikme});
     return `<tr class="my-sh" data-tur="${esc(r.tur)}" data-no="${esc(r.no)}"><td class="w" title="${esc(r.durum_erp)}">${esc(r.durum_erp)}</td>`
     +(r.tur==="PRJ"&&r.u_engel===true&&!(window.MYACIL&&MYACIL.gorevTd)?grUretimGorevTd(r):window.MYACIL&&MYACIL.gorevTd?MYACIL.gorevTd(x):"<td></td><td></td><td></td>") /* GIRIS-GECMIS-GOREV · URETIM-NOT-GOREV */
     +`<td title="${esc(r.no)}">${esc(r.tur==="PEM"?"PEM "+r.kod:r.kod)}</td><td class="w" title="${esc(r.proje)}">${esc(r.proje)}</td>`
@@ -783,7 +784,7 @@ async function grSahsiTakip(hata,giris){
   const L=data||[]; if(window.MYACIL) MYACIL.stil();
   const fd=s=>{ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(s||"")); return m?m[3]+"."+m[2]+"."+m[1].slice(2):""; };
   const ack=r=>[String(r.aciklama||"").split("\n").filter(Boolean).reverse().join("\n"),r.uretim_notu?"Üretim: "+r.uretim_notu:""].filter(Boolean).join("\n");
-  const rows=L.map(r=>{ const a=ack(r), gec=Number(r.gecikme)>0, x=Object.assign({},r,{_gun:gec?r.gecikme:null});
+  const rows=L.map(r=>{ const a=grX0(ack(r)), gec=Number(r.gecikme)>0, x=Object.assign({},r,{_gun:gec?r.gecikme:null});
     return `<tr class="my-sh" data-tur="${esc(r.tur)}" data-no="${esc(r.no)}"><td class="w" title="${esc(r.durum_erp||"")}">${esc(r.yok?"ERP'de yok":(r.durum_erp||""))}</td>`
     +(window.MYACIL&&MYACIL.gorevTd?MYACIL.gorevTd(x):"<td></td><td></td><td></td>")
     +`<td title="${esc(r.no)}"><button type="button" class="gs-sil" data-sid="${r.sid}" title="Şahsi takipten çıkar" style="border:0;background:none;color:#b40000;cursor:pointer;padding:0 3px 0 0;font-size:11px">✕</button>${esc(r.tur==="PEM"?"PEM "+r.kod:r.kod)}</td><td class="w" title="${esc(r.proje||"")}">${esc(r.proje||"")}</td>`
@@ -5037,7 +5038,7 @@ setInterval(()=>{ if(!document.getElementById("view")) return; if(document.query
           if (goster) {
             var bw = b.offsetWidth || 44, bh = b.offsetHeight || 18;
             var bx = g.right - bw, by = rc.top - bh - 2;
-            if (by < 0 || dolu(bx, by, bw, bh) || sabitUst(bx + bw / 2, by + bh / 2, t)) { /* ustte bos yer yoksa: ilk satirda yazi ve dugme olmayan en sagdaki yer */
+            if (by < 0 || t.closest("#gr-my .my-yan") /* GIRIS-TAKIP-DUZELT: düğme bandın içinde */ || dolu(bx, by, bw, bh) || sabitUst(bx + bw / 2, by + bh / 2, t)) { /* ustte bos yer yoksa: ilk satirda yazi ve dugme olmayan en sagdaki yer */
               var tr0 = null; for (var q = 0; q < t.rows.length; q++) if (t.rows[q].getClientRects().length) { tr0 = t.rows[q]; break; }
               var rr = tr0 ? tr0.getBoundingClientRect() : rc;
               by = Math.max(rr.top, 0) + Math.max(1, (Math.min(rr.height, 40) - bh) / 2);
