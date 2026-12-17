@@ -163,7 +163,7 @@
 
 /* TK-DEGER (09.12.2026, Melih): proje değer kayıtları (tablo tk_proje_deger, rpc tk_deger_liste / tk_deger_satirlar).
    Teklif Hazırlama «Proje bilgileri» kutularının değerleri ve kaynakları (belge, sayfa, alıntı); Claude ve birim (form) değeri yan yana.
-   Erişim: Teklif Hazırlama (📋 düğmesi + kutu yanında ⓘ), YD1/YD2 No hücresi (📋, yalnız kaydı olan satırda), Projeler formu penceresi (📋). */
+   Erişim: YD1/YD2 No hücresi (📋, yalnız kaydı olan satırda), Projeler formu penceresi (📋). */
 (function () {
   "use strict";
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -219,31 +219,7 @@
   }
   window.TK_DEGER = { ac: ac, liste: liste };
 
-  /* Teklif Hazırlama: «📋 Değer kayıtları» düğmesi + Proje bilgileri kutularında ⓘ */
-  var SON = { id: null, t: 0 };
-  function soumId() { var id = null; try { id = typeof ydId === "function" ? ydId() : null; } catch (e) {} return id; }
-  function soumAd() { try { return (S.ydSec && S.ydSec.proje) || (S.yd && S.yd.proje) || ""; } catch (e) { return ""; } }
-  async function soumSusle() {
-    var k = document.getElementById("kfInline"); if (!k) return;
-    if (!document.getElementById("tkv-soum")) {
-      var b = document.createElement("button"); b.id = "tkv-soum"; b.type = "button"; b.textContent = "📋 Değer kayıtları";
-      b.style.cssText = "margin:4px 0 8px 6px;padding:5px 10px;border:1px solid #9db3c8;border-radius:6px;background:#f3f7fb;cursor:pointer;font-size:12px";
-      b.onclick = function () { var id = soumId(); if (!id) { alert("Önce Yurt Dışı Satış satırını (projeyi) seçin."); return; } ac(id, soumAd()); };
-      var d = document.getElementById("tkd-soum"); if (d) d.insertAdjacentElement("afterend", b); else k.parentNode.insertBefore(b, k);
-    }
-    var id = soumId(); if (!id) return;
-    if (SON.id === id && Date.now() - SON.t < 60000 && k.querySelector(".tkv-i")) return;
-    SON = { id: id, t: Date.now() };
-    var G = grupla(await liste(id)), M = {}; G.forEach(function (g) { M[g.alan] = g; });
-    k.querySelectorAll(".tkv-i").forEach(function (x) { x.remove(); });
-    k.querySelectorAll("[data-kf]").forEach(function (inp) {
-      var g = M[inp.getAttribute("data-kf")]; if (!g) return; var c = g.claude || g.elle;
-      var a = document.createElement("a"); a.className = "tkv-i"; a.textContent = "ⓘ";
-      a.title = (c ? "Claude: " + c.deger + (c.dosya ? " — " + c.dosya + (c.sayfa ? " s. " + c.sayfa : "") : "") : "") + (g.form ? "\nBirim: " + g.form.deger : "");
-      a.onclick = function (e) { e.preventDefault(); e.stopPropagation(); ac(id, soumAd(), g.alan); };
-      inp.insertAdjacentElement("afterend", a);
-    });
-  }
+  /* SOUM-261217-DEGER-KAYIT-YOK (17.12.2026, Melih): Teklif Hazırlama'da «Değer kayıtları» düğmesi ve penceresi yok; Claude değerleri alanlara kendiliğinden dolar, kaynağı alanda sağ tık › ⓘ. */
   /* YD1/YD2: kaydı olan satırın No hücresinde 📋 */
   var SAT = null, SATT = 0;
   async function ydSusle() {
@@ -257,7 +233,7 @@
     });
   }
   var TM = null;
-  function calis() { clearTimeout(TM); TM = setTimeout(function () { soumSusle(); ydSusle(); }, 400); }
+  function calis() { clearTimeout(TM); TM = setTimeout(function () { ydSusle(); }, 400); }
   function basla() { tak(); calis(); new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var n = ms[i].target; if (n && n.closest && n.closest("#tkv,.tkv-i,.tkv-btn")) continue; calis(); return; } }).observe(document.body, { childList: true, subtree: true }); document.addEventListener("change", calis, true); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", basla); else basla();
 })();
