@@ -311,7 +311,7 @@ function ciz(){
 $("liste").onclick=e=>{ const tr=e.target.closest("tr.ana"); if(!tr) return; pdAc(tr.dataset.a); };
 /* PROJE-DETAY (02.12.2026, Melih): satıra tıklayınca projenin ERP + pano/form kayıtlarının tamamı (rpc proje_detay; MB dışına tutar alanları gelmez) */
 const PD_GIZLI=new Set(["erp_yukleme_id","satir_nr","updated_by","created_by","token","depo_yolu","form_yolu"]);
-const pdEt=k=>{ if(k==="id") return "Kayıt no"; const s=String(k).replace(/_/g," "); return s.charAt(0).toLocaleUpperCase("tr")+s.slice(1); };
+const pdEt=k=>{ if(k==="id") return "Kayıt no"; if(k==="proje_no") return "Proje no"; if(k==="ana_no") return "Ana proje no"; if(k==="rev_no") return "Revizyon no"; /* PROJE-NO-HEPSI */ const s=String(k).replace(/_/g," "); return s.charAt(0).toLocaleUpperCase("tr")+s.slice(1); };
 function pdDeg(v){
   if(v===null||v===undefined||v==="") return "";
   if(typeof v==="boolean") return v?"Evet":"Hayır";
@@ -352,17 +352,17 @@ async function pdAc(a){
       h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>'); return;
     }
     /* PD-YATAY: önemli alanlar önde; 1 kayıt alan/değer, 2–3 kayıt yan yana (farklar sarı), daha çok kayıt yatay kaydırılan tek satırlı tablo */
-    const ONDE=["id","proje","musteri","durum","blok","ulke","gelen_tarih","istenen_tarih","teklif_teslim_tarihi","net_tutar","para_birimi"];
+    const ONDE=["proje_no","id","proje","musteri","durum","blok","ulke","gelen_tarih","istenen_tarih","teklif_teslim_tarihi","net_tutar","para_birimi"];
     keys.sort((a,b)=>{ const i=ONDE.indexOf(a), j=ONDE.indexOf(b); return (i<0?99:i)-(j<0?99:j); });
     const hc=t=>'<div class="uz">'+esc(t)+'</div>';
     if(o.rows.length===1) tb='<table class="k kv"><tbody>'+keys.map(x=>'<tr><td class="e">'+esc(pdEt(x))+'</td><td>'+hc(pdDeg(o.rows[0][x]))+'</td></tr>').join("")+'</tbody></table>';
-    else if(o.rows.length<=3) tb='<table class="k kar"><thead><tr><th style="width:190px">Alan</th>'+o.rows.map(v=>'<th>'+(v.id!=null?'#'+esc(v.id):'')+(v.durum?' · '+esc(v.durum):'')+'</th>').join("")+'</tr></thead><tbody>'
+    else if(o.rows.length<=3) tb='<table class="k kar"><thead><tr><th style="width:190px">Alan</th>'+o.rows.map(v=>'<th>'+(v.proje_no?esc(v.proje_no):(v.id!=null?'#'+esc(v.id):''))+(v.durum?' · '+esc(v.durum):'')+'</th>').join("")+'</tr></thead><tbody>'
       +keys.filter(x=>x!=="id").map(x=>{ const d=o.rows.map(v=>pdDeg(v[x])); const fark=d.some(y=>y!==d[0]); return '<tr><td class="e" title="'+esc(pdEt(x))+'">'+esc(pdEt(x))+'</td>'+d.map(y=>'<td'+(fark?' class="fark"':'')+'>'+hc(y)+'</td>').join("")+'</tr>'; }).join("")+'</tbody></table>';
     else tb='<table class="k gen"><thead><tr>'+keys.map(x=>'<th>'+esc(pdEt(x))+'</th>').join("")+'</tr></thead><tbody>'+o.rows.map(v=>'<tr>'+keys.map(x=>{ const t=pdDeg(v[x]); return '<td title="'+esc(t)+'">'+esc(t.replace(/\n/g," · "))+'</td>'; }).join("")+'</tr>').join("")+'</tbody></table>';
     h.push('<div class="kay">'+bas+'<div class="sc">'+tb+'</div></div>');
   });
   /* YD-NO-PRJ (07.12.2026, Melih): 📁 Proje dosyaları (TK-DOSYA) lacivert bantta; birden çok YD satırı varsa seçim listesi */
-  const YDL=[]; (data||[]).forEach(r=>{ const v=r.veri||{}; if(/Yurt Dışı Satış/.test(r.kaynak||"")&&v.id!=null&&!YDL.some(x=>x.id===v.id)) YDL.push({id:v.id,t:(r.kaynak.replace("Yurt Dışı Satış","YD").replace(/\s+/g,""))+" #"+v.id+(v.durum?" · "+v.durum:"")}); });
+  const YDL=[]; (data||[]).forEach(r=>{ const v=r.veri||{}; if(/Yurt Dışı Satış/.test(r.kaynak||"")&&v.id!=null&&!YDL.some(x=>x.id===v.id)) YDL.push({id:v.id,t:(r.kaynak.replace("Yurt Dışı Satış","YD").replace(/\s+/g,""))+" "+(v.proje_no||("#"+v.id))+(v.durum?" · "+v.durum:"")}); });
   if(YDL.length&&window.TK_DOSYA){ const kb=bg.querySelector(".bas [data-kapat]"); const w=document.createElement("div"); w.className="tkd-p";
     w.innerHTML='<button type="button" title="Proje dosyaları (indir / ek dosya ekle)">📁</button>'; kb.parentNode.insertBefore(w,kb);
     w.firstChild.onclick=e=>{ e.stopPropagation(); if(YDL.length===1){ TK_DOSYA.ac(YDL[0].id,g.ad); return; }

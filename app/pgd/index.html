@@ -235,7 +235,7 @@ function ciz(){
   $("liste").innerHTML=R.map(p=>{
     const u=p.eksik&&p.eksik.ust; const kay=p.soum_teklif_id?("Teklif #"+p.soum_teklif_id):(u&&u.kaynak?u.kaynak:"");
     const hz=p.hazirlama_hata?'<span class="kir">'+esc(p.hazirlama_hata)+'</span>':(u?'<b>'+u.urun+'</b> ürün · '+u.poz+' poz':'<span class="gri">Bekliyor</span>');
-    return '<tr data-id="'+p.id+'"><td>'+esc(p.blok)+' #'+p.yd_satir_id+'</td><td class="ad">'+esc(p.proje)+'</td><td>'+esc(p.musteri)+'</td><td>'+esc(p.yd_durum)+'</td><td>'+esc(kay)+'</td><td>'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span></td>'
+    return '<tr data-id="'+p.id+'"><td>'+esc(p.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(p.yd_satir_id):'#'+p.yd_satir_id)+'</td><td class="ad">'+esc(p.proje)+'</td><td>'+esc(p.musteri)+'</td><td>'+esc(p.yd_durum)+'</td><td>'+esc(kay)+'</td><td>'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span></td>'
       +'<td class="bt"><button data-ac="'+p.id+'">Aç</button> <button data-xl="'+p.id+'"'+(u?'':' disabled')+'>⬇ Excel</button>'+(isilN(p)?' <button data-ik="'+p.id+'" title="Isıl kırılma checklist — Güney cephesi">🌡 '+isilN(p)+'</button>':'')+'</td></tr>';
   }).join("")||'<tr><td colspan="8">Kayıt yok.</td></tr>';
 }
@@ -264,7 +264,7 @@ function pdCiz(){
   const p=CUR, S=satirlar(p), u=(p.eksik&&p.eksik.ust)||{}, uy=(p.eksik&&p.eksik.uyari)||[];
   const eks={}; S.forEach(r=>ZORUNLU.forEach(c=>{ if(r[c]===""||r[c]==null) eks[c]=(eks[c]||0)+1; }));
   const ekL=Object.entries(eks).map(([c,n])=>'<span class="pill kir">'+esc(c)+': '+n+'</span>').join(" ");
-  $("pd").innerHTML='<div class="bas"><div><h3>'+esc(p.proje)+'</h3><div class="alt">'+esc([p.blok+" #"+p.yd_satir_id,p.musteri,p.ulke,"YD: "+(p.yd_durum||""),p.soum_teklif_id?"Teklif #"+p.soum_teklif_id+(u.teklif_ref?" (Ref "+u.teklif_ref+")":""):(u.kaynak||"Teklif bağlı değil")].filter(Boolean).join(" · "))+'</div></div>'
+  $("pd").innerHTML='<div class="bas"><div><h3>'+esc(p.proje)+'</h3><div class="alt">'+esc([p.blok+" "+(window.ARB_YDNO?ARB_YDNO.ad(p.yd_satir_id):"#"+p.yd_satir_id),p.musteri,p.ulke,"YD: "+(p.yd_durum||""),p.soum_teklif_id?"Teklif #"+p.soum_teklif_id+(u.teklif_ref?" (Ref "+u.teklif_ref+")":""):(u.kaynak||"Teklif bağlı değil")].filter(Boolean).join(" · "))+'</div></div>'
     +'<button data-kapat title="Kapat (Esc)">✕</button></div><div class="ic">'
     +'<div class="row" style="margin-bottom:8px">Durum <select class="t" id="pd-dur">'+DURUMLAR.map(d=>'<option'+(d===p.durum?' selected':'')+'>'+d+'</option>').join("")+'</select>'
     +'<button class="b" id="pd-tek">Teklif seç</button><button class="b" id="pd-yen"'+(p.soum_teklif_id?'':' disabled')+'>↻ Teklifden yeniden hazırla</button>'

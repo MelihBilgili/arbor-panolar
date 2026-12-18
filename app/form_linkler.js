@@ -4,6 +4,19 @@
    Bulunulan form koyu (tiklanmaz). Linkler yeni sekmede acilir. Kaynak kod/form_linkler.js -> app/form_linkler.js */
 (function(){
   if(window.__ARB_FLINK) return; window.__ARB_FLINK=1;
+  /* PROJE-NO-HEPSI (18.12.2026, Melih): tüm form ve panolarda YD no xxxxx-yy. ARB_YDNO.ad(id) → proje_no (yüklenene dek "#id");
+     <span data-ydno="id"> öğeleri yükleme sonrası ve DOM değiştikçe doldurulur. */
+  try{ if(!window.ARB_YDNO){ (function(){
+    var SBU="https://zehysygpqxqmrzangvuc.supabase.co", M={}, yuklu=false;
+    function tok(){ var b=null; try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(!/auth-token|arbform|^sb-/.test(k)) continue; var v; try{ v=JSON.parse(localStorage.getItem(k)); }catch(e){ continue; } if(v&&v.currentSession) v=v.currentSession; if(v&&v.access_token&&(!v.expires_at||v.expires_at*1000>Date.now()+30000)&&(!b||(v.expires_at||0)>(b.expires_at||0))) b=v; } }catch(e){} return b&&b.access_token; }
+    function ad(id){ if(id==null||id==="") return ""; return M[id]||("#"+id); }
+    function doldur(kok){ if(!yuklu) return; try{ (kok||document).querySelectorAll("[data-ydno]").forEach(function(e){ var v=M[e.getAttribute("data-ydno")]; if(v&&e.textContent!==v) e.textContent=v; }); }catch(e){} }
+    var deneme=0; function yukle(){ var t=tok(); if(!t){ if(++deneme<40) setTimeout(yukle,1500); return; }
+      fetch(SBU+"/rest/v1/rpc/yd_no_liste",{method:"POST",headers:{apikey:"sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc",Authorization:"Bearer "+t,"Content-Type":"application/json"},body:"{}"}).then(function(r){ return r.ok?r.json():null; }).then(function(L){
+        if(!L){ if(++deneme<40) setTimeout(yukle,3000); return; } L.forEach(function(r){ if(r.proje_no) M[r.id]=r.proje_no; }); yuklu=true; doldur();
+        try{ var zt=null; new MutationObserver(function(){ clearTimeout(zt); zt=setTimeout(function(){ doldur(); },150); }).observe(document.documentElement,{childList:true,subtree:true}); }catch(e){} }).catch(function(){ if(++deneme<40) setTimeout(yukle,3000); }); }
+    window.ARB_YDNO={ad:ad,html:function(id){ return '<span data-ydno="'+String(id).replace(/"/g,"")+'">'+ad(id)+'</span>'; },doldur:doldur,yenile:function(){ M={}; yuklu=false; deneme=0; yukle(); }};
+    yukle(); })(); } }catch(e){}
   /* TABLO-SIRALA (12.11.2026): tum formlarda baslik tiklayinca siralama — ortak betik */
   try{ if(!window.__ARB_SIRALA){ var _ts=document.createElement("script"); _ts.src="../tablo_sirala.js?v=261112"; (document.head||document.documentElement).appendChild(_ts); } }catch(e){}
   /* PROJE-ORTAK (03.12.2026): tüm formlarda proje seçimi (tüm projeler + müşteri) ve Projeler formuna ↗ bağlantısı — ortak betik */

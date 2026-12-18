@@ -54,7 +54,7 @@
   function mailHTML(L){
     if(!L.length) return '<div class="bos">Bu projeye bağlı yazışma yok.</div>';
     return L.map(function(m){ var ek=(m.ekler||[]).map(function(e,i){ return e&&e.ad?{ad:e.ad,i:i,cid:e.cid}:null; }).filter(Boolean);
-      return '<div class="yk '+(m.yon==="giden"?"giden":"")+'" data-id="'+m.id+'"><div class="bs"><span>'+(m.yon==="giden"?"↗":"↙")+'</span><b>'+esc(m.yon==="giden"?(m.kimden||""):(m.kimden_ad||m.kimden||""))+'</b><span>'+esc(m.konu||"(konusuz)")+'</span><span class="sg">'+esc(m.blok+" #"+m.yd_satir_id)+' · '+esc(trTS(m.tarih))+'</span></div>'
+      return '<div class="yk '+(m.yon==="giden"?"giden":"")+'" data-id="'+m.id+'"><div class="bs"><span>'+(m.yon==="giden"?"↗":"↙")+'</span><b>'+esc(m.yon==="giden"?(m.kimden||""):(m.kimden_ad||m.kimden||""))+'</b><span>'+esc(m.konu||"(konusuz)")+'</span><span class="sg">'+esc(m.blok)+" "+(window.ARB_YDNO?ARB_YDNO.html(m.yd_satir_id):'#'+m.yd_satir_id)+' · '+esc(trTS(m.tarih))+'</span></div>'
         +'<div class="on">'+esc((m.yon==="giden"?"Kime: "+(m.kime||[]).join(", ")+" · ":"")+(m.onizleme||"").slice(0,220))+'</div>'
         +(ek.length?'<div class="ek">📎 '+ek.map(function(e){ return esc(e.ad)+(window.ARB_CEVIRI&&!e.cid?ARB_CEVIRI.ek(m.id,e.i,e.ad):""); }).join(" · ")+'</div>':'')+'</div>'; }).join("");
   }

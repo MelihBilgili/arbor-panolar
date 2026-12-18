@@ -97,7 +97,7 @@
     async function ciz(){ var L; try{ L=await rpc("tk_revnot_liste",{p_yd:+yd}); }catch(e){ ic.innerHTML='<div class="ip">Notlar okunamadı: '+esc(e.message)+'</div>'; return; }
       var s=(L||[])[0]; if(!s){ ic.innerHTML='<div class="ip">Bu teklif için revizyon notu yok.</div>'; return; }
       var N=s.notlar||[], S={}; N.forEach(function(n){ S[n.id]=n; }); var bek=N.filter(function(n){ return n.durum==="bekliyor"; }).length, soum=SOUM&&+yd===+SOUM.yd;
-      ic.innerHTML='<div class="ip">'+esc(s.blok)+' #'+s.yd+' · '+esc(s.proje)+' — Claude, MN ve MKB\'nin yazışmalarından ve proje toplantılarından revize teklif çalışmasını ilgilendiren hususları çıkardı. Her notta <b>sağ tık</b>: ⓘ Kaynak · Onayla · Düzenle (önce ⓘ). '
+      ic.innerHTML='<div class="ip">'+esc(s.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(s.yd):'#'+s.yd)+' · '+esc(s.proje)+' — Claude, MN ve MKB\'nin yazışmalarından ve proje toplantılarından revize teklif çalışmasını ilgilendiren hususları çıkardı. Her notta <b>sağ tık</b>: ⓘ Kaynak · Onayla · Düzenle (önce ⓘ). '
         +(s.pembe?'Notlara göre değişen <b style="background:#ffd6e8;padding:0 4px">'+s.pembe+' değer</b> formda pembe işaretli'+(s.pembe_bek?' ('+s.pembe_bek+' onay/düzeltme bekliyor)':'')+'; pembe olmayan değerler asıl teklifin değişmeyen yönleridir.':'')+'</div>'
         +N.map(notHtml).join("")
         +'<div style="display:flex;align-items:center;gap:10px;margin-top:12px;border-top:1px solid #e3e8ee;padding-top:10px">'
@@ -113,7 +113,7 @@
     el.classList.add("rnot");
     async function ciz(){ L=await rpc("tk_revnot_liste",{p_proje:proje}).catch(function(){ return L; }); var S={};
       el.innerHTML='<div class="sb">📌 Revizyon notları</div>'+L.map(function(s){ (s.notlar||[]).forEach(function(n){ S[n.id]=n; }); var bek=(s.notlar||[]).filter(function(n){return n.durum==="bekliyor";}).length;
-        return '<div class="ip" style="margin-top:6px">'+esc(s.blok)+' #'+s.yd+' · '+esc(s.durum_yd||"")+' · '+(bek?'<b style="color:#b42318">'+bek+' not bekliyor</b>':'notlar onaylandı/düzeltildi')+(s.anladim?' · ✓ Anladım ('+esc(s.anladim.kisi||"")+')':'')+'</div>'+(s.notlar||[]).map(notHtml).join(""); }).join("")
+        return '<div class="ip" style="margin-top:6px">'+esc(s.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(s.yd):'#'+s.yd)+' · '+esc(s.durum_yd||"")+' · '+(bek?'<b style="color:#b42318">'+bek+' not bekliyor</b>':'notlar onaylandı/düzeltildi')+(s.anladim?' · ✓ Anladım ('+esc(s.anladim.kisi||"")+')':'')+'</div>'+(s.notlar||[]).map(notHtml).join(""); }).join("")
         +'<div class="ip">Sağ tık: ⓘ Kaynak · Onayla · Düzenle. «Anladım» Teklif Hazırlama formundaki pencerededir.</div>';
       bagla(el,S,ciz); }
     await ciz(); }
