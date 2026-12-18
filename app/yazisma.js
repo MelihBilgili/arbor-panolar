@@ -18,7 +18,9 @@
   if(window.ARB_YAZISMA) return;
   var SB="https://zehysygpqxqmrzangvuc.supabase.co", KEY="sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc", FN=SB+"/functions/v1/musteri-yazisma";
   function esc(x){ return String(x==null?"":x).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+  /* YAZISMA-OTURUM (18.12.2026): önce bu formun kendi oturumu (ARB_STORE); yoksa en yeni oturum. Aynı tarayıcıda açık başka formun (ör. Teklif Hazırlama) oturumu alınınca YD satırı okunamıyor, «Arşivde gönderilebilir teklif yok» çıkıyordu. */
   function token(){ var best=null;
+    try{ var ks=(typeof ARB_STORE!=="undefined")?ARB_STORE:null; if(ks){ var o=JSON.parse(localStorage.getItem(ks)||"null"); if(o&&o.currentSession) o=o.currentSession; if(o&&o.access_token&&(!o.expires_at||o.expires_at*1000>Date.now()+30000)) return o.access_token; } }catch(e){}
     try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(!/auth-token|arbform|^sb-/.test(k)) continue;
       var v; try{ v=JSON.parse(localStorage.getItem(k)); }catch(e){ continue; } if(v&&v.currentSession) v=v.currentSession;
       if(v&&v.access_token&&(!v.expires_at||v.expires_at*1000>Date.now()+30000)&&(!best||(v.expires_at||0)>(best.expires_at||0))) best=v; } }catch(e){}
