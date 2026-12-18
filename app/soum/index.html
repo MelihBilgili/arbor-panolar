@@ -3107,7 +3107,11 @@ const SABLON={cgv:["cgv_fr_260925.pdf",0],po:["price_offer_en.pdf",4],odp:["offr
 async function sablonAl(k){ const [ad,n]=SABLON[k], al=u=>fetch(new URL("sablon/"+u+"?v=261130",location.href)).then(x=>{ if(!x.ok) throw new Error("Şablon okunamadı: "+u+" ("+x.status+")"); return x.arrayBuffer(); });
   const L=n?await Promise.all([...Array(n).keys()].map(i=>al(ad+".p"+i))):[await al(ad)], u=new Uint8Array(L.reduce((a,b)=>a+b.byteLength,0)); let o=0; L.forEach(b=>{ u.set(new Uint8Array(b),o); o+=b.byteLength; }); return u; }
 const frTeklif=()=>!EN()&&$("f_bolge").value==="fr";
-async function cgvEkle(b){ if(!frTeklif()) return b; try{ const P=await pdfLibAl(), d=await P.PDFDocument.load(await b.arrayBuffer()), c=await P.PDFDocument.load(await sablonAl("cgv")); (await d.copyPages(c,c.getPageIndices())).forEach(p=>d.addPage(p)); return new Blob([await d.save()],{type:"application/pdf"}); }
+async function cgvEkle(b){ if(!frTeklif()) return b; try{ const P=await pdfLibAl(), d=await P.PDFDocument.load(await b.arrayBuffer()), c=await P.PDFDocument.load(await sablonAl("cgv"));
+    /* SOUM-CGV-TERMIN (18.12.2026, Melih/MKB): CGV s.2 «Au minimum 10 semaines de production…» — sabit 10 yerine formdaki üretim süresi (SOUM-OZET-TERMIN gibi) */
+    { const u=(String($("f_uretim").value||"").match(/\d{1,2}/)||[""])[0]; if(u){ const g=c.getPage(1), f=await c.embedFont(P.StandardFonts.Helvetica), sz=9.12, w=f.widthOfTextAtSize(u,sz);
+      g.drawRectangle({x:117.9,y:441.8,width:10.7,height:9.8,color:P.rgb(1,1,1)}); g.drawText(u,{x:128.34-w,y:444.09,size:sz,font:f,color:P.rgb(0,0,0)}); } }
+    (await d.copyPages(c,c.getPageIndices())).forEach(p=>d.addPage(p)); return new Blob([await d.save()],{type:"application/pdf"}); }
   catch(e){ console.warn("CGV",e); durum("Conditions générales de vente PDF'e eklenemedi: "+esc(e.message||e),"uyari"); return b; } }
 const waT=s=>String(s==null?"":s).replace(/[şŞğĞıİ]/g,c=>({"ş":"s","Ş":"S","ğ":"g","Ğ":"G","ı":"i","İ":"I"})[c]).replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/[^\x20-\x7e\u00a0-\u00ff\u20ac\u2022]/g,"");
 async function ozetPdf(){ const uk=GBP(), fr=frTeklif(); if(!uk&&!fr) return null; hesapla(); const h=H, P=await pdfLibAl(), d=await P.PDFDocument.load(await sablonAl(uk?"po":"odp")), f=await d.embedFont(P.StandardFonts.Helvetica), pg=d.getPage(uk?5:1), PH=pg.getHeight(), siyah=P.rgb(0,0,0);
