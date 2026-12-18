@@ -1,6 +1,6 @@
 /* FORM-YAZISMA (11.12.2026, Melih): proje yazışmaları (müşteri, firma içi ve dışı) formdan — tek kaynak app/yazisma.js (form_linkler.js yükler).
    window.ARB_YAZISMA.ac(ydId, blok, proje): YD satırının yazışma penceresi (zincir + yeni mail / yanıt).
-   Mail MKB (YD2) / MN (YD1) kendi kutusundan edge musteri-yazisma ile gider (Microsoft Graph); konu etiketi [YDn-id].
+   Mail MKB (YD2) / MN (YD1) kendi kutusundan edge musteri-yazisma ile gider (Microsoft Graph); konu etiketi [xxxxx-yy] (PROJE-NO 18.12.2026: ana proje no-revizyon no; zincir projenin tüm revizyonlarını gösterir).
    Okuma: tablo tk_yazisma (RLS: satırı görebilen form kullanıcısı). Teklif Hazırlama'da YD seçiliyken sol altta «✉ Proje yazışmaları».
    YAZISMA-EK-BUYUK (13.12.2026, Melih): ek boyut sınırı yok — bilgisayardan seçilen dosya önce tk-arsiv yazisma/<yd>/giden/ altına (45 MB parçalar) yüklenir, edge Graph yükleme oturumuyla ekler (üst sınır Exchange gönderim sınırı).
    YD-TEKLIF-FORM (15.12.2026, Melih): «Teklif» seçimi — müşteriye teklif yalnız arşivden seçilerek; edge satırı işler.
@@ -112,7 +112,7 @@
     yd=+yd; kapat(); CUR={yd:yd,blok:blok,proje:proje,yanit:null,dosya:[],arsiv:[],gorsel:{},gno:0,projAdr:{},oto:""};
     var zAcik=lsAl("yz_zincir","1")!=="0";
     var bg=document.createElement("div"); bg.id="yz-bg"; bg.onclick=function(e){ if(e.target.closest("[data-kapat]")) kapat(); };
-    bg.innerHTML='<div id="yz"><div class="bas"><b>Proje yazışmaları — '+esc(proje||("#"+yd))+'</b><span style="font-size:12px;color:#cfe0f0">'+esc(blok||"")+' · ['+esc((blok||"YD")+"-"+yd)+']</span><button data-kapat title="Kapat">✕</button></div>'
+    bg.innerHTML='<div id="yz"><div class="bas"><b>Proje yazışmaları — '+esc(proje||("#"+yd))+'</b><span style="font-size:12px;color:#cfe0f0">'+esc(blok||"")+' · <span data-pno>['+esc((blok||"YD")+"-"+yd)+']</span></span><button data-kapat title="Kapat">✕</button></div>'
       +'<div class="ic'+(zAcik?'':' kapali')+'"><div class="zn"><div class="zb" data-zb><button type="button" data-zac title="Yazışma zincirini aç/kapat">◀</button><span>Yazışma zinciri <span data-zsay style="font-weight:400;color:#5a6b7d"></span></span><button type="button" data-cvhep style="margin-left:auto;font-size:12px;font-weight:400" title="Zincirdeki bütün mailleri Türkçe gösterir; yeniden basınca orijinaline döner">🌐 Tümünü Türkçeye çevir</button><button type="button" data-cvdos style="font-size:12px;font-weight:400" title="Projenin dosyalarını (mail ekleri, proje klasörü) Türkçeye çevir">🌐 Dosya çevir</button></div><div data-liste>Yükleniyor…</div></div>'
       +'<div class="yaz"><div style="display:flex;align-items:center;gap:10px;margin-bottom:6px"><b style="font-size:14px;color:#16324f" data-baslik>Yeni mail</b><button class="yt" data-yeni style="display:none">Yanıt yerine yeni mail</button></div><div data-uy></div>'
       +'<div class="satir"><label>Mail türü</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><select data-tur>'+TUR.map(function(t){ return '<option value="'+t[0]+'">'+t[1]+'</option>'; }).join("")+'</select>'
@@ -143,7 +143,8 @@
     q("[data-cvhep]").onclick=async function(e){ e.stopPropagation(); if(!window.ARB_CEVIRI) return; var h=this, tr=h.dataset.tr!=="1", B=[].slice.call(bg.querySelectorAll("[data-liste] [data-cv]")).filter(function(b){ return !!b.closest(".ms").querySelector(".cvk").__cvTr!==tr; }), n=0; if(tr&&B.length>20&&!confirm(B.length+" mail Türkçeye çevrilecek; birkaç dakika sürebilir. Devam edilsin mi?")) return; /* CEVIRI-COK */ h.disabled=true;
       await Promise.all([0,1,2].map(async function(){ while(B.length&&document.body.contains(h)){ var b=B.shift(); await ARB_CEVIRI.kap(b.closest(".ms").querySelector(".cvk"),b); h.textContent="Çevriliyor… ("+(++n)+")"; } })); h.dataset.tr=tr?"1":""; h.textContent=tr?"↩ Tümünü orijinal göster":"🌐 Tümünü Türkçeye çevir"; h.disabled=false; };
     q("[data-zb]").onclick=function(e){ if(e.target.closest("[data-zac]")||q(".ic").classList.contains("kapali")) zSet(q(".ic").classList.contains("kapali")); };
-    var row=(await rest("satis_yd_akis?id=eq."+yd+"&select=proje,musteri,ilgili_ad,ilgili_mail,blok,ulke,teklif_teslim_tarihi"))[0]||{};
+    var row=(await rest("satis_yd_akis?id=eq."+yd+"&select=proje,musteri,ilgili_ad,ilgili_mail,blok,ulke,teklif_teslim_tarihi,proje_no"))[0]||{};
+    if(row.proje_no&&q("[data-pno]")) q("[data-pno]").textContent="["+row.proje_no+"]"; /* PROJE-NO (18.12.2026, Melih): başlıkta xxxxx-yy */
     if(!CUR.blok) CUR.blok=row.blok; CUR.row=row; CUR.proje=CUR.proje||row.proje||"";
     q("[data-to]").value=row.ilgili_mail?row.ilgili_mail+"; ":"";
     tamamla(q("[data-to]")); tamamla(q("[data-cc]")); adresler();
@@ -291,13 +292,16 @@
     if(!m||m.index<20) return h; return h.slice(0,m.index)+'<details style="margin-top:6px"><summary style="cursor:pointer;color:#8a97a4;font-size:11.5px">… önceki mesajlar (alıntı)</summary>'+h.slice(m.index)+'</details>'; }
   async function liste(q){
     if(!KIS){ KIS={}; try{ (await rest("kisiler?select=email,tam_ad&email=not.is.null")).forEach(function(k){ if(k.email) KIS[String(k.email).toLowerCase().trim()]=k.tam_ad; }); }catch(e){} }
-    var L=await rest("tk_yazisma?yd_satir_id=eq."+CUR.yd+"&select=id,yon,kimden,kimden_ad,kime,cc,konu,govde_html,onizleme,ekler,tarih,kaynak,graph_id,gonderen_kisi,mail_turu&order=tarih.desc");
+    /* PROJE-NO (18.12.2026, Melih): zincir projenin tüm revizyonlarını (aynı ana no) gösterir; her mailde hangi revizyona ait olduğu yazar */
+    var IDS=[]; try{ IDS=((await rpc("yd_proje_satirlari",{p_yd:CUR.yd}))||[]).map(function(x){ return +(x&&x.yd_proje_satirlari!=null?x.yd_proje_satirlari:x); }).filter(function(x){ return x>0; }); }catch(e){} if(IDS.indexOf(CUR.yd)<0) IDS.push(CUR.yd);
+    var PNO={}; if(IDS.length>1){ try{ (await rest("satis_yd_akis?id=in.("+IDS.join(",")+")&select=id,proje_no")).forEach(function(r){ PNO[r.id]=r.proje_no; }); }catch(e){} }
+    var L=await rest("tk_yazisma?yd_satir_id=in.("+IDS.join(",")+")&select=id,yd_satir_id,yon,kimden,kimden_ad,kime,cc,konu,govde_html,onizleme,ekler,tarih,kaynak,graph_id,gonderen_kisi,mail_turu&order=tarih.desc");
     var el=q("[data-liste]"), zs=q("[data-zsay]"); if(zs) zs.textContent="("+L.length+")";
     CUR.projAdr={}; L.forEach(function(x){ [x.kimden].concat(x.kime||[],x.cc||[]).forEach(function(a){ a=String(a||"").toLowerCase(); if(a&&!/@arbor/.test(a)) CUR.projAdr[a]=1; }); }); /* YAZISMA-ADRES: bu projenin adresleri önce */
     var TURAD={ilk:"İlk teklif",rev:"Revizyon",takip:"Takip"};
     if(!L.length){ el.innerHTML='<div style="color:#8a97a4">Henüz kayıtlı yazışma yok.</div>'; return; }
     el.innerHTML=L.map(function(x){ var ek=(x.ekler||[]).map(function(e,ei){ return (e.yol?'<a href="#" data-ekyol="'+esc(e.yol)+'">📎 '+esc(e.ad)+'</a>':'<span style="font-size:11.5px;color:#8a97a4">📎 '+esc(e.ad)+' (alınmadı)</span>')+(window.ARB_CEVIRI&&!e.cid?ARB_CEVIRI.ek(x.id,ei,e.ad):""); }).join("");
-      return '<div class="ms '+(x.yon==="giden"?"giden":"")+'"><div class="cvk"><div class="ust"><b data-cvy>'+(x.yon==="giden"?"→ ":"← ")+esc(ad(x.kimden,x.kimden_ad))+'</b>'+(TURAD[x.mail_turu]?'<span class="tur" data-cvy>'+TURAD[x.mail_turu]+'</span>':'')+'<span>'+esc(x.konu||"")+'</span><span class="sag" data-cvy>'+esc(new Date(x.tarih).toLocaleString("tr-TR"))+(x.kaynak==="outlook"&&x.yon==="giden"?' · Outlook':'')+'</span></div>'
+      return '<div class="ms '+(x.yon==="giden"?"giden":"")+'"><div class="cvk"><div class="ust"><b data-cvy>'+(x.yon==="giden"?"→ ":"← ")+esc(ad(x.kimden,x.kimden_ad))+'</b>'+(TURAD[x.mail_turu]?'<span class="tur" data-cvy>'+TURAD[x.mail_turu]+'</span>':'')+(PNO[x.yd_satir_id]?'<span class="tur" title="Bu mailin ait olduğu revizyon" style="background:'+(x.yd_satir_id===CUR.yd?'#d9ecff':'#eee')+'">'+esc(PNO[x.yd_satir_id])+'</span>':'')+'<span>'+esc(x.konu||"")+'</span><span class="sag" data-cvy>'+esc(new Date(x.tarih).toLocaleString("tr-TR"))+(x.kaynak==="outlook"&&x.yon==="giden"?' · Outlook':'')+'</span></div>'
         +'<div data-cvy style="font-size:11.5px;color:#667;margin:1px 0 6px">Kime: '+esc((x.kime||[]).map(function(a){ return ad(a); }).join(", "))+((x.cc||[]).length?' &nbsp;·&nbsp; Cc: '+esc(x.cc.map(function(a){ return ad(a); }).join(", ")):'')+'</div>' /* YAZISMA-KIMKIME2 (14.12.2026, Melih «mükerrer, karışık»): başlıkta yalnız gönderen adı, altında Kime/Cc adlarla; alıntılanan önceki mesajlar katlanır */
         +'<div class="gv">'+govde(x.govde_html||esc(x.onizleme||""))+'</div></div><div class="ek">'+ek+'</div><button class="yt" type="button" data-cv style="margin-top:6px;margin-right:6px" title="Maili Türkçe göster">🌐 Türkçe</button>'
         +(x.yon==="gelen"&&x.graph_id?'<button class="yt" data-yanit="'+esc(x.graph_id)+'" data-konu="'+esc(x.konu||"")+'" data-kimden="'+esc(x.kimden||"")+'" style="margin-top:6px">Yanıtla</button>':'')+'</div>'; }).join("");
@@ -312,7 +316,7 @@
   function bekCiz(){ var L=Object.keys(BEK).map(function(k){ return BEK[k]; });
     var bant=document.getElementById("yz-bek"); if(!L.length){ if(bant) bant.remove(); }
     else { if(!bant){ bant=document.createElement("div"); bant.id="yz-bek"; bant.style.cssText="position:sticky;top:0;z-index:8000;background:#fff4e5;border-bottom:2px solid #e0a040;padding:6px 12px;font:13px 'Segoe UI',system-ui,sans-serif;color:#6a3d00"; document.body.insertBefore(bant,document.body.firstChild); }
-      var bh='<b>✉ Cevap bekleyen müşteri mailleri ('+L.length+'):</b> '+L.map(function(x){ return '<a href="#" data-yd="'+x.yd_satir_id+'" style="margin-right:10px;color:'+(+x.is_gunu>2?'#b00020':'#6a3d00')+';font-weight:'+(+x.is_gunu>2?'700':'400')+'">'+esc(x.proje||("#"+x.yd_satir_id))+' ('+gun(x.is_gunu)+' g)</a>'; }).join("");
+      var bh='<b>✉ Cevap bekleyen müşteri mailleri ('+L.length+'):</b> '+L.map(function(x){ return '<a href="#" data-yd="'+x.yd_satir_id+'" style="margin-right:10px;color:'+(+x.is_gunu>2?'#b00020':'#6a3d00')+';font-weight:'+(+x.is_gunu>2?'700':'400')+'">'+esc(x.proje||("#"+x.yd_satir_id))+(x.proje_no?' ['+esc(x.proje_no)+']':'')+' ('+gun(x.is_gunu)+' g)</a>'; }).join("");
       if(bant.dataset.sig!==bh){ bant.dataset.sig=bh; bant.innerHTML=bh;
       bant.querySelectorAll("[data-yd]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var x=BEK[a.dataset.yd]; ac(x.yd_satir_id,x.blok,x.proje); }; }); } }
     document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var x=BEK[tr.dataset.yd], sp=tr.querySelector(".yz-rb");

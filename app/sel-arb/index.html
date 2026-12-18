@@ -29,7 +29,7 @@
   .sa-wrap th[data-f=avenant],.sa-wrap td[data-f=avenant]{width:83px;min-width:83px;max-width:83px;box-sizing:border-box;white-space:normal} /* SELARB-TS-DAR: TS (Avenants) %30 dar */
   .sa-wrap th,.sa-wrap td{border-bottom:1px solid #eef1f5;padding:2px 6px;white-space:nowrap;line-height:17px}
   .sa-wrap thead th{background:#16324f;color:#fff;font-weight:600}
-  .sa-proje>.c{width:23.33ch}.sa-firma>.c{max-width:20ch;min-width:12ch}
+  .sa-proje>.c{width:30ch}.sa-pno{font-weight:400;font-size:.85em;color:#6b7a8a} /* PROJE-NO */.sa-firma>.c{max-width:20ch;min-width:12ch}
   .sa-firma>.c,.sa-proje>.c{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .sa-proje>.c{font-weight:600;color:#16324f}
   .sa-num{text-align:right}
@@ -331,7 +331,7 @@ function render(){
     if(bos) hidden++;
     const hide=bos&&!ST.showEmpty;
     return `<tr data-id="${r.id}" data-sira="${esc(r.sira)}" data-proje="${esc(r.raw.proje||"")}"${hide?' style="display:none"':''}>`
-      +`<td class="sa-proje"><span class="c" title="${esc(r.proje)}">${esc(r.proje)}</span></td>`
+      +`<td class="sa-proje"><span class="c" title="${esc((r.raw.proje_no?r.raw.proje_no+" · ":"")+r.proje)}">${r.raw.proje_no?`<span class="sa-pno">${esc(r.raw.proje_no)}</span> `:""}${esc(r.proje)}</span></td>`   /* PROJE-NO (18.12.2026, Melih): kazanılan proje YD ile aynı no (xxxxx-yy) */
       +`<td class="sa-mus${r.raw.firma?"":" sa-eksik"}"><input list="saMusL" class="sa-musin" data-id="${r.id}" value="${esc(r.raw.firma||"")}" title="${esc(r.raw.firma||"Müşteriler formundan seçiniz")}" placeholder="Müşteri seçiniz"></td>`   /* SELARB-MUSTERI-VADE */
       +memTd((ST.mem||{})[r.sira],"sa-mem")   /* SELARB-MEMNUNIYET */
       +kCells(r.raw)   /* SELARB-KONTRAT-260930 */

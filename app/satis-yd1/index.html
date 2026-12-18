@@ -890,7 +890,7 @@ function eksikBos(r,f,key){
    Talebe İlişkin Notlar, Şartname Ahşap?, Teklif Birimi Notları, Öncelik yok, Takip Notları geniş. Veri ve COLS değişmedi. */
 const YD_GIZ={1:['agac','iskonto_yuzde','net_tutar','para_birimi'],2:['gelen_tarih','istenen_tarih','talebe_iliskin_notlar','sartname_ahsap','teklif_birimi_notlari']};
 const YD_NOT_W={1:{talebe_iliskin_notlar:300,teklif_birimi_notlari:300},2:{}};
-const YD_TK_W={2:443}; /* YD-TKTARIH-DAR (14.12.2026, Melih): Takip Tarihi %15 dar (72→61), fark Takip Notları'na */ const YD_NO_W=32; /* YD-NO-SUTUN (01.12.2026, Melih): en solda kayıt no (#id) sütunu */ /* YD-DURUM-GRUP: iki tablonun toplam eni eşit */
+const YD_TK_W={2:443}; /* YD-TKTARIH-DAR (14.12.2026, Melih): Takip Tarihi %15 dar (72→61), fark Takip Notları'na */ const YD_NO_W=62; /* PROJE-NO (18.12.2026, Melih): No sütunu xxxxx-yy */ /* YD-NO-SUTUN (01.12.2026, Melih): en solda kayıt no (#id) sütunu */ /* YD-DURUM-GRUP: iki tablonun toplam eni eşit */
 function ydCols(g){ return COLS.filter(c=>YD_GIZ[g].indexOf(c.f)<0).map(c=>YD_NOT_W[g][c.f]?Object.assign({},c,{w:YD_NOT_W[g][c.f]}):c); }
 function ydGrup(r){ return tkYasak(r)?1:2; }
 /* YD1-KAROLAJ-KILIT (26.11.2026, Melih): YD1'de Kemer/Karolaj "Yalnız karolaj" ya da "Hepsi" seçili satır, durum boş / Teklif Talebi Geldi / Teklif İncelendi / Teklif Bekleniyor iken tüm satır kırmızı ve değiştirilemez (sağ tık, not, ilgili kartı dahil). Melih (int@) kilitten muaf. */
@@ -903,7 +903,7 @@ function rowHTML(r,key,gz){
   const bgv=bg||'transparent';
   const ttAge=daysAgo(r.teklif_teslim_tarihi);
   const durumWarn=(r.durum==="Teklif Bekleniyor" && ttAge!==null && ttAge>15) ? " durum-warn" : "";
-  return '<tr data-i="'+key+'" data-yd="'+(key!=="draft"&&r.id?r.id:"")+'"'+(key!=="draft"&&karolajKilit(r)?' class="kar-kilit" title="Karolajlı proje — Teklif Bekleniyor aşamasına kadar satır değiştirilemez"':'')+' style="background:'+bgv+'"><td class="ydno" title="Proje penceresini aç" style="background:'+bgv+'">'+(key==="draft"||r.id==null?'':'#'+r.id)+'</td>'+GC.map(c=>{
+  return '<tr data-i="'+key+'" data-yd="'+(key!=="draft"&&r.id?r.id:"")+'"'+(key!=="draft"&&karolajKilit(r)?' class="kar-kilit" title="Karolajlı proje — Teklif Bekleniyor aşamasına kadar satır değiştirilemez"':'')+' style="background:'+bgv+'"><td class="ydno" title="Proje penceresini aç" style="background:'+bgv+'">'+(key==="draft"||r.id==null?'':(r.proje_no||'#'+r.id))+'</td>'+GC.map(c=>{
       if(ARSIV_F.indexOf(c.f)>=0){ const v=dispVal(r,c); const ek=(c.t==='num'?' style="text-align:right;':' style="')+'cursor:pointer;width:'+c.w+'px"'; /* YD-ARSIV-SECIM */
         return '<td class="'+(c.t==='num'?'net':'')+'" style="background:'+bgv+'"><input readonly class="cell arsClick'+(String(v).trim()?' filled':'')+(eksikBos(r,c.f,key)?' eksikbos':'')+'" data-row="'+key+'" type="text" title="Claude, müşteriye giden teklif mailinden Teklif arşivinden işler"'+ek+' value="'+esc(v)+'"></td>'; }
       const v=dispVal(r,c), req=c.req?" req":"", empty=(c.req&&!String(v).trim()&&!tutarDolu(r)?" bad":"")+(eksikBos(r,c.f,key)?" eksikbos":"");
@@ -939,7 +939,7 @@ function render(){
     if(!idx.length && g===2) return;
     const ncol=GC.length+1+(g===2?3:0); /* YD-NO-SUTUN */ /* YD-DURUM-GRUP: grup başlığı yok; her durum kendi başlık satırıyla */
     const W1=ydCols(1).reduce((a,c)=>a+c.w,0)+YD_NO_W; /* YD-NO-SUTUN */ /* YD-EN-ESIT: iki tablo aynı sabit en, içerik eni büyütemez */
-    h+='<table class="yd-g'+g+'" style="width:'+W1+'px"><colgroup><col style="width:'+YD_NO_W+'px">'+GC.map(c=>'<col style="width:'+c.w+'px">').join('')+(g===2?'<col style="width:61px"><col style="width:84px"><col style="width:'+YD_TK_W[2]+'px">':'')+'</colgroup><thead><tr><th class="ydno" title="Kayıt No">No</th>'
+    h+='<table class="yd-g'+g+'" style="width:'+W1+'px"><colgroup><col style="width:'+YD_NO_W+'px">'+GC.map(c=>'<col style="width:'+c.w+'px">').join('')+(g===2?'<col style="width:61px"><col style="width:84px"><col style="width:'+YD_TK_W[2]+'px">':'')+'</colgroup><thead><tr><th class="ydno" title="Proje No: ana proje no - revizyon no (ilk geliş 00)">No</th>'
       +GC.map(c=>'<th title="'+esc(c.h)+'">'+c.h+'</th>').join('')
       +(g===2?'<th class="pairA gs">Takip Tarihi</th><th class="pairA">Görevli</th><th class="pairA">Takip Notları / Görevleri</th>':'')
       +'</tr></thead><tbody>';
@@ -1796,7 +1796,7 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
   const DURUM_AD={bekliyor:"Claude hazırlıyor",islendi:"Tutanak hazır",uyari:"Uyarı"};
   const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   const bugun=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
-  const etiket=r=>"#"+r.id+" · "+(r.proje||"")+(r.musteri?" — "+r.musteri:"");
+  const etiket=r=>(r.proje_no||"#"+r.id)+" · "+(r.proje||"")+(r.musteri?" — "+r.musteri:"");
   const mesaj=(t,renk)=>{ dur.classList.toggle("ok",renk!=="#a31515"); dur.style.color=""; dur.textContent=t||""; dur.title=t||""; if(renk==="#a31515") PAN_AC(); };
   async function liste(){
     const {data,error}=await sb.from("tutanak_transkript").select("id,satir_id,tur,toplanti_tarihi,dosya_adi,durum,mesaj,tutanak_id,yukleyen_kod,created_at").eq("blok",BLOK).order("id",{ascending:false}).limit(8);
@@ -2203,7 +2203,7 @@ load();
 </script>
 <!-- /ARB-EXCEL-BTN -->
 <script>/* YD-NO-PRJ (07.12.2026, Melih): No hücresine tıklayınca projenin Projeler penceresi yeni sekmede */
-document.addEventListener('click',function(e){ var td=e.target.closest&&e.target.closest('#list tbody td.ydno'); if(!td||!/#\d+/.test(td.textContent)) return;
+document.addEventListener('click',function(e){ var td=e.target.closest&&e.target.closest('#list tbody td.ydno'); if(!td||!/\d/.test(td.textContent)) return;
   var tr=td.closest('tr'), p=tr&&tr.querySelector('input[data-f="proje"]'), v=p?p.value.trim():''; if(!v) return; e.preventDefault(); e.stopPropagation();
   window.open(window.ARB_PROJE?ARB_PROJE.url(v):'../projeler/?proje='+encodeURIComponent(v),'_blank','noopener'); },true);
 </script>
