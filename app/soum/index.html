@@ -1025,7 +1025,9 @@ function pozKoru(eP,eE){
   const nk=p=>String(p.noPdf!=null?p.noPdf:p.no), kk=p=>nrmTxt(p.kodPdf||""), N=S.poz, n0=N.length, kul=new Set(), es={};
   const bul=f=>eP.forEach((o,oi)=>{ if(es[oi]!=null) return; const j=N.findIndex((p,ni)=>!kul.has(ni)&&f(o,p)); if(j>=0){ es[oi]=j; kul.add(j); } });
   const f1=(o,p)=>nk(o)===nk(p)&&kk(o)===kk(p), f2=(o,p)=>!!kk(o)&&kk(o)===kk(p), f3=(o,p)=>nk(o)===nk(p);
-  bul(f1); bul(f2); bul(f3);
+  const L0=p=>p.Lpdf!=null?p.Lpdf:p.L, H0=p=>p.Hpdf!=null?p.Hpdf:p.H, sg=p=>[L0(p),H0(p),nrmTxt(p.seri||"")].join("|"), g1=(o,p)=>f1(o,p)&&sg(o)===sg(p), g2=(o,p)=>kk(o)===kk(p)&&sg(o)===sg(p);
+  const bulY=f=>eP.forEach((o,oi)=>{ if(es[oi]!=null) return; let j=-1, d=1e9; N.forEach((p,ni)=>{ if(kul.has(ni)||!f(o,p)) return; const x=Math.abs((parseFloat(nk(o))||0)-(parseFloat(nk(p))||0)); if(x<d){ d=x; j=ni; } }); if(j>=0){ es[oi]=j; kul.add(j); } });
+  bul(g1); bulY(g2); bul(f1); bul(f2); bul(f3); /* SOUM-261218-POZ-ESLE (18.12.2026, Melih — Anguilla F10-02): Pencad poz adı kısaltılmış okunduğunda (F10-) eşleme numaraya kalıyor, poz silinince ekstra tikleri/elle değerler sonraki poza kayıyordu; önce ölçü + seri aynı pozla eşlenir */
   if(Object.keys(es).length<Math.ceil(eP.length/2)) return uy;
   eP.forEach((o,oi)=>{ const ni=es[oi]; if(ni==null) return; const p=N[ni], ad="Poz "+(o.no!=null?o.no:p.no);
     if(o.facade) p.facade=o.facade; ["bina","b3","notElle","ekF","revNot","panN","binaG","binaGk"].forEach(k=>{ if(o[k]!=null&&o[k]!=="") p[k]=o[k]; });
