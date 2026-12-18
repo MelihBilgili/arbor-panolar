@@ -43,7 +43,7 @@
      +".my-kg{color:#b40000;font-weight:700;margin-right:5px}input.my-kes{font:inherit;font-size:11.5px;border:1px solid #d9a3b6;border-radius:4px;padding:0 3px;background:#fff;color:#1c2430}input.my-kes:disabled{opacity:.6}"
      +".my-kz{display:inline-block;background:#c62828;color:#fff;font-weight:600;border-radius:3px;padding:0 4px;font-size:11px}input.my-kes{width:92px}input.my-kes.kz{background:#c62828;color:#fff;border-color:#c62828}input.my-kes.kz::-webkit-calendar-picker-indicator{filter:invert(1)}" /* KES-GGAA-OE */
      +"input.my-ack{font:inherit;font-size:12px;width:30ch;border:1px solid #d9a3b6;border-radius:4px;padding:1px 6px;background:#fff;color:#1c2430}input.my-ack:focus{outline:none;border-color:#b0003a}input.my-ack:disabled{opacity:.6}"
-     +"table.mya td.w.mack{white-space:nowrap;min-width:30ch;max-width:52ch;overflow:hidden;text-overflow:ellipsis} /* MY-TEK-SATIR (10.11.2026, Melih): satirlar tek satir, en yeni aciklama basta, tamami hover */"+"table.mya.nr-kapali tr.my-nr{display:none}table.mya tr.my-nr td{background:#fff;border-bottom-color:#e6eaef}table.mya tr.my-nrbas td{cursor:pointer;user-select:none}table.mya tr.my-sh td{background:#fff;border-bottom-color:#e6eaef}table.mya tr.my-sh button.del{border:0;background:none;color:#9aa5b1;cursor:pointer;font-size:12px;padding:0 2px}table.mya tr.my-sh button.del:hover{color:#b40000}"; /* MY-DURUM-MK-OE */ /* MY-ACK-SATIR (06.11.2026, Melih/OE): açıklama kayıtları alt alta, tamamı görünür */
+     +"table.mya td.w.mack{white-space:nowrap;min-width:30ch;max-width:52ch;overflow:hidden;text-overflow:ellipsis}table.mya.mk td.w.mack{min-width:54ch;max-width:94ch} /* MK-ACIL-SG-YOK */ /* MY-TEK-SATIR (10.11.2026, Melih): satirlar tek satir, en yeni aciklama basta, tamami hover */"+"table.mya.nr-kapali tr.my-nr{display:none}table.mya tr.my-nr td{background:#fff;border-bottom-color:#e6eaef}table.mya tr.my-nrbas td{cursor:pointer;user-select:none}table.mya tr.my-sh td{background:#fff;border-bottom-color:#e6eaef}table.mya tr.my-sh button.del{border:0;background:none;color:#9aa5b1;cursor:pointer;font-size:12px;padding:0 2px}table.mya tr.my-sh button.del:hover{color:#b40000}"; /* MY-DURUM-MK-OE */ /* MY-ACK-SATIR (06.11.2026, Melih/OE): açıklama kayıtları alt alta, tamamı görünür */
     document.head.appendChild(s);
   }
   async function liste(sb){
@@ -101,9 +101,9 @@
     var ucB=function(r){ return r.sekil==="Uçak"&&!r.ucak_onay; }; var _urB=sgKur(bugun).urB; /* ACIL-URETIM-BEKLENEN */
     var ucR=anaR.concat(tbR).filter(ucB);
     anaR=anaR.concat(tbR).filter(function(r){ return !ucB(r); }); tbR=anaR; var anaR0=ucR; var urR=tbR.filter(function(r){ return _urB(r); }); tbR=tbR.filter(function(r){ return !_urB(r); }); /* ACIL-URETIM-BEKLENEN: AÜP hedeften sonra olan acil projeler ayrı açık grupta "ÜRETİM BEKLENENLER" */ if(gr) el._tbAcik=true; /* GIRIS-YPB-ACIK (20.11.2026, Melih; GIRIS-YPB-GIZLI yerine): Giriş panosunda Yükleme Planlaması Beklenenler her zaman açık, kapatılamaz */
-    var ncol=12+(mk?1:0); /* MY-GOREV-GUN */
+    var ncol=12+(mk?1:0)-(mk?2:0); /* MY-GOREV-GUN */ /* MK-ACIL-SG-YOK (18.12.2026, Melih): MK Faaliyet acil tablosunda Sorumlu/Görev yok, Açıklama %80 geniş */
     /* MY-ACIL-SORUMLU (06.11.2026, Melih): Durum'un sağında Sorumlu + Görev (yalnız PEM, ERP durum no'suna göre) */
-    var _sgk=sgKur(bugun), SG=_sgk.SG, sg=_sgk.sg, sgTd=_sgk.sgTd; /* GIRIS-GECMIS-GOREV: sorumlu/görev kuralları sgKur'da (ortak) */
+    var _sgk=sgKur(bugun), SG=_sgk.SG, sg=_sgk.sg, sgTd=mk?function(g,r){ return _sgk.sgTd(g,r).replace(/^<td[^>]*>[^<]*<\/td><td[^>]*>[^<]*<\/td>/,''); }:_sgk.sgTd; /* MK-ACIL-SG-YOK */ /* GIRIS-GECMIS-GOREV: sorumlu/görev kuralları sgKur'da (ortak) */
     var shz=_sgk.shz, kesOE=_sgk.kesOE;
     var kesHtml=function(r){
       var kz=!r.kesin&&shz(r);
@@ -116,8 +116,8 @@
         +'<td><button class="del" data-id="'+esc(r.id)+'" title="Gündemden kapat (sil)">✕</button></td>'+(mk?'<td></td>':'')
         +'<td class="w mack ged" data-f="konu" data-type="text" title="'+esc(r.konu)+'">'+esc(r.konu)+'</td></tr>'; }).join("")
       +(rows.length?'<tr class="my-grp"><td colspan="'+ncol+'">ACİL</td></tr>':'')):''; /* GIRIS-ACIL-SAHSI (10.11.2026, Melih): Giriş'te gündemdeki acil olmayan PEM'ler en üstte */
-    var h='<div class="myab">'+(gr?'':'<h3>ACİL YÜKLEMELER</h3>')+'<div class="myw"><table class="mya'+(el._ksAcik?'':' ks-kapali')+(el._tbAcik?'':' tb-kapali')+'"><thead><tr>'
-      +'<th>Durum</th><th>Sorumlu</th><th>Görev</th><th title="Görevin terettüp ettiği günden bu yana geçen gün">Gün</th><th>No</th><th>Proje Adı</th><th>Adet</th><th>AÜP /<br>Termin</th><th>Hedef<br>Yükleme Tarihi</th><th>Kesinleşen<br>Yükleme Tarihi</th><th>Yükleme<br>Şekli</th>'+(mk?'<th></th>':'')+'<th>Açıklama'+(ack?' <span style="font-weight:400">(Ekle)</span>':'')+'</th>'+'</tr></thead><tbody>'+shH
+    var h='<div class="myab">'+(gr?'':'<h3>ACİL YÜKLEMELER</h3>')+'<div class="myw"><table class="mya'+(mk?' mk':'')+(el._ksAcik?'':' ks-kapali')+(el._tbAcik?'':' tb-kapali')+'"><thead><tr>'
+      +'<th>Durum</th>'+(mk?'':'<th>Sorumlu</th><th>Görev</th>')+'<th title="Görevin terettüp ettiği günden bu yana geçen gün">Gün</th><th>No</th><th>Proje Adı</th><th>Adet</th><th>AÜP /<br>Termin</th><th>Hedef<br>Yükleme Tarihi</th><th>Kesinleşen<br>Yükleme Tarihi</th><th>Yükleme<br>Şekli</th>'+(mk?'<th></th>':'')+'<th>Açıklama'+(ack?' <span style="font-weight:400">(Ekle)</span>':'')+'</th>'+'</tr></thead><tbody>'+shH
       +anaR0.concat(urR,tbR,kesR).map(function(r,i){ var anaR=anaR0; /* MY-YPB-BANT: üst = uçak onayı bekleyenler, bant = tbR */
         var no=r.tur==="PEM"?("PEM "+r.kod):r.kod;
         var onay=(mk&&r.sekil==="Uçak"&&!r.ucak_onay)?'<button class="my-onay" data-tur="'+esc(r.tur)+'" data-no="'+esc(r.no)+'">Uçak yüklemesini onayla</button>':'';
