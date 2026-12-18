@@ -225,7 +225,7 @@
       if(!CUR.yanit){ var kz=q("input[data-konu]"); if(zorla||!kz.value.trim()||kz.value===CUR.otoKonu){ kz.value=konuSablon(); CUR.otoKonu=kz.value; } } };
     var turDegis=function(){ var tur=q("[data-tur]").value, tkGerek=tur==="ilk"||tur==="rev";
       q("[data-tkalan]").style.display=(tur==="yazisma")?"none":"inline-flex"; q("[data-teklif]").options[0].textContent=tkGerek?"— Arşivden teklif seçiniz (zorunlu) —":"— Teklif seçilmedi —";
-      if(!tkGerek&&tur!=="takip") q("[data-teklif]").value=""; bil(); sablonUygula(false); };
+      if(!tkGerek&&tur!=="takip") q("[data-teklif]").value=""; bil(); if(typeof protoEk==="function") protoEk(); sablonUygula(false); };
     var bil=function(){ var sel=q("[data-teklif]"), TL=CUR.tl||[], tur=q("[data-tur]").value, t=TL.filter(function(x){ return String(x.id)===sel.value; })[0], el=q("[data-tkbilgi]");
       if(tur==="yazisma"){ el.innerHTML=""; return; }
       if(!TL.length){ el.innerHTML='<span style="color:#b40000">Arşivde bu projeye ait gönderilebilir teklif yok'+(CUR.yeni?" (01.12.2026'dan sonra gelen projede yalnız Teklif Hazırlama formunda hazırlanan teklifler)":"")+'.</span>'+(tur==="takip"?" Takip maili teklifsiz de gönderilebilir.":""); return; }
@@ -233,7 +233,11 @@
       if(tur==="takip"){ el.innerHTML="Takip mailinde teklif PDF'i eklenmez; satırın durumu değişmez."; return; }
       el.innerHTML=(t&&(t.pdf_yolu||/\.pdf$/i.test(t.depo_yolu||""))?"Teklif PDF'i kendiliğinden eklenecek. Gönderilince satır Teklif Teslim Edildi'ye alınır; tutar ve iskonto arşivden yazılır.":"Bu teklifin PDF'ini (Teklif Hazırlama › PDF) ekleyiniz; PDF'te ref "+esc(t&&t.ref||"")+" aranır. Gönderilince satır Teklif Teslim Edildi'ye alınır."); };
     q("[data-tur]").onchange=turDegis;
-    q("[data-teklif]").onchange=function(){ bil(); sablonUygula(false); };
+    /* TEKLIF-PROTO-EK (18.12.2026, Melih): seçilen teklifle aynı satır ve tarihli Prototype teklifinin arşivdeki PDF'i eklere kendiliğinden girer */
+    var protoEk=function(){ CUR.arsiv=CUR.arsiv.filter(function(e){ return !e.oto; }); var tur=q("[data-tur]").value, sel=q("[data-teklif]").value, TL=CUR.tl||[], t=TL.filter(function(x){ return String(x.id)===sel; })[0];
+      if(t&&(tur==="ilk"||tur==="rev")&&!/prototyp/i.test((t.dosya_adi||"")+" "+(t.pdf_yolu||""))) TL.forEach(function(x){ if(x.id!==t.id&&x.pdf_yolu&&x.tarih===t.tarih&&x.yd_satir_id===t.yd_satir_id&&/prototyp/i.test((x.dosya_adi||"")+" "+x.pdf_yolu)) CUR.arsiv.push({ad:String(x.pdf_yolu).split("/").pop().replace(/^\d+_/,""),tip:"application/pdf",bucket:"soum-teklif",yol:x.pdf_yolu,parca:0,oto:1}); });
+      seckinCiz(); };
+    q("[data-teklif]").onchange=function(){ bil(); protoEk(); sablonUygula(false); };
     q("[data-dil]").onchange=function(){ sablonUygula(false); imzaGoster(); };
     q("[data-sablon]").onclick=function(){ sablonUygula(true); };
     /* YD-TEKLIF-FORM (15.12.2026, Melih): müşteriye teklif yalnız buradan, Teklif arşivinden seçilerek gider; satır kendiliğinden Teklif Teslim Edildi olur */
@@ -241,7 +245,7 @@
       var nz=function(x){ return String(x||"").toLocaleLowerCase("tr").replace(/\s+/g," ").trim(); };
       var ay=KR.filter(function(x){ return nz(x.proje)===nz(me.proje)&&nz(x.musteri)===nz(me.musteri); }), ids=ay.map(function(x){ return x.id; });
       var gel=ay.map(function(x){ return x.gelen_tarih||""; }).filter(Boolean).sort()[0]||""; CUR.yeni=gel>"2026-12-01";
-      var TL=ids.length?await rest("soum_teklif?yd_satir_id=in.("+ids.join(",")+")&or=(gecerli.is.null,gecerli.eq.true)&select=id,olusturma,proje,firma,ref,net_montaj_haric,para_birimi,iskonto,form_yolu,pdf_yolu,depo_yolu&order=olusturma.desc&limit=40"):[];
+      var TL=ids.length?await rest("soum_teklif?yd_satir_id=in.("+ids.join(",")+")&or=(gecerli.is.null,gecerli.eq.true)&select=id,olusturma,proje,firma,ref,net_montaj_haric,para_birimi,iskonto,form_yolu,pdf_yolu,depo_yolu,dosya_adi,tarih,yd_satir_id&order=olusturma.desc&limit=40"):[];
       TL=TL.filter(function(t){ return t.net_montaj_haric!=null&&t.iskonto!=null&&(!CUR.yeni||t.form_yolu); }); CUR.tl=TL;
       q("[data-teklif]").innerHTML='<option value="">— Arşivden teklif seçiniz —</option>'+TL.map(function(t){ return '<option value="'+t.id+'">#'+t.id+' · '+esc(t.ref||"")+' · '+esc(t.firma||t.proje||"")+' · '+Number(t.net_montaj_haric).toLocaleString("tr-TR",{maximumFractionDigits:0})+' '+esc(t.para_birimi||"EUR")+' · '+new Date(t.olusturma).toLocaleDateString("tr-TR")+(t.form_yolu?"":" · eski şablon")+'</option>'; }).join("");
     }catch(e){ console.warn(e); }
