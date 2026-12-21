@@ -8,6 +8,7 @@
 //   2) _pem_prj_erp_match.py --match-only → ana_gundem.erp
 //   3) _hazir_erp_fill.py    → hazir_erp
 //   4) _santiye_form_fill.py → santiye_form_proje (her ingest; dönem ayın 21'inde açılır — SANTIYE-GUNLUK)
+//   ERP-SORUMLU-YOK (21.12.2026): şantiye sorumlusu ERP'den alınmaz; rpc santiye_sorumlu_toplu (form kaydı → MK/Sel-Arb → PRJ kökü)
 //   5) _musteri_ciro_bul.py  → musteri-ciro (ayrı çağrı: mod "ciro", uzun sürer)
 //   6) _etut_dk_fill.py      → rpc etut_dk_erp_yaz
 //   7) _my_pasif_pem.py      → my-takip pasif_pem
@@ -569,6 +570,17 @@ async function santiye(c: Ctx, force = false) {
   const flat = hm.has(nrm("PROJE DURUMU"));
   const RE = /^\s*PROJE\s+DURUMU\s*:\s*(.+)$/i;
   let cur: string | null = null;
+  // ERP-SORUMLU-YOK (21.12.2026, Melih): form yerleşimi ERP'deki sorumluya göre yapılmaz; sorumlu formlardan çözülür
+  // (santiye_sorumlu_form → MK/Sel-Arb → aynı PRJ kökü). ERP değeri yalnız iz olarak santiye_sorumlusu_erp'ye düşer.
+  const cozNo: string[] = [], cozAd: string[] = [];
+  for (const r of grid.slice(1)) { const n0 = g(r, "PROJE NUMARASI"); if (!truthy(n0) || !pystr(n0).trim()) continue;
+    cozNo.push(pystr(n0).trim()); cozAd.push(truthy(g(r, "PROJE ADI")) ? pystr(g(r, "PROJE ADI")).trim() : ""); }
+  const coz = new Map<string, string>();
+  for (let k = 0; k < cozNo.length; k += 500) {
+    const res = await rest("rpc/santiye_sorumlu_toplu", { method: "POST", body: JSON.stringify({ p_no: cozNo.slice(k, k + 500), p_adi: cozAd.slice(k, k + 500) }) });
+    for (const x of (res || [])) if (x.sorumlu) coz.set(String(x.proje_no), String(x.sorumlu));
+  }
+  log(`  form kaynaklı sorumlu çözüldü: ${coz.size}/${cozNo.length} (ERP sorumlusu kullanılmaz)`);
   // deno-lint-ignore no-explicit-any
   const kayit: any[] = []; const kacak = new Map<string, number>();
   // deno-lint-ignore no-explicit-any
@@ -587,7 +599,8 @@ async function santiye(c: Ctx, force = false) {
     if (kod === 8 || kod === 8.1) { /* hepsi */ } else if (kod >= 0 && kod <= 7.1 && mvt && mvt <= lim) { /* */ }
     else if (kod >= 0 && kod <= 7.1 && mvt && mvt > lim) ileriMi = true;  // SANTIYE-ILERI: sınırdan sonraki MVT → İleri Tarihli Projeler bloğu
     else continue;
-    const sor = truthy(g(r, "ŞANTİYE SORUMLUSU")) ? pystr(g(r, "ŞANTİYE SORUMLUSU")).trim() : null;
+    const sorErp = truthy(g(r, "ŞANTİYE SORUMLUSU")) ? pystr(g(r, "ŞANTİYE SORUMLUSU")).trim() : null;  // yalnız iz
+    const sor = coz.get(pystr(no).trim()) || null;  // ERP-SORUMLU-YOK
     const ulke = truthy(g(r, "ÜLKE")) ? pystr(g(r, "ÜLKE")).trim() : null;
     const padi = truthy(g(r, "PROJE ADI")) ? pystr(g(r, "PROJE ADI")).trim() : null;
     const nok = pystr(no).trim(), kok = (nok.match(/^(PRJ-\d{4}-\d+)/) || [])[1] || "";
@@ -601,13 +614,13 @@ async function santiye(c: Ctx, force = false) {
     if (fk !== "yi" && ARGE_HARIC.test(nrm(padi || ""))) continue;
     const adetRaw = g(r, "ADET"); const at = truthy(adetRaw) ? pystr(adetRaw).trim() : "";
     (ileriMi ? ileri : kayit).push({ donem, form_kodu: fk, proje_no: pystr(no).trim(), proje_adi: padi, adet: /^\d+$/.test(at) ? parseInt(at, 10) : null,
-      mvt, aup: dOnly(g(r, "AÜP")), pst: dOnly(g(r, "PLANLANAN SEVK TARİHİ")), proje_durumu: ham.trim(), ulke, santiye_sorumlusu: sor,
+      mvt, aup: dOnly(g(r, "AÜP")), pst: dOnly(g(r, "PLANLANAN SEVK TARİHİ")), proje_durumu: ham.trim(), ulke, santiye_sorumlusu: sorErp,
       erp_damga: damga, erp_tarih: `${cek.y}-${pad(cek.m)}-${pad(cek.d)}` });
   }
   const dag = new Map<string, number>(); for (const k of kayit) dag.set(k.form_kodu, (dag.get(k.form_kodu) || 0) + 1);
   log(`  kapsam: ${kayit.length} proje · ileri tarihli: ${ileri.length} · hiçbir forma girmeyen: ${hicbir.length}`);
   for (const f of formlar) log(`    ${String(f.kod).padEnd(6)} ${String(f.ad).padEnd(16)} ${dag.get(f.kod) || 0}`);
-  if (kacak.size) { log("  EŞLEŞMEYEN (forma yazılmadı — ERP'de düzeltilmeli):"); [...kacak].sort((a, b) => b[1] - a[1]).forEach(([k, v]) => log(`    ${k.padEnd(32)} ${v}`)); }
+  if (kacak.size) { log("  EŞLEŞMEYEN (forma yazılmadı — form/MK formu kaydı gerekir):"); [...kacak].sort((a, b) => b[1] - a[1]).forEach(([k, v]) => log(`    ${k.padEnd(32)} ${v}`)); }
   if (c.mod === "compare") {
     const db = await getAll(`santiye_form_proje?donem=eq.${donem}&erp_damga=eq.${damga}&select=form_kodu,proje_no,proje_adi,adet,mvt,aup,pst,proje_durumu,ulke,santiye_sorumlusu,erp_tarih,donem,erp_damga`);
     c.rapor.santiye_karsilastirma = compareRows("santiye_form_proje", kayit, db, ["form_kodu", "proje_no"], log);
@@ -630,8 +643,8 @@ async function santiye(c: Ctx, force = false) {
     const tr = (x: string | null) => x ? x.split("-").reverse().join(".") : "—";
     const satir = hicbir.map((h) => `- ${h.proje_no} · ${h.proje_adi || "?"} · Durum ${h.durum || "?"} · MVT ${tr(h.mvt)} · Şantiye sorumlusu: ${h.sor || "(boş)"} · Ülke: ${h.ulke || "?"}`);
     const text = `Bu bir soru mailidir, iş isteği değildir. Cevabınızı yanıt olarak yazınız.\n\n` +
-      `${donem} dönemi şantiye formu doldurmasında (ERP ${damga}) aşağıdaki ${hicbir.length} proje hiçbir şantiye formuna girmedi (şantiye sorumlusu formlarla eşleşmedi):\n\n` +
-      satir.join("\n") + `\n\nHangi forma alınacaklarını ya da ERP'de hangi sorumlunun yazılacağını bildirmenizi rica ederim.\n\nMelih Bilgili`;
+      `${donem} dönemi şantiye formu doldurmasında (ERP ${damga}) aşağıdaki ${hicbir.length} proje hiçbir şantiye formuna girmedi (şantiye sorumlusu form veya MK formu kayıtlarında yok):\n\n` +
+      satir.join("\n") + `\n\nHangi forma (hangi şantiye sorumlusuna) alınacaklarını bildirmenizi rica ederim.\n\nMelih Bilgili`;
     try {
       const r = await fetch(`${SB}/functions/v1/arbor-mail`, { method: "POST", headers: { Authorization: `Bearer ${SRK}`, apikey: SRK, "Content-Type": "application/json" },
         body: JSON.stringify({ to: "int@arbor.com.tr", subject: `Claude: Hiçbir şantiye formuna girmeyen projeler (${donem})`, text }) });
