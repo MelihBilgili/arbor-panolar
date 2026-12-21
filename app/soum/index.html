@@ -1505,8 +1505,9 @@ const ppct=s=>{ const m=String(s||"").replace(",",".").match(/-?\d+(\.\d+)?/); r
 function par(k,def){ const r=S.par[k]; if(!r) return def; return ppct($("f_bolge").value==="fr"?r.fransa_deger:r.diger_deger); }
 function pick(arr,x){ for(const [lim,v] of arr){ if(x<=lim) return v; } return arr[arr.length-1][1]; }
 let H={};
+function ekKademeCarpan(e){ const m=+e.miktar||0, b=e.fiyat!=null&&+e.fiyat>0?+e.fiyat:(m?(+e.tutar||0)/m:0); if(!(b>0)) return 3; if(b>=1000) return 1.5; return Math.round((3-1.5*b/1000)*100)/100; } /* SOUM-261221-EK-CARPAN-KADEME */
 function hesapla(){
-  if(!S.poz.length) return; (S.ekstra||[]).forEach(kapamaAd); /* SOUM-261118-DUZ */ sinifZorla(); dilBolgeZorla(); /* SOUM-FIYAT-ONAY */ /* SOUM-DILBOLGE-ZORLA */ (S.ekstra||[]).forEach(e=>{ e.carpan=2.5; }); /* SOUM-EK-CARPAN-25: kayıtlı formlarda da 2,5 */
+  if(!S.poz.length) return; (S.ekstra||[]).forEach(kapamaAd); /* SOUM-261118-DUZ */ sinifZorla(); dilBolgeZorla(); /* SOUM-FIYAT-ONAY */ /* SOUM-DILBOLGE-ZORLA */ (S.ekstra||[]).forEach(e=>{ e.carpan=ekKademeCarpan(e); }); /* SOUM-261221-EK-CARPAN-KADEME (21.12.2026, MKB sorusu, Melih kararı): ekstra malzeme çarpanı birim Pencad satış fiyatına göre — 0 €'da 3, 1000 €'ya kadar doğrusal azalarak 1,5; 1000 € ve üstü 1,5 (eski sabit 2,5 yerine; kayıtlı formlarda da) */
   const fr=$("f_bolge").value==="fr";
   const brutPoz=S.poz.reduce((a,p)=>a+(p.brut||0)*(p.F||0),0), brut=brutPoz+S.ekstraTop;
   const sinif=$("f_sinif").value, musk=sinif==="1"?par("s1_iskonto",0.14):sinif==="2"?par("s2_iskonto",0.05):0;
