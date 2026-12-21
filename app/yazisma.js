@@ -7,6 +7,7 @@
    YAZISMA-ARSIV-EK: «📁 Arşivden ekle» — teklif arşivi Excel'leri, Pencad raporları, gönderilen teklif PDF'leri, önceki yazışma ekleri, proje dosyaları (edge islem:dosyalar).
    CEVIRI (17.12.2026, Melih): her mailde «🌐 Türkçe», eklerde 🌐, zincir başlığında «Tümünü Türkçeye çevir» ve «Dosya çevir» (app/ceviri.js).
    YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): Teklif Bekleniyor satırının teklifi «Teklif Müşteriye Gönderilmeyi Bekliyor» (soum_teklif.durum=gonderilecek) olunca DB tetikleyicisi yazisma_taslak'a taslak açar; pencere açılınca taslak yüklenir (İlk teklif/Revizyon, teklif seçili, teklif PDF'i ekte), kullanıcı düzeltip «💾 Taslağı kaydet» ya da Gönder; satır Teklif Bekleniyor'dan çıkınca taslak kapanır. Formda No altında «📝 Taslak» ve üstte bant.
+   TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): taslakta Claude'un cevaplı mail metni (edge teklif-degerlendir hazirla) ve müşteri gereksinim/soru karşılama değerlendirmesi; teklif maili (İlk teklif/Revizyon) Gönder'de gönderilecek metinle değerlendirme yenilenir, kullanıcı sonuna kadar okuyup «Anladım» demeden gitmez ([[CEVAP GEREKLİ]] yer tutucusu kalmışsa da gitmez).
    YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) üstte bant + satırda «✉ Cevap bekliyor (n gün)».
    YAZISMA-EKRAN-261215 (15.12.2026, Melih — «Proje Yazışmaları Ekranı – İyileştirme Önerileri»):
      1 tam ekran, büyük metin alanı, zincir okla açılır/kapanır (YAZISMA-ZINCIR-AC, localStorage yz_zincir)
@@ -29,6 +30,34 @@
   function kisi(){ try{ var m=/\/app\/([^\/]+)\//.exec(location.pathname), k=JSON.parse(localStorage.getItem("arb_kisi_"+(m?m[1]+"/":""))||"null"); return (k&&k.kod)||""; }catch(e){ return ""; } }
   function rest(p){ return fetch(SB+"/rest/v1/"+p,{headers:{apikey:KEY,Authorization:"Bearer "+token()}}).then(function(r){ return r.ok?r.json():[]; }); }
   function rpc(n,b){ return fetch(SB+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){ return r.ok?r.json():[]; }); }
+  function degFn(b){ return fetch(SB+"/functions/v1/teklif-degerlendir",{method:"POST",headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+token()},body:JSON.stringify(b)}).then(function(r){ return r.json().then(function(o){ o.__s=r.status; return o; }); }); }
+  /* TEKLIF-GEREKSINIM-DEGERLENDIRME: değerlendirme penceresi; zorunlu=true iken sonuna kadar okunup (eksik varsa onay kutusu) «Anladım» ile kapanır */
+  var DURUM_G={karsilanmadi:["Karşılanmadı","#b40000","#fde8e8",0],kismen:["Kısmen","#a35a00","#fff1dc",1],belirsiz:["Belirsiz","#5a5a00","#fbf7d5",2],karsilandi:["Karşılandı","#1f6b43","#e7f5ec",3]};
+  function degGoster(sonuc,o){ o=o||{}; return new Promise(function(res){ var L=((sonuc&&sonuc.maddeler)||[]).slice().sort(function(a,b){ return ((DURUM_G[a.durum]||[0,0,0,2])[3])-((DURUM_G[b.durum]||[0,0,0,2])[3]); });
+    var say={}; L.forEach(function(m){ say[m.durum]=(say[m.durum]||0)+1; }); var eksik=L.filter(function(m){ return m.durum!=="karsilandi"; }).length;
+    var ov=document.createElement("div"); ov.id="yz-deg"; ov.style.cssText="position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:30002;display:flex;align-items:center;justify-content:center";
+    var satir=function(m){ var d=DURUM_G[m.durum]||["?","#444","#eee"]; return '<div style="border-left:4px solid '+d[1]+';background:'+d[2]+';border-radius:6px;padding:6px 10px;margin:6px 0"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b style="color:'+d[1]+'">'+d[0]+'</b><span style="font-size:11px;background:#fff;border-radius:6px;padding:0 6px">'+(m.tur==="soru"?"❓ Soru":"📐 Gereksinim")+'</span><b>'+esc(m.konu||"")+'</b>'+(m.nasil&&m.nasil!=="yok"?'<span style="font-size:11px;color:#5a6b7d">· '+esc(m.nasil)+'</span>':'')+'</div>'
+      +'<div style="margin-top:2px">'+esc(m.istek||"")+'</div>'+(m.aciklama?'<div style="margin-top:2px;color:#33404d"><b>Değerlendirme:</b> '+esc(m.aciklama)+'</div>':'')
+      +((m.kaynak||m.alinti)?'<div style="margin-top:2px;font-size:11.5px;color:#5a6b7d">Kaynak: '+esc(m.kaynak||"")+(m.alinti?' — <i>«'+esc(m.alinti)+'»</i>':'')+'</div>':'')+'</div>'; };
+    var acikL=L.filter(function(m){ return m.durum!=="karsilandi"; }), tamL=L.filter(function(m){ return m.durum==="karsilandi"; });
+    ov.innerHTML='<div style="background:#fff;border-radius:10px;width:min(980px,96vw);max-height:90vh;display:flex;flex-direction:column;font:13px \'Segoe UI\',system-ui,sans-serif">'
+      +'<div style="background:#16324f;color:#fff;padding:10px 14px;border-radius:10px 10px 0 0;display:flex;align-items:center;gap:10px"><b>Müşteri gereksinimleri ve soruları — teklif ve mail metniyle karşılanma değerlendirmesi</b><span style="flex:1"></span>'+(o.zorunlu?'':'<button type="button" data-x style="border:0;background:none;color:#fff;font-size:18px;cursor:pointer">✕</button>')+'</div>'
+      +'<div data-ic style="overflow:auto;padding:10px 14px;flex:1">'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+["karsilanmadi","kismen","belirsiz","karsilandi"].map(function(k){ var d=DURUM_G[k]; return '<span style="background:'+d[2]+';color:'+d[1]+';border-radius:8px;padding:2px 8px;font-weight:700">'+d[0]+': '+(say[k]||0)+'</span>'; }).join("")+'</div>'
+      +(sonuc&&sonuc.ozet?'<div style="background:#f3f6fa;border-radius:8px;padding:6px 10px;margin-bottom:6px"><b>Özet:</b> '+esc(sonuc.ozet)+'</div>':'')
+      +(sonuc&&sonuc.pdf===false?'<div style="color:#b40000;margin-bottom:6px">Teklif PDF metni okunamadı; değerlendirme yalnız teklif özet bilgileriyle yapıldı.</div>':'')
+      +(L.length?'':'<div style="color:#5a6b7d">Kaynaklarda müşteri gereksinimi ya da sorusu bulunamadı.</div>')
+      +(acikL.length?'<div style="font-weight:700;color:#b40000;margin-top:8px">Eksikler ve belirsizler ('+acikL.length+')</div>'+acikL.map(satir).join(""):'')
+      +(tamL.length?'<details'+(acikL.length?'':' open')+' style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:#1f6b43">Karşılananlar ('+tamL.length+')</summary>'+tamL.map(satir).join("")+'</details>':'')
+      +'<div data-son style="height:1px"></div></div>'
+      +(o.zorunlu?'<div style="border-top:1px solid #dde3ea;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+(eksik?'<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" data-ok style="width:auto"> Müşterinin karşılanmayan / kısmen karşılanan / belirsiz '+eksik+' gereksinim ve sorusunu okudum, bunların bilincindeyim.</label>':'')+'<span style="flex:1"></span><span data-uy2 style="font-size:12px;color:#8a97a4">Sonuna kadar okuyunuz.</span><button type="button" data-geri style="font:inherit;border:1px solid #9fb4c9;background:#fff;color:#16324f;border-radius:8px;padding:6px 12px;cursor:pointer">Geri dön, düzelteyim</button><button type="button" data-anla disabled style="font:inherit;font-weight:600;color:#fff;border:0;border-radius:8px;padding:8px 18px;background:#9aa6b2;cursor:not-allowed">Anladım — gönder</button></div>':'')+'</div>';
+    document.body.appendChild(ov);
+    var ic=ov.querySelector("[data-ic]"), okundu=false, anla=ov.querySelector("[data-anla]"), kt=ov.querySelector("[data-ok]");
+    var guncelle=function(){ if(!anla) return; if(!okundu&&ic.scrollTop+ic.clientHeight>=ic.scrollHeight-8) okundu=true; anla.disabled=!(okundu&&(!kt||kt.checked)); anla.style.background=anla.disabled?"#9aa6b2":"#2e7d54"; anla.style.cursor=anla.disabled?"not-allowed":"pointer"; var u=ov.querySelector("[data-uy2]"); if(u) u.textContent=!okundu?"Sonuna kadar okuyunuz.":(kt&&!kt.checked?"Onay kutusunu işaretleyiniz.":""); };
+    ic.addEventListener("scroll",guncelle); if(kt) kt.onchange=guncelle; setTimeout(guncelle,50);
+    var x=ov.querySelector("[data-x]"); if(x) x.onclick=function(){ ov.remove(); res(false); };
+    var g0=ov.querySelector("[data-geri]"); if(g0) g0.onclick=function(){ ov.remove(); res(false); };
+    if(anla) anla.onclick=function(){ ov.remove(); res(true); }; }); }
   function yama(p,b){ return fetch(SB+"/rest/v1/"+p,{method:"PATCH",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(b)}).then(function(r){ return r.ok; }); }
   function fn(b){ return fetch(FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+token()},body:JSON.stringify(b)}).then(function(r){ return r.json().then(function(o){ o.__s=r.status; return o; }); }); }
   function lsAl(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }
@@ -263,13 +292,25 @@
         q("[data-tur]").value=TS.tur==="rev"?"rev":"ilk"; if(TS.dil) q("[data-dil]").value=TS.dil; turDegis();
         if(tk0){ q("[data-teklif]").value=String(tk0.id); bil(); protoEk(); }
         sablonUygula(true);
-        if(TS.govde_html){ ed.innerHTML=TS.govde_html; CUR.oto=null; }
-        if(TS.konu){ q("input[data-konu]").value=TS.konu; CUR.otoKonu=null; }
+        if(TS.govde_html){ ed.innerHTML=TS.govde_html; CUR.oto=null; } else if(TS.oneri_html){ ed.innerHTML=TS.oneri_html; CUR.oto=ed.innerHTML; } /* TEKLIF-GEREKSINIM-DEGERLENDIRME: Claude'un cevaplı metni */
+        if(TS.konu){ q("input[data-konu]").value=TS.konu; CUR.otoKonu=null; } else if(TS.oneri_konu){ q("input[data-konu]").value=TS.oneri_konu; CUR.otoKonu=TS.oneri_konu; }
         if(TS.kime!=null&&TS.kime!=="") q("[data-to]").value=TS.kime; if(TS.cc!=null) q("[data-cc]").value=TS.cc;
         q("[data-baslik]").textContent="Taslak — gönderilmeye hazır";
-        q("[data-uy]").insertAdjacentHTML("beforeend",'<div data-tsuy style="background:#eef7ee;border:1px solid #9ccc9c;color:#1f5130;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px">📝 Teklif #'+esc(TS.soum_teklif_id)+' hazır: '+(TS.tur==="rev"?"revize teklif":"teklif")+' maili taslak olarak hazırlandı'+(tk0&&tk0.pdf_yolu?", teklif PDF\'i ekte":"")+'. Metni, alıcıları ve ekleri düzeltip <b>Gönder</b>\'e basınız; sonra göndermek için <button type="button" class="yt" data-tskaydet>💾 Taslağı kaydet</button> <span data-tsmsg></span>'+(tk0?'':'<br><b style="color:#b40000">Taslaktaki teklif (#'+esc(TS.soum_teklif_id)+') gönderilebilir teklifler arasında yok; Teklif alanından seçiniz.</b>')+'</div>');
+        q("[data-uy]").insertAdjacentHTML("beforeend",'<div data-tsuy style="background:#eef7ee;border:1px solid #9ccc9c;color:#1f5130;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px">📝 Teklif #'+esc(TS.soum_teklif_id)+' hazır: '+(TS.tur==="rev"?"revize teklif":"teklif")+' maili taslak olarak hazırlandı'+(tk0&&tk0.pdf_yolu?", teklif PDF\'i ekte":"")+'. Metni, alıcıları ve ekleri düzeltip <b>Gönder</b>\'e basınız; sonra göndermek için <button type="button" class="yt" data-tskaydet>💾 Taslağı kaydet</button> <span data-tsmsg></span><div data-tsdeg style="margin-top:4px"></div>'+(tk0?'':'<br><b style="color:#b40000">Taslaktaki teklif (#'+esc(TS.soum_teklif_id)+') gönderilebilir teklifler arasında yok; Teklif alanından seçiniz.</b>')+'</div>');
         q("[data-tskaydet]").onclick=async function(){ var ok=await yama("yazisma_taslak?id=eq."+TS.id,{konu:q("input[data-konu]").value,govde_html:ed.innerHTML,kime:q("[data-to]").value,cc:q("[data-cc]").value,dil:q("[data-dil]").value||null,tur:q("[data-tur]").value==="rev"?"rev":"ilk",soum_teklif_id:+q("[data-teklif]").value||TS.soum_teklif_id,duzenleme_at:new Date().toISOString(),duzenleyen:kisi()||null});
-          var m=q("[data-tsmsg]"); m.style.color=ok?"#1f6b43":"#b40000"; m.textContent=ok?"Kaydedildi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}):"Kaydedilemedi."; }; } }catch(e){ console.warn(e); }
+          var m=q("[data-tsmsg]"); m.style.color=ok?"#1f6b43":"#b40000"; m.textContent=ok?"Kaydedildi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}):"Kaydedilemedi."; };
+        /* TEKLIF-GEREKSINIM-DEGERLENDIRME: değerlendirme durumu; hazırlanıyorsa beklenir, hazır olunca dokunulmamış metin Claude'un cevaplı metniyle değişir */
+        var degCiz=function(T){ var el=q("[data-tsdeg]"); if(!el) return; var d=T.degerlendirme, Lm=(d&&d.maddeler)||[], ek=Lm.filter(function(x){ return x.durum!=="karsilandi"; }).length;
+          if(T.deg_durum==="hazir"&&d){ el.innerHTML='📋 Müşteri gereksinim değerlendirmesi: '+Lm.length+' madde, <b style="color:'+(ek?'#b40000':'#1f6b43')+'">'+ek+' eksik/belirsiz</b> <button type="button" class="yt" data-dgos>Göster</button>'+(T.oneri_html&&ed.innerHTML!==T.oneri_html?' <button type="button" class="yt" data-dyuk title="Metni Claude\'un müşterinin sorularını cevaplayan önerisiyle değiştirir">↺ Claude\'un cevaplı metnini yükle</button>':'')+' <span style="color:#5a6b7d">(Gönder\'de gönderilecek metinle yenilenir; okuyup «Anladım» demeden teklif gitmez.)</span>';
+            el.querySelector("[data-dgos]").onclick=function(){ degGoster(d,{}); }; var dy=el.querySelector("[data-dyuk]"); if(dy) dy.onclick=function(){ if(ed.innerText.trim()&&ed.innerHTML!==CUR.oto&&!confirm("Yazdığınız metin Claude'un önerisiyle değişecek. Devam edilsin mi?")) return; ed.innerHTML=T.oneri_html; CUR.oto=ed.innerHTML; if(T.oneri_konu) q("input[data-konu]").value=T.oneri_konu; degCiz(T); }; return; }
+          if(T.deg_durum==="hata"){ el.innerHTML='<span style="color:#b40000">Değerlendirme hazırlanamadı: '+esc(String(T.deg_hata||"").slice(0,160))+'</span> <button type="button" class="yt" data-dyen>Yeniden hazırla</button>'; }
+          else el.innerHTML='⏳ Claude müşterinin gereksinim ve sorularını teklifle karşılaştırıyor, cevaplı mail metnini hazırlıyor (1–3 dk)… <button type="button" class="yt" data-dyen>Yeniden başlat</button>';
+          el.querySelector("[data-dyen]").onclick=function(){ degFn({islem:"hazirla",taslak_id:T.id}); T.deg_durum="hazirlaniyor"; degCiz(T); izle(); }; };
+        var izle=function(){ clearInterval(CUR.degT); var n=0; CUR.degT=setInterval(async function(){ if(!document.getElementById("yz-bg")||++n>60){ clearInterval(CUR.degT); return; }
+          var T=(await rest("yazisma_taslak?id=eq."+TS.id+"&select=*"))[0]; if(!T||T.deg_durum==="hazirlaniyor"||T.deg_durum==="bekliyor") return; clearInterval(CUR.degT);
+          if(T.deg_durum==="hazir"&&T.oneri_html&&(ed.innerHTML===CUR.oto||!ed.innerText.trim())){ ed.innerHTML=T.oneri_html; CUR.oto=ed.innerHTML; if(T.oneri_konu&&(!q("input[data-konu]").value.trim()||q("input[data-konu]").value===CUR.otoKonu)){ q("input[data-konu]").value=T.oneri_konu; CUR.otoKonu=T.oneri_konu; } }
+          CUR.taslak=T; degCiz(T); },10000); };
+        degCiz(TS); if(TS.deg_durum!=="hazir"){ if(TS.deg_durum==="bekliyor") degFn({islem:"hazirla",taslak_id:TS.id}); izle(); } } }catch(e){ console.warn(e); }
     await liste(q);
     /* YAZISMA-IMZA (14.12.2026): standart imza önizlemesi */
     var imzaGoster=async function(){ var g=q("[data-imzagos]"); if(g.style.display==="none") return; g.innerHTML="Yükleniyor…"; var r=await fn({islem:"imza",yd:CUR.yd,dil:q("[data-dil]").value||undefined}).catch(function(){ return {}; }); g.innerHTML=r.html||"İmza tanımlı değil."; };
@@ -307,6 +348,14 @@
           im.removeAttribute("data-g"); im.setAttribute("src","cid:"+ge.cid); im.setAttribute("alt","Görsel"); im.setAttribute("style","max-width:100%;height:auto"); } /* YAZISMA-GORSEL */
       }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
       var html='<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+kl.innerHTML+'</div>';
+      /* TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): teklif maili gönderilecek metinle değerlendirilir; okunup «Anladım» denmeden gitmez */
+      if(tkGonder){ if(/\[\[\s*CEVAP GEREKL/i.test(kl.innerText||kl.textContent||"")){ b.disabled=false; m.style.color="#b40000"; m.textContent="Metinde «[[CEVAP GEREKLİ …]]» yer tutucusu kaldı; cevabı yazınız ya da o kısmı siliniz."; return; }
+        m.textContent="Müşteri gereksinim değerlendirmesi hazırlanıyor (yeni metinde 1–2 dk sürebilir)…";
+        var dg=await degFn({islem:"kontrol",yd:CUR.yd,teklif_id:tkGonder,html:html,taslak_id:CUR.taslak?CUR.taslak.id:undefined}).catch(function(e){ return {error:String(e)}; });
+        if(!dg||dg.error||!dg.id){ b.disabled=false; m.style.color="#b40000"; m.textContent="Değerlendirme yapılamadı: "+((dg&&dg.error)||"bilinmeyen hata")+" — tekrar Gönder'e basınız."; return; }
+        m.textContent="Değerlendirmeyi okuyunuz.";
+        var anl=await degGoster(dg.sonuc,{zorunlu:true}); if(!anl){ b.disabled=false; m.style.color="#5a6b7d"; m.textContent="Gönderilmedi; metni düzeltip yeniden Gönder'e basabilirsiniz."; return; }
+        var ao=await degFn({islem:"anladim",id:dg.id,kisi:kisi()}).catch(function(){ return {}; }); if(!ao||!ao.ok){ b.disabled=false; m.style.color="#b40000"; m.textContent="«Anladım» kaydedilemedi; tekrar deneyiniz."; return; } }
       m.textContent="Gönderiliyor…";
       var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:q("input[data-konu]").value,html:html,ekler:ekler,yanit_graph_id:CUR.yanit||undefined,kisi:kisi(),imza:q("[data-imza]").checked,dil:q("[data-dil]").value||undefined,teklif_id:tkGonder||undefined,tur:tur}).catch(function(e){ return {error:String(e)}; });
       b.disabled=false; if(!r.ok){ m.style.color="#b40000"; m.textContent=r.hata||r.error||"Gönderilemedi."; return; }
