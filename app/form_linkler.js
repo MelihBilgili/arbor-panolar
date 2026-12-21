@@ -26,7 +26,7 @@
   /* CEVIRI (17.12.2026): yazışma ve dosyaları Türkçeye çevirme (ARB_CEVIRI) — ortak betik */
   try{ if(!window.ARB_CEVIRI){ var _cv=document.createElement("script"); _cv.src="../ceviri.js?v=261217a"; (document.head||document.documentElement).appendChild(_cv); } }catch(e){}
   /* FORM-YAZISMA (11.12.2026): müşteri yazışmaları penceresi (ARB_YAZISMA) — ortak betik */
-  try{ if(!window.ARB_YAZISMA){ var _yz=document.createElement("script"); _yz.src="../yazisma.js?v=261221m"; (document.head||document.documentElement).appendChild(_yz); } }catch(e){}
+  try{ if(!window.ARB_YAZISMA){ var _yz=document.createElement("script"); _yz.src="../yazisma.js?v=261221t"; (document.head||document.documentElement).appendChild(_yz); } }catch(e){}
   /* YAZISMA-URETIM-NOTU (14.12.2026): yazışma notları (ARB_YNOT) — Projeler penceresi, Teklif Hazırlama, PGD Hazırlık */
   try{ if(!window.ARB_YNOT){ var _yn=document.createElement("script"); _yn.src="../yazisma_notlari.js?v=261217a"; (document.head||document.documentElement).appendChild(_yn); } }catch(e){}
   var MB="int@arbor.com.tr", t0=Date.now();
