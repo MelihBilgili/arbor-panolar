@@ -6,6 +6,7 @@
    YD-TEKLIF-FORM (15.12.2026, Melih): «Teklif» seçimi — müşteriye teklif yalnız arşivden seçilerek; edge satırı işler.
    YAZISMA-ARSIV-EK: «📁 Arşivden ekle» — teklif arşivi Excel'leri, Pencad raporları, gönderilen teklif PDF'leri, önceki yazışma ekleri, proje dosyaları (edge islem:dosyalar).
    CEVIRI (17.12.2026, Melih): her mailde «🌐 Türkçe», eklerde 🌐, zincir başlığında «Tümünü Türkçeye çevir» ve «Dosya çevir» (app/ceviri.js).
+   YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): Teklif Bekleniyor satırının teklifi «Teklif Müşteriye Gönderilmeyi Bekliyor» (soum_teklif.durum=gonderilecek) olunca DB tetikleyicisi yazisma_taslak'a taslak açar; pencere açılınca taslak yüklenir (İlk teklif/Revizyon, teklif seçili, teklif PDF'i ekte), kullanıcı düzeltip «💾 Taslağı kaydet» ya da Gönder; satır Teklif Bekleniyor'dan çıkınca taslak kapanır. Formda No altında «📝 Taslak» ve üstte bant.
    YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) üstte bant + satırda «✉ Cevap bekliyor (n gün)».
    YAZISMA-EKRAN-261215 (15.12.2026, Melih — «Proje Yazışmaları Ekranı – İyileştirme Önerileri»):
      1 tam ekran, büyük metin alanı, zincir okla açılır/kapanır (YAZISMA-ZINCIR-AC, localStorage yz_zincir)
@@ -28,6 +29,7 @@
   function kisi(){ try{ var m=/\/app\/([^\/]+)\//.exec(location.pathname), k=JSON.parse(localStorage.getItem("arb_kisi_"+(m?m[1]+"/":""))||"null"); return (k&&k.kod)||""; }catch(e){ return ""; } }
   function rest(p){ return fetch(SB+"/rest/v1/"+p,{headers:{apikey:KEY,Authorization:"Bearer "+token()}}).then(function(r){ return r.ok?r.json():[]; }); }
   function rpc(n,b){ return fetch(SB+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){ return r.ok?r.json():[]; }); }
+  function yama(p,b){ return fetch(SB+"/rest/v1/"+p,{method:"PATCH",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(b)}).then(function(r){ return r.ok; }); }
   function fn(b){ return fetch(FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+token()},body:JSON.stringify(b)}).then(function(r){ return r.json().then(function(o){ o.__s=r.status; return o; }); }); }
   function lsAl(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }
   function lsKoy(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
@@ -235,6 +237,7 @@
     q("[data-tur]").onchange=turDegis;
     /* TEKLIF-PROTO-EK (18.12.2026, Melih): seçilen teklifle aynı satır ve tarihli Prototype teklifinin arşivdeki PDF'i eklere kendiliğinden girer */
     var protoEk=function(){ CUR.arsiv=CUR.arsiv.filter(function(e){ return !e.oto; }); var tur=q("[data-tur]").value, sel=q("[data-teklif]").value, TL=CUR.tl||[], t=TL.filter(function(x){ return String(x.id)===sel; })[0];
+      if(t&&(tur==="ilk"||tur==="rev")&&t.pdf_yolu) CUR.arsiv.unshift({ad:String(t.pdf_yolu).split("/").pop().replace(/^\d+_/,""),tip:"application/pdf",bucket:"soum-teklif",yol:t.pdf_yolu,parca:0,oto:1}); /* YAZISMA-TASLAK-TEKLIF: seçilen teklifin PDF'i ekte görünür */
       if(t&&(tur==="ilk"||tur==="rev")&&!/prototyp/i.test((t.dosya_adi||"")+" "+(t.pdf_yolu||""))) TL.forEach(function(x){ if(x.id!==t.id&&x.pdf_yolu&&x.tarih===t.tarih&&x.yd_satir_id===t.yd_satir_id&&/prototyp/i.test((x.dosya_adi||"")+" "+x.pdf_yolu)) CUR.arsiv.push({ad:String(x.pdf_yolu).split("/").pop().replace(/^\d+_/,""),tip:"application/pdf",bucket:"soum-teklif",yol:x.pdf_yolu,parca:0,oto:1}); });
       seckinCiz(); };
     q("[data-teklif]").onchange=function(){ bil(); protoEk(); sablonUygula(false); };
@@ -253,6 +256,20 @@
       q("[data-teklif]").innerHTML='<option value="">— Arşivden teklif seçiniz —</option>'+TL.map(function(t){ return '<option value="'+t.id+'">#'+t.id+' · '+esc(t.ref||"")+' · '+esc(t.firma||t.proje||"")+' · '+Number(t.net_montaj_haric).toLocaleString("tr-TR",{maximumFractionDigits:0})+' '+esc(t.para_birimi||"EUR")+' · '+new Date(t.olusturma).toLocaleDateString("tr-TR")+(t.form_yolu?"":" · eski şablon")+'</option>'; }).join("");
     }catch(e){ console.warn(e); }
     turDegis(); sablonUygula(true);
+    /* YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): teklif hazırsa gönderilmeye hazır taslak yüklenir */
+    CUR.taslak=null;
+    try{ var TS=(await rest("yazisma_taslak?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
+      if(TS){ CUR.taslak=TS; var tk0=(CUR.tl||[]).filter(function(x){ return x.id===TS.soum_teklif_id; })[0];
+        q("[data-tur]").value=TS.tur==="rev"?"rev":"ilk"; if(TS.dil) q("[data-dil]").value=TS.dil; turDegis();
+        if(tk0){ q("[data-teklif]").value=String(tk0.id); bil(); protoEk(); }
+        sablonUygula(true);
+        if(TS.govde_html){ ed.innerHTML=TS.govde_html; CUR.oto=null; }
+        if(TS.konu){ q("input[data-konu]").value=TS.konu; CUR.otoKonu=null; }
+        if(TS.kime!=null&&TS.kime!=="") q("[data-to]").value=TS.kime; if(TS.cc!=null) q("[data-cc]").value=TS.cc;
+        q("[data-baslik]").textContent="Taslak — gönderilmeye hazır";
+        q("[data-uy]").insertAdjacentHTML("beforeend",'<div data-tsuy style="background:#eef7ee;border:1px solid #9ccc9c;color:#1f5130;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px">📝 Teklif #'+esc(TS.soum_teklif_id)+' hazır: '+(TS.tur==="rev"?"revize teklif":"teklif")+' maili taslak olarak hazırlandı'+(tk0&&tk0.pdf_yolu?", teklif PDF\'i ekte":"")+'. Metni, alıcıları ve ekleri düzeltip <b>Gönder</b>\'e basınız; sonra göndermek için <button type="button" class="yt" data-tskaydet>💾 Taslağı kaydet</button> <span data-tsmsg></span>'+(tk0?'':'<br><b style="color:#b40000">Taslaktaki teklif (#'+esc(TS.soum_teklif_id)+') gönderilebilir teklifler arasında yok; Teklif alanından seçiniz.</b>')+'</div>');
+        q("[data-tskaydet]").onclick=async function(){ var ok=await yama("yazisma_taslak?id=eq."+TS.id,{konu:q("input[data-konu]").value,govde_html:ed.innerHTML,kime:q("[data-to]").value,cc:q("[data-cc]").value,dil:q("[data-dil]").value||null,tur:q("[data-tur]").value==="rev"?"rev":"ilk",soum_teklif_id:+q("[data-teklif]").value||TS.soum_teklif_id,duzenleme_at:new Date().toISOString(),duzenleyen:kisi()||null});
+          var m=q("[data-tsmsg]"); m.style.color=ok?"#1f6b43":"#b40000"; m.textContent=ok?"Kaydedildi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}):"Kaydedilemedi."; }; } }catch(e){ console.warn(e); }
     await liste(q);
     /* YAZISMA-IMZA (14.12.2026): standart imza önizlemesi */
     var imzaGoster=async function(){ var g=q("[data-imzagos]"); if(g.style.display==="none") return; g.innerHTML="Yükleniyor…"; var r=await fn({islem:"imza",yd:CUR.yd,dil:q("[data-dil]").value||undefined}).catch(function(){ return {}; }); g.innerHTML=r.html||"İmza tanımlı değil."; };
@@ -295,6 +312,7 @@
       b.disabled=false; if(!r.ok){ m.style.color="#b40000"; m.textContent=r.hata||r.error||"Gönderilemedi."; return; }
       m.style.color="#1f6b43"; m.textContent="Gönderildi: "+r.konu+(r.not?" — "+r.not:"")+(r.teklif?(r.teklif.hata?" — Satır işlenemedi: "+r.teklif.hata:" — Teklif satıra işlendi ("+Number(r.teklif.net).toLocaleString("tr-TR",{maximumFractionDigits:0})+" "+(r.teklif.pb||"")+(r.teklif.durum?", durum: "+r.teklif.durum:"")+")."):"");
       if(r.teklif&&!r.teklif.hata&&typeof window.ydYenile==="function") try{ window.ydYenile(); }catch(_e){}
+      if(CUR.taslak&&tkGonder&&r.teklif&&!r.teklif.hata){ yama("yazisma_taslak?id=eq."+CUR.taslak.id+"&durum=eq.bekliyor",{durum:"gonderildi",kapanis_at:new Date().toISOString()}); CUR.taslak=null; var tu=q("[data-tsuy]"); if(tu) tu.remove(); try{ tslYukle(); }catch(_e){} } /* YAZISMA-TASLAK-TEKLIF */
       CUR.gorsel={}; CUR.arsiv=[]; CUR.dosya=[]; seckinCiz(); CUR.yanit=null; CUR.yanitIid=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; q("[data-tur]").value="yazisma"; q("[data-teklif]").value=""; turDegis(); sablonUygula(true); await liste(q);
     };
   }
@@ -364,7 +382,26 @@
     try{ var r=await fetch(SB+"/rest/v1/rpc/toplanti_dokum_bekleyen",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"}); if(!r.ok) return; var L=await r.json();
       TOP={}; (L||[]).filter(function(x){ return x.blok===blok; }).forEach(function(x){ (TOP[x.yd_satir_id]=TOP[x.yd_satir_id]||[]).push(x); }); topCiz(); }catch(e){} }
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(topYukle,4500); setInterval(topYukle,120000); var topT=null; new MutationObserver(function(){ clearTimeout(topT); topT=setTimeout(topCiz,350); }).observe(document.documentElement,{childList:true,subtree:true}); }
-  window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle};
+  /* YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): gönderilmeye hazır teklif taslakları — üstte bant + No altında «📝 Taslak» */
+  var TSL={};
+  function tslCiz(){ var L=Object.keys(TSL).map(function(k){ return TSL[k]; }), bant=document.getElementById("yz-tsl");
+    if(!L.length){ if(bant) bant.remove(); }
+    else { if(!bant){ bant=document.createElement("div"); bant.id="yz-tsl"; bant.style.cssText="position:sticky;top:0;z-index:7999;background:#eef7ee;border-bottom:2px solid #6fb36f;padding:6px 12px;font:13px 'Segoe UI',system-ui,sans-serif;color:#1f5130"; document.body.insertBefore(bant,document.body.firstChild); }
+      var bh='<b>📝 Gönderilmeye hazır teklif taslakları ('+L.length+'):</b> '+L.map(function(x){ return '<a href="#" data-ts="'+x.yd_satir_id+'" style="margin-right:10px;color:#1f5130">'+esc(x.proje||("#"+x.yd_satir_id))+(x.proje_no?' ['+esc(x.proje_no)+']':'')+'</a>'; }).join("");
+      if(bant.dataset.sig!==bh){ bant.dataset.sig=bh; bant.innerHTML=bh; bant.querySelectorAll("[data-ts]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var x=TSL[a.dataset.ts]; ac(x.yd_satir_id,x.blok,x.proje); }; }); } }
+    document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var x=TSL[tr.dataset.yd], sp=tr.querySelector(".yz-ts");
+      if(!x){ if(sp){ if(sp.previousSibling&&sp.previousSibling.nodeName==="BR") sp.previousSibling.remove(); sp.remove(); } return; } if(sp) return; var td=tr.querySelector("td"); if(!td) return;
+      sp=document.createElement("span"); sp.className="yz-ts"; sp.textContent="📝 Taslak"; sp.title="Teklif hazır: gönderilmeye hazır mail taslağı var (teklif PDF'i ekte) — tıklayınca yazışmalar açılır";
+      sp.style.cssText="display:inline-block;margin-left:4px;font-size:11px;font-weight:700;color:#fff;background:#2e8b57;border-radius:8px;padding:0 6px;cursor:pointer"; sp.dataset.yz=x.yd_satir_id;
+      ["mousedown","pointerdown","dblclick"].forEach(function(t){ sp.addEventListener(t,function(e){ e.stopPropagation(); }); });
+      td.appendChild(document.createElement("br")); td.appendChild(sp); }); }
+  async function tslYukle(){ var blok=/satis-yd1/.test(location.pathname)?"YD1":/satis-yd2/.test(location.pathname)?"YD2":null; if(!blok||!token()) return;
+    try{ var L=await rest("yazisma_taslak?durum=eq.bekliyor&select=yd_satir_id,satis_yd_akis!inner(proje,proje_no,blok,durum)&satis_yd_akis.blok=eq."+blok+"&satis_yd_akis.durum=eq.Teklif%20Bekleniyor");
+      TSL={}; (L||[]).forEach(function(x){ var s=x.satis_yd_akis||{}; TSL[x.yd_satir_id]={yd_satir_id:x.yd_satir_id,proje:s.proje,proje_no:s.proje_no,blok:s.blok}; }); tslCiz(); }catch(e){} }
+  if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(tslYukle,4200); setInterval(tslYukle,120000);
+    window.addEventListener("click",function(e){ var sp=e.target&&e.target.closest&&e.target.closest(".yz-ts"); if(!sp) return; e.preventDefault(); e.stopImmediatePropagation(); var x=TSL[sp.dataset.yz]; if(x) ac(x.yd_satir_id,x.blok,x.proje); },true);
+    var tslT=null; new MutationObserver(function(){ clearTimeout(tslT); tslT=setTimeout(tslCiz,320); }).observe(document.documentElement,{childList:true,subtree:true}); }
+  window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle,taslaklar:tslYukle};
   /* Teklif Hazırlama: YD seçiliyken «✉ Yazışmalar» */
   if(/\/app\/soum\//.test(location.pathname)){
     var fab=document.createElement("button"); fab.id="yz-fab"; fab.textContent="✉ Proje yazışmaları"; fab.onclick=function(){ try{ var y=ydId(); if(y) ac(y,null,null); }catch(e){} };
