@@ -811,9 +811,17 @@ function grUretimGorevTd(r){
   return `<td${ss}${tt}>${esc(r.u_sorumlu||"")}</td><td${st}${tt}>${esc(r.u_gorev||"")}</td><td style="text-align:right">${esc(r.gecikme)}</td>`;
 }
 /* GIRIS-GECMIS-HIZA: geçmiş tablosunun ilk 9 sütun genişliği Acil yüklemeler tablosundan alınır (acil blok çizildiğinde ve pencere boyutu değişince yeniden) */
-function grGecmisHizala(){ document.querySelectorAll("#gr-gecmis table.gg-t, #gr-sahsi table.gg-t").forEach(grGecmisHizalaT);
+function grGecmisHizala(){ grGecmisMinGen(); document.querySelectorAll("#gr-gecmis table.gg-t, #gr-sahsi table.gg-t").forEach(grGecmisHizalaT);
   const k=document.querySelector("#gr-my table.my-kst:not(.ks-kapali)"), m=document.querySelector("#gr-my table.mya"), kc=k?k.querySelectorAll("col"):[], mh=m?m.querySelectorAll("thead th"):[]; /* GIRIS-ACK-GENIS: açık Kesinleşen Aciller bandı da */
   if(k&&kc.length===mh.length&&k.style.width){ mh.forEach((t,i)=>{ kc[i].style.width=t.getBoundingClientRect().width+"px"; }); k.style.width=m.getBoundingClientRect().width+"px"; } } /* GIRIS-SAHSI-TAKIP: şahsi takip tablosu da aynı hizada */
+/* GIRIS-GECMIS-MINGEN (21.12.2026, Melih): alttaki tablolar genişliği Acil yüklemeler başlıklarından alır; acilde o sütun boş/kısa olunca
+   (ör. AÜP/Termin yalnız "Termin" kadar) tarih "18.1…" diye kesiliyordu. Alttaki tabloların içerik genişliği acil başlığına min-width olarak verilir,
+   iki tablo hizalı kalır, tarih/sayı/no sütunları kesilmez; Durum, Görev, Proje Adı en çok 200 px. */
+function grGecmisMinGen(){ const a=document.querySelector("#gr-my table.mya"); if(!a) return; const ah=a.querySelectorAll("thead th"); if(ah.length<9) return;
+  const need=new Array(9).fill(0);
+  document.querySelectorAll("#gr-gecmis table.gg-t, #gr-sahsi table.gg-t").forEach(t=>t.querySelectorAll("tbody tr:not(.my-grp)").forEach(tr=>{
+    const td=tr.children; for(let k=0;k<9&&k<td.length;k++){ const w=Math.ceil(td[k].scrollWidth)+1; if(w>need[k]) need[k]=w; } }));
+  for(let k=0;k<9;k++){ const w=[0,2,5].includes(k)?Math.min(need[k],200):need[k]; const v=w?w+"px":""; if(ah[k].style.minWidth!==v){ ah[k].style.boxSizing="border-box"; ah[k].style.minWidth=v; } } }
 function grGecmisHizalaT(t){
   const a=document.querySelector("#gr-my table.mya");
   if(a&&!a._hizaRO&&window.ResizeObserver){ a._hizaRO=new ResizeObserver(()=>grGecmisHizala()); a._hizaRO.observe(a); } /* GIRIS-ACK-GENIS: acil tablosunun genişliği değişince alttakiler de */
