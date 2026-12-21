@@ -1387,11 +1387,12 @@ function ekCeviri(ad,en){ const n=nrmTxt(ad), r=(a,b)=>en?a:b;
   if(/\bepdm\b/.test(n)) return r("EPDM Membrane","EPDM Membrane"); /* SOUM-261208-OKA-ACIKLAMA (08.12.2026, Okan Altun; Melih onayı): EPDM Membran → EPDM Membrane */
   if(/\ba2p\b/.test(n)) return "A2P*"; /* SOUM-261130-MKB25-A2P (30.11.2026, Melike Başaran): Pencad «PV A2P* Kapı Kilit Sistemi» → formlarda «A2P*» */
   return ""; }
+const hoppeMod=n=>{ const m=/hoppe ([a-z]+)/.exec(n); return m&&!/^(pencere|kapi|kol|kolu|kilitli|gumus|beyaz|siyah)$/.test(m[1])?m[1][0].toUpperCase()+m[1].slice(1):"Amsterdam"; }; /* SOUM-261221-AO-HOPPE (21.12.2026, Ayşenur Özdemir; Melih onayı): Hoppe kol modeli Pencad adından (Hoppe-Tokyo → Poignée Hoppe Tokyo); model yoksa Amsterdam */
 const zEkMi=e=>/^AR-EK/i.test(String(e.kod))&&/(^|\s)z\s?eker/.test(nrmTxt(e.ad)); /* SOUM-261221-OKA-ZEKER (21.12.2026, Okan Altun; Melih onayı): FR Pencad AR-EK Z Eker → «Equerre en Z (partie haute)» */
 function ekstraKisa(e,en){ const k=String(e.kod), n=nrmTxt(e.ad); if(!en&&zEkMi(e)) return "Equerre en Z (partie haute)"; /* SOUM-261221-OKA-ZEKER */ { const c=ekKonAd(e,en,!en); if(c) return c; } /* SOUM-261120-MKB2-EK */ { const c=ekCeviri(e.ad,en); if(c) return c; }
   if(/^AR-EK/i.test(k)||/eker/.test(n)) return en?"Continuous sill angle":"Equerre filante";
   if(/^Fa183/i.test(k)||/kisitlayici|limitor/.test(n)) return en?"Window restrictor":"Compas limiteur";
-  if(/hoppe/.test(n)) return en?"Hoppe Amsterdam handle":"Poignée Hoppe Amsterdam";
+  if(/hoppe/.test(n)) return en?"Hoppe "+hoppeMod(n)+" handle":"Poignée Hoppe "+hoppeMod(n); /* SOUM-261221-AO-HOPPE */
   if(/kapi stoper/.test(n)) return en?"Door Stopper":"Butée de porte"; /* SOUM-EK-AD (16.11.2026, Melike Başaran): ekstra malzemelerin Notes adları */
   if(/vasistas manuel|f200/.test(n)) return en?"Manual Fanlight Opener":"Ferme imposte Manuel F200"; /* SOUM-261208-OKA-ACIKLAMA */
   if(/kanat secici/.test(n)) return en?"Door Leaf Selector":"Sélecteur sur vantail";
@@ -1582,7 +1583,7 @@ function ekstraAd(e){ const k=String(e.kod), n=nrmTxt(e.ad), en=DIL()==="en";
   if(/^AR-EK/i.test(k)||/eker/.test(n)){ const ml=/alt boy/.test(n)?(eMik(e)||e.miktar||0):S.poz.filter(p=>p.ozl.bAlu&&!p.pf).reduce((a,p)=>a+p.L/1000*(p.F||0),0); /* SOUM-261120-ALTBOY (20.11.2026, Melike Başaran): Alt boy eker → Pencad ekstra malzemelerindeki toplam metretül */ return en?"Extra: continuous sill angle ("+dN(ml||e.miktar,2)+" lm)":zEkMi(e)?"PV Equerre en Z (partie haute) ("+frN(ml||e.miktar,2)+" ml)"/* SOUM-261221-OKA-ZEKER */:"PV Equerre filante ("+frN(ml||e.miktar,2)+" ml)"; }
   const mk=eMik(e); /* SOUM-261113-ADET */
   if(/^Fa183/i.test(k)||/kisitlayici|limitor/.test(n)) return en?"Extra: window restrictors ("+dN(mk,0)+" u)":"PV Compas limiteur ("+fN(mk,0)+"-u)";
-  if(/hoppe/.test(n)&&!/kilitli/.test(n)) return en?"Extra: Hoppe Amsterdam handles ("+dN(mk,0)+" u)":"PV Poignée Hoppe Amsterdam ("+fN(mk,0)+"-u)";
+  if(/hoppe/.test(n)&&!/kilitli/.test(n)) return en?"Extra: Hoppe "+hoppeMod(n)+" handles ("+dN(mk,0)+" u)":"PV Poignée Hoppe "+hoppeMod(n)+" ("+fN(mk,0)+"-u)"; /* SOUM-261221-AO-HOPPE */
   { const c=ekKonAd(e,en,!en)||ekCeviri(e.ad,en); /* SOUM-261120-MKB2-EK */ if(c) return en?"Extra: "+c+" ("+dN(mk,mtMi(e)?2:0)+(mtMi(e)?" lm":" u")+")":"PV "+c+" ("+(mtMi(e)?frN(mk,2)+" ml":fN(mk,0)+"-u")+")"; } /* SOUM-261119-EKAD2 (19.11.2026, Melike Başaran): opsiyon/ekstra satırında da Notes adı (ör. Kapama → Finition bois…, Pencere Kilidi → Entrebâilleur) */
   const adY=String(e.ad).replace(/^\s*(?:(?:Option|Extra)\s*(?:PV|MV)?\s*[:\-\u2013]?\s*|PV\s+)+/i,""); /* SOUM-261209-MKB54-OPT (09.12.2026, Melike Başaran): Pencad adı zaten «Option PV …» ise önek tekrarlanmaz */
   return en?"Extra: "+adY+" ("+dN(mk,mtMi(e)?2:0)+(mtMi(e)?" lm":" u")+")":"PV "+adY+" ("+(mtMi(e)?frN(mk,2)+" ml":fN(mk,0)+"-u")+")"; }
