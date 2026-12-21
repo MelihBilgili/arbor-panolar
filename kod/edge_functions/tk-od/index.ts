@@ -45,6 +45,22 @@ async function basla(id: number) {
   return { id, sirada: true };
 }
 
+// TK-OD-YOL-KISA (21.12.2026, Melih): dosya adı yalnız son parça (bağlantı indirmelerinde dosya_adi tam göreli yol taşıyordu);
+// OneDrive/Graph uzun yolu «maxUrlLength» ile reddediyor (322 geçti, 323 reddedildi) — toplam yol YOL_MAX'ı aşarsa alt klasörler, sonra ad kısaltılır.
+const YOL_MAX = 260;
+function kisalt(s: string, n: number) {
+  if (s.length <= n) return s;
+  const m = s.match(/(\.[A-Za-z0-9]{1,6})$/); const e = m ? m[1] : "";
+  return s.slice(0, Math.max(n - e.length - 1, 8)).replace(/[. ]+$/, "") + "_" + e;
+}
+function yolSigdir(klasor: string, alt: string, ad: string) {
+  let segs = alt.split("/").filter(Boolean); let a = ad;
+  const uz = () => ["Arbor/Teklif_Arsiv", klasor, ...segs, a].join("/").length;
+  for (const n of [60, 40, 25, 15]) { if (uz() <= YOL_MAX) break; segs = segs.map((x) => kisalt(x, n)); }
+  for (const n of [100, 60, 40]) { if (uz() <= YOL_MAX) break; a = kisalt(a, n); }
+  return { alt: segs.join("/"), ad: a };
+}
+
 async function hedefBul(d: any) {
   const { data: a } = await srv.from("satis_yd_akis").select("blok,proje,musteri").eq("id", d.satir_id).maybeSingle();
   if (!a) return null;
@@ -56,7 +72,9 @@ async function hedefBul(d: any) {
   // TK-DAMGA (17.12.2026, Melih): özgün ve revizyon satırlarının dosyaları aynı proje klasöründe, hangi satıra ait olduğu alt klasörde («Mail ekleri/No 292 - Rev1/…»)
   const { data: dm, error: de } = await srv.rpc("tk_dosya_damga", { p_satir: d.satir_id });
   const [ilk, ...kalan] = alt.split("/");
-  return { istek_id: d.id, klasor, alt: !de && dm ? [ilk, dm, ...kalan].join("/") : alt, ad: d.dosya_adi };
+  const ad = String(d.dosya_adi || "dosya").split("/").filter(Boolean).pop() || "dosya";
+  const s = yolSigdir(klasor, !de && dm ? [ilk, dm, ...kalan].join("/") : alt, ad);
+  return { istek_id: d.id, klasor, alt: s.alt, ad: s.ad };
 }
 
 async function toplu() {
