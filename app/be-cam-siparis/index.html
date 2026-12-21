@@ -327,19 +327,21 @@ async function hesapla0(){
   if(no===_no) kiyasCiz();
 }
 function topla(){ const m2=num($("m2").value), bf=num($("bf").value); $("top").textContent=m2>0&&bf>0?f2(m2*bf)+" €":"–"; dugme(); }
-function farkY(){ const bf=num($("bf").value); return MOD&&MOD.alis>0&&bf>0?(bf-MOD.alis)/MOD.alis*100:null; }
+/* CAM-KIYAS-PENCAD (21.12.2026, Melih): model fiyatı yoksa fark Pencad maliyetine (yoksa Cam Listesi alışına) göre */
+function kiyasRef(){ if(MOD&&MOD.alis>0) return {v:MOD.alis,ad:""}; if(PEN&&+PEN.maliyet>0) return {v:+PEN.maliyet,ad:"Pencad maliyetine göre"}; if(SEC&&+SEC.alis_eur>0) return {v:+SEC.alis_eur,ad:"Cam Listesi alışına göre"}; return null; }
+function farkY(){ const bf=num($("bf").value), r=kiyasRef(); return r&&bf>0?(bf-r.v)/r.v*100:null; }
 const farkSinif=f=>f==null?"":f<=5?"fok":f<=15?"forta":"fkotu";
 function hesapKisa(h){ return String(h||"").replace(/\s*×\s*[\d,]+\s*=\s*birim\s*[\d.,]+\s*€\/m²\.?$/,"."); }
 function kiyasCiz(){
   const k=$("kiyas"), x=SEC;
   if(!x){ k.innerHTML='<div class="muted">Cam seçilince model fiyatı hesaplanır.</div>'; dugme(); return; }
-  if(MOD&&MOD.hata){ k.innerHTML='<div class="err">'+esc(MOD.hata)+' Talep yine de gönderilebilir; onayda model kıyası olmaz.</div>'; dugme(); return; }
+  if(MOD&&MOD.hata){ k.innerHTML='<div class="err">'+esc(MOD.hata)+' Talep yine de gönderilebilir; onayda fark Pencad maliyetine göre hesaplanır.</div>'; dugme(); return; }
   if(!MOD){ k.innerHTML='<div class="muted">Model fiyatı hesaplanıyor…</div>'; dugme(); return; }
   const bf=num($("bf").value), f=farkY(), la=+x.alis_eur>0?+x.alis_eur:null;
   let h='<div class="kgrid">';
   h+='<div class="kk"><div class="kl">Girilen alış</div><div class="kv">'+(bf>0?f2(bf)+' €/m²':'–')+'</div></div>';
   h+='<div class="kk"><div class="kl">Model alış'+(MOD.ozel?' (bu cam modelle fiyatlanmaz)':'')+'</div><div class="kv">'+(MOD.alis?f2(MOD.alis)+' €/m²':'–')+'</div></div>';
-  h+='<div class="kk"><div class="kl">Fark</div><div class="kv '+farkSinif(f)+'">'+(f==null?'–':(f>0?'+':'')+f2(f,1)+' %')+'</div></div>';
+  h+='<div class="kk"><div class="kl">Fark'+((kiyasRef()||{}).ad?' ('+kiyasRef().ad+')':'')+'</div><div class="kv '+farkSinif(f)+'">'+(f==null?'–':(f>0?'+':'')+f2(f,1)+' %')+'</div></div>';
   h+='<div class="kk"><div class="kl">Cam Listesi alış</div><div class="kv sm">'+(la?f2(la)+' €/m²'+(x.fiyat_tarihi?' · '+new Date(x.fiyat_tarihi).toLocaleDateString("tr-TR"):''):'–')+'</div></div>';
   h+='<div class="kk"><div class="kl">Pencad maliyet</div><div class="kv sm">'+(PEN&&+PEN.maliyet>0?f2(+PEN.maliyet)+' €/m²'+(PEN.liste_tarih?' · liste '+esc(PEN.liste_tarih):''):'–')+'</div></div>';
   h+='</div>';

@@ -303,8 +303,11 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
     B.textContent="Cam Sipariş Onayı Ver"+(L.length>1?" ("+L.length+")":"");
     B.title=L.length?L.length+" cam siparişi onay bekliyor":"Onay bekleyen cam siparişi yok";
   }
+  /* CAM-KIYAS-PENCAD (21.12.2026, Melih): model fiyatı yoksa fark Pencad maliyetine (yoksa Cam Listesi alışına) göre */
+  const kRef=o=>o.model_alis!=null?null:o.pencad_maliyet!=null?{v:+o.pencad_maliyet,ad:"Pencad maliyetine göre"}:o.liste_alis!=null?{v:+o.liste_alis,ad:"Cam Listesi alışına göre"}:null;
+  const kFark=o=>{ if(o.fark_yuzde!=null) return +o.fark_yuzde; const r=kRef(o); return r&&r.v>0&&+o.birim_eur>0?Math.round((o.birim_eur-r.v)/r.v*1000)/10:null; };
   function satir(o){
-    const f=o.fark_yuzde==null?null:+o.fark_yuzde;
+    const f=kFark(o), kr=kRef(o);
     let h='<div class="r" data-id="'+o.id+'"><div class="t"><b>'+es(o.komb)+'</b>'+(o.stok_kodu?' <span class="m">'+es(o.stok_kodu)+'</span>':'')+'</div>'
       +'<div class="m">'+es(o.kisi_ad||o.kisi_kod||"")+' · '+es(trT(o.created_at))+'</div>'
       +'<table class="i"><tr><td>Tedarikçi</td><td><b>'+es(o.tedarikci)+'</b></td></tr>'
@@ -314,13 +317,13 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
       +(o.aciklama?'<tr><td>Açıklama</td><td>'+es(o.aciklama)+'</td></tr>':'')+'</table>'
       +'<div class="g"><div><div class="l">Talep edilen alış</div><div class="v">'+f2(o.birim_eur)+' €/m²</div></div>'
       +'<div><div class="l">Model alış</div><div class="v">'+(o.model_alis!=null?f2(o.model_alis)+' €/m²':'–')+'</div></div>'
-      +'<div><div class="l">Fark</div><div class="v '+fs(f)+'">'+(f==null?'–':(f>0?'+':'')+f2(f,1)+' %')+'</div></div>'
+      +'<div><div class="l">Fark'+(kr?' ('+kr.ad+')':'')+'</div><div class="v '+fs(f)+'">'+(f==null?'–':(f>0?'+':'')+f2(f,1)+' %')+'</div></div>'
       +'<div><div class="l">Cam Listesi alış</div><div class="v s">'+(o.liste_alis!=null?f2(o.liste_alis)+' €/m²'+(o.liste_tarih?' · '+new Date(o.liste_tarih).toLocaleDateString("tr-TR"):''):'–')+'</div></div>'
       +'<div><div class="l">Pencad maliyet</div><div class="v s">'+(o.pencad_maliyet!=null?f2(o.pencad_maliyet)+' €/m²':'–')+'</div></div></div>';
     if(o.fiyatlanan) h+='<div class="n">Fiyatlanan kombinasyon: <b>'+es(o.fiyatlanan)+'</b> ('+f2(o.m2)+' m²'+(o.adet?' / '+f2(o.adet,0)+' adet':'')+' bağlamında)</div>';
     if(o.hesap) h+='<div class="n">'+es(o.hesap)+'</div>';
     if(Array.isArray(o.yakin)&&o.yakin.length) h+='<div class="n"><b>Yakın teklifler</b><br>'+o.yakin.map(es).join("<br>")+'</div>';
-    if(o.model_alis==null) h+='<div class="n kotu">Model fiyatı hesaplanamadı; kıyas yok.</div>';
+    if(o.model_alis==null) h+=kr?'<div class="n orta">Model fiyatı hesaplanamadı; fark '+kr.ad+'. Eşit veya altındaysa onaylayın; üstündeyse fark ve gerekçe ile Melih Bilgili\'ye iletin.</div>':'<div class="n kotu">Model fiyatı ve Pencad maliyeti yok; kıyas yok. Melih Bilgili\'ye iletin.</div>';
     h+='<textarea placeholder="Not (onaylamıyorsanız gerekçe zorunlu)"></textarea>'
       +'<div class="bb"><button class="on" data-k="onaylandi">Onayla</button><button class="red" data-k="reddedildi">Onaylama</button><span class="s"></span></div></div>';
     return h;
@@ -374,7 +377,7 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
     const LE=t=>String(t==null?"":t).replace(/\blow-?e\b/gi,"Low-E"), n=x=>parseFloat(String(x).replace(/\./g,"").replace(",",".")), t2=v=>(+v).toFixed(2).replace(".",","), alt="₀₁₂₃₄₅₆₇₈₉", ai=i=>String(i).split("").map(d=>alt[+d]).join("");
     const kalin=(P,M)=>{ const eq=w=>w.toLowerCase().replace(/akustik/g,"acoustic").replace(/^(temperli|tempered)$/,"temper").replace(/^satin$/,"satine").replace(/^(low-e|lowe)$/,"low-e"), MT=new Set(String(M).split(/[\s\/,()]+/).map(eq).filter(Boolean));
       return String(P).split(/([\s\/,()]+)/).map(w=>{ if(!w||/^[\s\/,()]+$/.test(w)) return es(w); const e=eq(w); return (MT.has(e)||/^(ar|argon|arg|we|ar-we)$/.test(e))?es(w):"<b>"+es(w)+"</b>"; }).join("").replace(/<\/b>([\s\/]+)<b>/g,"$1"); };
-    const irdele=o=>{ const d=t=>'<div>'+t+'</div>', a=t=>'<div class="cdF">'+t+'</div>', ul=x=>'<ul class="cdU">'+x.map(t=>'<li>'+t+'</li>').join("")+'</ul>', out=[], f=o.fark_yuzde==null?null:+o.fark_yuzde;
+    const irdele=o=>{ const d=t=>'<div>'+t+'</div>', a=t=>'<div class="cdF">'+t+'</div>', ul=x=>'<ul class="cdU">'+x.map(t=>'<li>'+t+'</li>').join("")+'</ul>', out=[], f=kFark(o), kr=kRef(o);
       out.push(d('<b class="'+fs(f)+'">Fark '+(f==null?'–':(f>0?'+':'')+'%'+f2(f,1))+'</b> · talep edilen alış '+f2(o.birim_eur)+' €/m², model alış '+(o.model_alis!=null?f2(o.model_alis)+' €/m²':'–')+'.'));
       const pc=[]; if(o.pencad_maliyet!=null) pc.push("Pencad maliyet: "+f2(o.pencad_maliyet)+" €/m².");
       if(o.liste_alis!=null) pc.push("Cam Listesi alış: "+f2(o.liste_alis)+" €/m²"+(o.liste_tarih?", liste "+new Date(o.liste_tarih).toLocaleDateString("tr-TR"):"")+".");
@@ -387,7 +390,7 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
         out.push(a("(Bileşenler "+es(mm[2])+" €/m² × performans/metraj katsayısı "+es(mm[3])+")"+(dz?(/^×/.test(dz)?" × Geçmiş Teklif Düzeltmesi "+es(dz):" + Geçmiş Teklif Düzeltmesi "+es(dz.replace(/^\+/,""))):"")));
         out.push(ul(["Bileşenler: "+es(LE(mm[1])),"performans/metraj katsayısı: etkisi %"+es(mm[4])].concat(mm[6]?["geçmiş teklif düzeltmesi: "+es(mm[6])]:[]))); }
       else if(h) out.push(d(es(LE(h))));
-      else out.push(d('<span class="kotu">Model fiyatı hesaplanamadı; kıyas yok.</span>'));
+      else out.push(d(kr?'<span class="orta">Model fiyatı hesaplanamadı; fark '+kr.ad+'.</span>':'<span class="kotu">Model fiyatı hesaplanamadı; kıyas yok.</span>'));
       const YL=Array.isArray(o.yakin)?o.yakin.map(String):[];
       if(YL.length){ const Y=[],ek=[]; let oz=null;
         YL.forEach(l=>{ l=l.replace(/^–\s*/,""); const om=l.match(/^Eşit ağırlıklı ortalama: ([\d.,]+) €\/m² \((.*)\)$/); if(om){oz=om;return;}
@@ -411,7 +414,7 @@ else document.getElementById("gr-ust").textContent="İçerik yüklenemedi.";
       p.querySelector("#csaS").textContent=R.length+" karar · toplam "+f2(top)+" €";
       if(!R.length){ W.innerHTML='<div style="padding:14px;color:#5a6b7d">Kayıt yok.</div>'; return; }
       W.innerHTML='<table class="a" data-noexcel><thead><tr><th>Karar</th><th>Karar tarihi</th><th>Karar veren</th><th>Cam</th><th>Tedarikçi</th><th>Proje</th><th>m²</th><th>Talep €/m²</th><th>Model €/m²</th><th>Fark</th><th>Toplam €</th><th>Talep eden · tarih</th><th>Not</th></tr></thead><tbody>'
-        +R.map(o=>{ const D=DR[o.durum]||[o.durum,""], f=o.fark_yuzde==null?null:+o.fark_yuzde;
+        +R.map(o=>{ const D=DR[o.durum]||[o.durum,""], f=kFark(o);
           return '<tr class="sr" data-id="'+o.id+'" title="İrdeleme notu için tıklayın"><td><span class="dr '+D[1]+'">'+D[0]+'</span></td><td class="nw">'+es(trT(o.karar_at))+'</td><td class="nw">'+es(KK[o.karar_kisi]||o.karar_kisi||"")+'</td>'
             +'<td>'+es(o.komb)+(o.stok_kodu?' <span style="color:#5a6b7d">'+es(o.stok_kodu)+'</span>':'')+'</td><td>'+es(o.tedarikci)+'</td><td>'+es(o.proje||"")+'</td>'
             +'<td class="nm">'+f2(o.m2)+'</td><td class="nm">'+f2(o.birim_eur)+'</td><td class="nm">'+f2(o.model_alis)+'</td>'
