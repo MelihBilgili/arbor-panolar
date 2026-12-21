@@ -1973,7 +1973,7 @@ async function ydSecAc(){ /* SOUM-261221-ARSIV-SECE2 (21.12.2026, Melih): «Proj
     L.filter(p=>p.bekleyen&&!T.some(x=>x.y===p)).forEach(p=>T.push({t:null,y:p,k:"hazirlandi"})); /* teklifi olmayan bekleyen proje */
     return T; };
   const metin=x=>nrmTxt([x.y?"#"+x.y.id:"",x.y?ydno(x.y.id):"",x.y&&x.y.blok,x.y&&x.y.proje,x.y&&x.y.musteri,x.y&&x.y.durum,(DURUM_L.find(d=>d[0]===x.k)||[])[1]].concat(x.t?["#"+x.t.id,x.t.proje,x.t.firma,x.t.ref,x.t.hazirlayan,x.t.par,x.t.olusturan_kisi,x.t.duzenleyen,x.t.dosya_adi]:[]).join(" "));
-  const sira=(a,b)=>{ const A=a.y?ydno(a.y.id):"~", B=b.y?ydno(b.y.id):"~"; return A.localeCompare(B,"tr",{numeric:true})||String((b.t||{}).olusturma||"").localeCompare(String((a.t||{}).olusturma||"")); };
+  const sira=(a,b)=>{ const A=a.y?ydno(a.y.id):"~", B=b.y?ydno(b.y.id):"~"; return A.localeCompare(B,"tr",{numeric:true})||String((a.t||{}).ref||"").localeCompare(String((b.t||{}).ref||""),"tr",{numeric:true})||String((b.t||{}).olusturma||"").localeCompare(String((a.t||{}).olusturma||"")); }; /* SOUM-261221-ARSIV-SIRA: grup → YD No → Ref */
   const satir=x=>{ const t=x.t, y=x.y, acik=y&&String(y.id)===String(ydId()); return '<tr'+(acik?' class="ydacik" title="Açık proje"':(y?' data-s="'+y.id+'"':' class="ydbag" title="YD satırına bağlı değil"'))+(t?' data-t="'+t.id+'"':'')+(t&&t.gecerli===false?' style="opacity:.55"':'')+'>'
     +'<td class="mini" style="white-space:nowrap">'+(y?(window.ARB_YDNO?ARB_YDNO.html(y.id):'#'+y.id):'—')+'</td>'
     +'<td class="ydref">'+(t?esc(t.ref||"")+' <span class="mini">#'+formNo(t)+'</span>'+(t.gecerli===false?' <span class="mini">(geçersiz)</span>':''):'')+'</td>'
