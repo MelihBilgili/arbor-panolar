@@ -228,7 +228,7 @@ Form Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, 
         <div class="s2"><label for="f_reno">Renovasyon</label><select id="f_reno"><option value="0">Hayır</option><option value="1">Evet</option></select></div>
         <div class="s2"><label for="f_disi">Duvar dışı montaj</label><select id="f_disi"><option value="0">Hayır</option><option value="1">Evet</option></select><div id="f_disi_uy" class="mini" style="color:#b00020;font-weight:bold;display:none">Eker eklendi mi?</div></div><!-- SOUM-ETUT -->
         <div class="s2"><label for="f_dep">Departman</label><input id="f_dep" inputmode="numeric" value="75"></div>
-        <div class="s2"><label for="f_petit">Ara nakliye</label><select id="f_petit"><option value="0">Hayır</option><option value="1">Evet</option></select></div>
+        <div class="s2"><label for="f_petit">Ara nakliye</label><select id="f_petit"><option value="0">Hayır</option><option value="1">Evet</option><option value="2">Opsiyon</option></select><!-- SOUM-261221-OKA-PETIT --></div>
         <div class="s2"><label for="f_kamyon">Kamyon sayısı</label><input id="f_kamyon" inputmode="numeric"></div>
       </div>
       <div class="g">
@@ -240,6 +240,7 @@ Form Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, 
       <div class="g">
         <div class="s5"><label>Prototip</label><div id="f_proto" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-PROTO-COK -->
         <div class="s5"><label>Örnek daire (Témoin)</label><div id="f_temoin" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-261125-MKB3B -->
+        <div class="s2"><label for="f_vitro_mod">Vitrophanie sunumu</label><select id="f_vitro_mod"><option value="op">Opsiyon (Option PV)</option><option value="ek">Ekstra malzeme</option></select></div><!-- SOUM-261221-OKA-VITRO -->
         <div class="s5"><label>Opsiyon: Vitrophanie</label><div id="f_vitro" style="max-height:110px;overflow:auto;border:1px solid #cdd6df;border-radius:6px;padding:3px 7px;background:#fff"><span class="mini">Yok</span></div></div><!-- SOUM-ETUT -->
       </div>
       <div class="g"><!-- SOUM-OPSIYON-SEC -->
@@ -587,6 +588,12 @@ async function cizimCerceve(R,b,olcek){ olcek=olcek||3;
   const V=gr(dik); if(V.length<2) return null; let xa=V[0][1]+1, xb=V[V.length-1][0]-1; if(xb-xa<30) return null;
   { const bos=k=>d[k]>235&&d[k+1]>235&&d[k+2]>235, x0=xa+3*olcek, x1=xb-3*olcek; let son=-1; for(let y=yb-3*olcek;y>ya;y--){ let dolu=0; for(let x=x0;x<x1;x++) if(!bos((y*W+x)*4)){ dolu=1; break; } if(dolu){ son=y; break; } } if(son>ya&&son+10*olcek<yb) yb=son+10*olcek; } /* SOUM-261211-MKB56-ALTBOS (Melike Başaran, form 610 poz 11, 21 … 181): stok tablosu sonraki sayfaya geçince çizim hücresinin alt çizgisi sayfa sonunda kalıyor, görsel sayfa boyu boşlukla küçülüyordu — alttaki boş satırlar kırpılır */
   const s=3; const g=kirmiziSinir(cv,[X+xa+s,Y+ya+s,X+xb-s,Y+yb-s],olcek); return kirp(cv,g[0],g[1],g[2]-g[0],g[3]-g[1]); }
+/* SOUM-261221-OKA-DENIZLIK (21.12.2026, Okan Altun; Melih onayı): Pencad ALU-PRF400 (Alü. Denizlik 1,8x400 mm) eklenen pozda görselin altındaki denizlik tamamen görünmez —
+   yükseklik ölçü çizgisinin (soldaki en uzun dikey kırmızı çizgi) alt ucundan biraz aşağıda kesilir */
+function denKirp(img){ return new Promise(res=>{ const im=new Image(); im.onload=()=>{ try{ const w=im.naturalWidth, h=im.naturalHeight, c=document.createElement("canvas"); c.width=w; c.height=h; const x=c.getContext("2d"); x.drawImage(im,0,0); const d=x.getImageData(0,0,w,h).data, kir=k=>d[k]>=170&&d[k]-d[k+1]>=50&&d[k]-d[k+2]>=40;
+    let en=0, alt=-1; for(let cx=0;cx<Math.round(w*0.3);cx++){ let n=0,son=-1; for(let y=0;y<h;y++) if(kir((y*w+cx)*4)){ n++; son=y; } if(n>en){ en=n; alt=son; } } /* ölçü yazısı çizgiyi böldüğü için: en çok kırmızı pikselli sütunun en alt kırmızı noktası */
+    if(en<h*0.4||alt<0){ res(img); return; } const yeni=Math.min(h,alt+Math.max(6,Math.round(h*0.03))); if(yeni>=h-4){ res(img); return; }
+    const q=document.createElement("canvas"); q.width=w; q.height=yeni; q.getContext("2d").drawImage(c,0,0,w,yeni,0,0,w,yeni); res({url:q.toDataURL("image/png"),w:w,h:yeni}); }catch(e){ res(img); } }; im.onerror=()=>res(img); im.src=img.url; }); }
 /* SOUM-KIRMIZI-REF (06.11.2026): kırmızı ölçü çizgileri referans — kırpma alanı tüm kırmızı çizgileri ve ölçü yazılarını içerecek kadar genişletilir */
 function kirmiziGenislet(cv,r,a,olcek){ const ax0=Math.max(0,Math.round(a[0])), ay0=Math.max(0,Math.round(a[1])), ax1=Math.min(cv.width,Math.round(a[2])), ay1=Math.min(cv.height,Math.round(a[3])), aw=ax1-ax0, ah=ay1-ay0; if(aw<5||ah<5) return r;
   const d=cv.getContext("2d").getImageData(ax0,ay0,aw,ah).data; let x0=1e9,y0=1e9,x1=-1,y1=-1;
@@ -1067,6 +1074,7 @@ function pozYorumla(p,dp){
   const A=p.A, ac=A["Açılım"]||"", acik=A["Açıklama"]||"", m=p.metin||"";
   const ozl={sove:/HUS-KNTR|SOVE/i.test(m),bAlu:/ALU-PRF/i.test(m),bBois:/FJ-AHS-|MD-AHS-\s*DEN/i.test(m)||/ahsap denizlik/.test(nrmTxt(m)) /* SOUM-AHS-DEN (04.11.2026): stok adında Ahşap Denizlik ya da MD-AHS-DEN de ahşap denizlik */ /* SOUM-PF-AD: kod iki satıra bölünebiliyor (FJ-AHS- / DEN…) */,menfez:/\bMNF-/.test(m),esik:/Eşik|337\.106/i.test(m),panjur:/Panjur/i.test(A["Panjur"]||"")?/var/i.test(A["Panjur"]):/-PJ-/.test(m),
     motor:/motor/i.test(m)&&/-PJ-|panjur/i.test(m)};
+  { const nm0=nrmTxt(m); ozl.gp=/geplast/.test(nm0)&&!/geplast butonlu panjur/.test(nm0); ozl.kum=/kumandali/.test(nm0); if(ozl.kum&&ozl.panjur) ozl.motor=true; } /* SOUM-261221-OKA-NOTES (21.12.2026, Okan Altun; Melih onayı): Geplast panjur → (coffre acoustique); kumandalı panjur → VR motorisé à télécommande */
   const iki=/\bFr\./.test(ac)||/Fransız|Çift Kanat/i.test(acik);
   const ob=/Çift Açılım/i.test(ac), of=/Tek Açılım/i.test(ac)&&!ob;
   const sabit=/Alt Sabit/i.test(acik);
@@ -1084,7 +1092,7 @@ function pozYorumla(p,dp){
   const cam=camBul(p), u=urunDeger(p.seri,cam);
   let facade=""; if(dp){ const ps=nrmTxt(dp.pose); facade=/^tunnel/.test(ps)?"Tunnel au nu intérieur":/applique int/.test(ps)?"App. Int.":/applique ext/.test(ps)?"App. Ext.":/feuillure/.test(ps)?"Feuillure":String(dp.pose).split("\n")[0].slice(0,28); }
   let pfTip=""; if(pf){ if(ozl.esik) pfTip="STD"; else { const dt=nrmTxt(dp?[dp.comp,dp.div,dp.pose,dp.rep].join(" "):""); pfTip=(ozl.bAlu||ozl.bBois)&&/balcon|terrasse|girondin/.test(dt)?"ACC":"SACC"; } }
-  return {no:p.no,noPdf:p.no,Lpdf:p.w,Hpdf:p.h/* SOUM-261127-MKB16-KORU */,dolgu:dolguBul(p)/* SOUM-261124-MKB7 */,profM:profMetre(p),pkKasa:profKK(p,"kasa"),pkKanat:profKK(p,"kanat") /* SOUM-261130-MKB22-KASAKANAT */,kod:kodAd(p.kod,pfTip),pfTip,kodPdf:p.kod,L:p.w,H:p.h,F:p.adet,seri:p.seri,brut:p.fiyat,facade,camPdf:A.Cam||"",camFr:camFr(A.Cam),camEn:camEn(A.Cam),rc:rcPoz(A) /* SOUM-261207-MKB52-NOTES (kural 1418) */,bina:"",acPdf:ac,acikPdf:acik,kodlar:(p.items||[]).map(i=>i.s),satine:/satin/i.test(A.Cam||""),ei:(m=>m?m[1].toUpperCase()+m[2]:"")(/\b(EI|EW|E)\s*-?\s*(30|60|90|120)\b/i.exec(A.Cam||"")) /* SOUM-261214-MKB57-YANGIN: EI30/EI60/EW30/E30/E60 cam metninden */,cam,
+  return {no:p.no,noPdf:p.no,Lpdf:p.w,Hpdf:p.h/* SOUM-261127-MKB16-KORU */,dolgu:dolguBul(p)/* SOUM-261124-MKB7 */,profM:profMetre(p),pkKasa:profKK(p,"kasa"),pkKanat:profKK(p,"kanat") /* SOUM-261130-MKB22-KASAKANAT */,kod:kodAd(p.kod,pfTip),pfTip,kodPdf:p.kod,L:p.w,H:p.h,F:p.adet,seri:p.seri,brut:p.fiyat,facade,camPdf:A.Cam||"",camFr:camFr(A.Cam),camEn:camEn(A.Cam),rc:rcPoz(A) /* SOUM-261207-MKB52-NOTES (kural 1418) */,bina:"",acPdf:ac,acikPdf:acik,kodlar:(p.items||[]).map(i=>i.s),mod:modCoz(p,ac)/* SOUM-261221-OKA-MODUL */,satine:/satin/i.test(A.Cam||""),ei:(m=>m?m[1].toUpperCase()+m[2]:"")(/\b(EI|EW|E)\s*-?\s*(30|60|90|120)\b/i.exec(A.Cam||"")) /* SOUM-261214-MKB57-YANGIN: EI30/EI60/EW30/E30/E60 cam metninden */,cam,
     ug:u.ug,rw:u.rw,rwAlt:u.rwAlt,uw:u.uw,sg:u.sg,tl:u.tl,rwc:u.rwc,notSat:sat,nf,ozl,ob,of,iki,pf,akustik,dp,bbox:p.bbox,cerceve:p.cerceve,agac:A["Ağaç Türü"]||""};
 }
 function dpEsle(pozlar,dpgf){
@@ -1128,7 +1136,7 @@ async function oku(){ if(!ydZorunlu()) return; /* SOUM-261203-YDZORUNLU */
     S.ekstra.forEach(e=>{ e.pozda=S.poz.some(p=>(p.kodlar||[]).includes(e.kod)); }); /* SOUM-EKSTRA-POZDA */
     S.ekstra.forEach(e=>{ e.tik=S.poz.map((p,i)=>ekstraPozda(e,p)?i:-1).filter(i=>i>=0); }); /* SOUM-EKSTRA-MOD: Pozlar tablosundaki tik varsayılanı */
     durum("Çizimler hazırlanıyor…");
-    for(const p of S.poz){ try{ p.img=(p.cerceve&&await cizimCerceve(R,p.cerceve,3))||await cizimAl(R,p.bbox,3); }catch(e){ p.img=null; } R._cv={}; } /* sayfa görüntüsü bellekten bırakılır */
+    for(const p of S.poz){ try{ p.img=(p.cerceve&&await cizimCerceve(R,p.cerceve,3))||await cizimAl(R,p.bbox,3); }catch(e){ p.img=null; } R._cv={}; try{ if(p.img&&(p.kodlar||[]).some(k=>/^ALU-PRF400/i.test(String(k).trim()))) p.img=await denKirp(p.img); }catch(e){} } /* SOUM-261221-OKA-DENIZLIK */ /* sayfa görüntüsü bellekten bırakılır */
     for(const p of S.poz){ try{ p.gs=p.img?await gorselSinif(p.img.url,{L:p.L,H:p.H}):null; }catch(e){ p.gs=null; } p.kanat=p.gs?p.gs.kanat:null; } /* SOUM-261113-GORSEL */
     const koruUy=pozKoru(eskiPoz,eskiEk); /* SOUM-261127-MKB16-KORU */
     await baslikDoldur(); if(alanFoto) koruAlan(alanFoto); /* SOUM-261211-KORU-SOR */
@@ -1379,7 +1387,8 @@ function ekCeviri(ad,en){ const n=nrmTxt(ad), r=(a,b)=>en?a:b;
   if(/\bepdm\b/.test(n)) return r("EPDM Membrane","EPDM Membrane"); /* SOUM-261208-OKA-ACIKLAMA (08.12.2026, Okan Altun; Melih onayı): EPDM Membran → EPDM Membrane */
   if(/\ba2p\b/.test(n)) return "A2P*"; /* SOUM-261130-MKB25-A2P (30.11.2026, Melike Başaran): Pencad «PV A2P* Kapı Kilit Sistemi» → formlarda «A2P*» */
   return ""; }
-function ekstraKisa(e,en){ const k=String(e.kod), n=nrmTxt(e.ad); { const c=ekKonAd(e,en,!en); if(c) return c; } /* SOUM-261120-MKB2-EK */ { const c=ekCeviri(e.ad,en); if(c) return c; }
+const zEkMi=e=>/^AR-EK/i.test(String(e.kod))&&/(^|\s)z\s?eker/.test(nrmTxt(e.ad)); /* SOUM-261221-OKA-ZEKER (21.12.2026, Okan Altun; Melih onayı): FR Pencad AR-EK Z Eker → «Equerre en Z (partie haute)» */
+function ekstraKisa(e,en){ const k=String(e.kod), n=nrmTxt(e.ad); if(!en&&zEkMi(e)) return "Equerre en Z (partie haute)"; /* SOUM-261221-OKA-ZEKER */ { const c=ekKonAd(e,en,!en); if(c) return c; } /* SOUM-261120-MKB2-EK */ { const c=ekCeviri(e.ad,en); if(c) return c; }
   if(/^AR-EK/i.test(k)||/eker/.test(n)) return en?"Continuous sill angle":"Equerre filante";
   if(/^Fa183/i.test(k)||/kisitlayici|limitor/.test(n)) return en?"Window restrictor":"Compas limiteur";
   if(/hoppe/.test(n)) return en?"Hoppe Amsterdam handle":"Poignée Hoppe Amsterdam";
@@ -1447,9 +1456,33 @@ function frGs(p,L){ const G=p.gs; if(!G||!G.tip||G.tip==="kapi"||!L||!L.length) 
 /* SOUM-261207-MKB52-NOTES (Notes kuralı 796, 07.12.2026): kapı pozlarına PF / Fenêtre yazılmaz → Porte (balkon kapısı hariç) */
 const kapiMi=p=>{ const a=nrmTxt(p.acPdf||""), tt=nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")); return !/balkon kapisi/.test(tt)&&(/kapi/.test(a)||!!(p.gs&&p.gs.tip==="kapi")); };
 /* SOUM-261214-MKB57-OBOF (14.12.2026, Melike Başaran): FR 1. satırda kanat tanımından sonra açılım yoksa (Porte ve görseli tanınmayan pozlar) Pencad açılımından: çift açılım → OB, tek açılım → OF */
-function frObOf(p,L){ if(!L||!L.length) return L; const s=String(L[0]), m=/\b(Porte|PF|Fenêtre)( cintrée)? (1 vantail|2 vantaux)(?! (?:OB|OF|Soufflet))/.exec(s); if(!m) return L;
-  const t=nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")), ac=/cift acilim|cevirmeli|tilt/.test(t)?"OB":/tek acilim|yana acilim|side hung/.test(t)?"OF":""; if(!ac) return L;
+function frObOf(p,L){ if(!L||!L.length) return L; const s=String(L[0]), m=/\b(Porte|PF|Fenêtre)( cintrée)? (1 vantail|2 vantaux)(?! (?:OB|OF|OA|[Ss]oufflet))/.exec(s); if(!m) return L;
+  const t=nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")), ac=/cift acilim|cevirmeli|tilt/.test(t)?"OB":/tek acilim|yana acilim|side hung/.test(t)?"OF":/vasistas/.test(t)&&!/giyotin/.test(t)?"soufflet"/* SOUM-261221-OKA-NOTES: Pencad vasistas → soufflet */:""; if(!ac) return L;
   return [s.replace(m[0],m[0]+" "+ac).replace(/ (OB|OF) \1\b/,' $1')].concat(L.slice(1)); }
+/* SOUM-261221-OKA-NOTES (21.12.2026, Okan Altun; Melih onayı; AN/AYO Notes gerekçeleri 1–8): Fransa Notes —
+   1 vasistas → «soufflet», 78t/78a (dışa açılım) → «soufflet ouverture vers l'extérieur»; 2 kapı → Porte (frPorte); 3 kapıda OF ya da OA (dışa açılım/78t/78a → OA, OB yazılmaz);
+   4 H < 1800 → PF değil Fenêtre; 5 modüllü (topal > 1) doğramada tüm topallar, açılır kanatla başlar («PF 1 vantail OF avec fenêtre 2 vantaux OF», aynı topallar «2 Fenêtres 1 vantail OF»);
+   6 Geplast → «VR … (coffre acoustique)»; 7 açılım eksiksiz (çift açılım OB, diğer açılır OF); 8 kumandalı → «VR motorisé à télécommande» */
+const casMi=p=>/^(78t|78a)/i.test(String(p.seri||""))||AILE(p.seri)==="CASEMENT";
+const disaMi=p=>casMi(p)||/disa acilim|disari acilim|outward/.test(nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")));
+/* SOUM-261221-OKA-MODUL: Pencad çizimindeki kanat numaraları (topal.kanat: 1.1, 1.2, 2.1 …) ve Açılım listesi (virgülle, numara sırasıyla) → topal başına açılır kanat sayısı/açılım */
+function modCoz(p,ac){ try{ const y1=p.cerceve&&p.cerceve.y1?p.cerceve.y1:1e9; const lb=[...new Set((p.items||[]).filter(i=>i._pg===p.page&&i.x<224&&i.y>p.ky&&i.y<y1&&/^[1-9]\.[1-9]$/.test(String(i.s).trim())).map(i=>String(i.s).trim()))].sort((a,b)=>parseFloat(a)-parseFloat(b));
+  const mj=[...new Set(lb.map(x=>x.split(".")[0]))]; if(mj.length<2) return null; const E=String(ac||"").split(",").map(x=>nrmTxt(x)).filter(Boolean); if(E.length!==lb.length) return {n:mj.length,L:null};
+  return {n:mj.length,L:mj.map(j=>{ const es=E.filter((e,i)=>lb[i].split(".")[0]===j), op=es.filter(e=>!/sabit|^yok$/.test(e)); return {k:op.length,ob:op.some(e=>/cift acilim|cevirmeli|tilt/.test(e)),vas:op.length>0&&op.every(e=>/vasistas/.test(e)&&!/giyotin/.test(e))}; })}; }catch(e){ return null; } }
+function frModul(p,s){ const M=p.mod; if(!M||!M.L||M.L.length<2) return s; const m=/\b(Porte|PF|Fenêtre)( cintrée)? (1 vantail|2 vantaux)(?: (?:OB|OF|OA|[Ss]oufflet))?/.exec(s); if(!m) return s;
+  const acM=x=>x.ob?"OB":x.vas?"soufflet":"OF", vn=k=>k>=2?k+" vantaux":"1 vantail", G=[]; M.L.filter(x=>x.k>0).forEach(x=>{ const k=x.k+"|"+acM(x), g=G.find(g=>g.k===k); if(g) g.n++; else G.push({k,x,n:1}); }); if(!G.length) return s;
+  const cog=(t,n)=>n>1?n+" "+({Fenêtre:"Fenêtres",fenêtre:"fenêtres",Porte:"Portes"}[t]||t):t;
+  const P=G.map((g,i)=>cog(i===0?m[1]:"fenêtre",g.n)+(i===0&&m[2]?m[2]:"")+" "+vn(g.x.k)+" "+acM(g.x)); const head=P[0]+(P.length>1?" avec "+P.slice(1).join(" et "):"");
+  let t=s.replace(m[0],head); if(P.length>1) t=t.replace(head+" avec ",head+" et "); return t; }
+function frOka(p,L){ if(!L||!L.length) return L; let s=frModul(p,String(L[0])); const kapi=kapiMi(p), o=p.ozl||{};
+  s=s.replace(/\bSoufflet\b/g,"soufflet");
+  if(!kapi&&+p.H>0&&+p.H<1800) s=s.replace(/\. (\d+ )?PF\b/,(x,n)=>". "+(n?n+"Fenêtres":"Fenêtre"));
+  if(kapi){ const a=disaMi(p)?"OA":"OF"; s=s.replace(/\b(\d+ )?(Portes?)( cintrées?)? (\d+ vantaux|1 vantail)(?: (?:OB|OF|OA|soufflet))?/,(x,n,t,c,v)=>(n||"")+t+(c||"")+" "+v+" "+a); }
+  if(disaMi(p)&&!/ouverture vers l'extérieur/.test(s)) s=s.replace(/\bsoufflet\b(?! bas)/,"soufflet ouverture vers l'extérieur");
+  s=s.replace(/\b(Fenêtres?|PF)( cintrées?)? (\d+ vantaux|1 vantail)(?! (?:OB|OF|OA|soufflet))(?=[ .,]|$)/g,x=>x+" "+(p.nf&&p.nf.ob?"OB":"OF"));
+  if(o.kum) s=s.replace(/\bVR Motorisé(?! Filaire)/,"VR motorisé à télécommande");
+  if((o.gp||/coffre acoustique/i.test(s))&&/\bVR (?:motorisé à télécommande|Motorisé Filaire|Motorisé|Manuel)/.test(s)){ s=s.replace(/\.?\s*\((?:c|C)offre acoustique\)/g,"").replace(/\b(VR (?:motorisé à télécommande|Motorisé Filaire|Motorisé|Manuel))/,"$1 (coffre acoustique)"); if(!/[.]$/.test(s.trim())) s=s.trim()+"."; }
+  return [s].concat(L.slice(1)); }
 function frPorte(p,L){ if(!L||!L.length||!kapiMi(p)) return L; const s=String(L[0]).replace(/\. (PF|Fenêtre)( cintrée)?(?=[\s.,]|$)/,(x,a,c)=>". Porte"+(c||"")); return s===L[0]?L:[s].concat(L.slice(1)); }
 /* SOUM-261207-MKB52-NOTES (Notes kuralı 1001): iç ve dış renk farklıysa İngilizce notta «Different internal and external colours finish» — Proje Notu RAL kodu + Pencad renk alanları */
 const renkFarkli=p=>{ const pr=(document.getElementById("pn_ral")||{}).value||""; const t=String(pr+" | "+((p.nf&&p.nf.renk)||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/[^a-z0-9\/,;|]+/g," ");
@@ -1460,7 +1493,7 @@ const renkFarkli=p=>{ const pr=(document.getElementById("pn_ral")||{}).value||""
 const mKanal=p=>{ if(!p||(p.ozl&&p.ozl.menfez)) return false; const n=nrmTxt(p.metin||""); return /menfez kanali acilacak/.test(n)&&!/yalnizca menfez kanali/.test(n); };
 /* SOUM-261216-MKB59-PANEL (16.12.2026, Melike Başaran): panel / ızgara bilgisi ayrı sütunda değil Notes'un sonunda; elle yazılmış Notes'a (eski kayıtlar) bir kez eklenir (p.panN) */
 function notMetin(p){ const t=String(notMetin0(p)||''), pn=String(panMetin(p)||'').split("\n").map(x=>x.trim()).filter(x=>x&&!t.includes(x)).join("\n"); if(p.notElle!=null&&p.panN){ return t; } p.panN=1; if(!pn) return t; const y=t?t+"\n"+pn:pn; if(p.notElle!=null) p.notElle=y; return y; }
-function notMetin0(p){ if(p.notElle!=null) return $("f_mont").value==="1"?p.notElle:String(p.notElle).replace(/Mortaise entrée d'air \+ Pose/g,"Mortaise entrée d'air").replace(/Trickle vent slot \+ fitting/g,"Trickle vent slot"); /* SOUM-261218-AO-POSE2 (18.12.2026, Ayşenur Özdemir): elle düzeltilmiş/kayıtlı Notes'ta da montaj hariçse «+ Pose» / «+ fitting» yazılmaz */ if(DIL()==="en"&&p.nf) return notEn(p); const mt=$("f_mont").value==="1"?"Mortaise entrée d'air + Pose":"Mortaise entrée d'air"; const LF=frObOf(p,frPorte(p,frPf(p,frDen(p,frGs(p,p.notSat))))).map(x=>x==="MORTAISE"?mt:x).concat(mKanal(p)?[mt]:[]) /* SOUM-261218-AO-POSE */.concat(notEk(p,false)); /* SOUM-261207-MKB51-MENFEZ */ return frSon(p,LF.some(x=>/seuil/i.test(x))?LF.filter(x=>!DEN_FR.test(x)):LF).join("\n"); } /* SOUM-261125-MKB8 */ /* SOUM-261214-MKB57-NOTES */
+function notMetin0(p){ if(p.notElle!=null) return $("f_mont").value==="1"?p.notElle:String(p.notElle).replace(/Mortaise entrée d'air \+ Pose/g,"Mortaise entrée d'air").replace(/Trickle vent slot \+ fitting/g,"Trickle vent slot"); /* SOUM-261218-AO-POSE2 (18.12.2026, Ayşenur Özdemir): elle düzeltilmiş/kayıtlı Notes'ta da montaj hariçse «+ Pose» / «+ fitting» yazılmaz */ if(DIL()==="en"&&p.nf) return notEn(p); const mt=$("f_mont").value==="1"?"Mortaise entrée d'air + Pose":"Mortaise entrée d'air"; const LF=frOka(p,frObOf(p,frPorte(p,frPf(p,frDen(p,frGs(p,p.notSat)))))).map(x=>x==="MORTAISE"?mt:x).concat(mKanal(p)?[mt]:[]) /* SOUM-261218-AO-POSE */.concat(notEk(p,false)); /* SOUM-261207-MKB51-MENFEZ */ return frSon(p,LF.some(x=>/seuil/i.test(x))?LF.filter(x=>!DEN_FR.test(x)):LF).join("\n"); } /* SOUM-261125-MKB8 */ /* SOUM-261214-MKB57-NOTES */
 const FACADE_EN={"Tunnel au nu intérieur":"In reveal, flush inside","App. Int.":"Internal face fix","App. Ext.":"External face fix","Feuillure":"Rebate"};
 /* SOUM-261209-MKB54-UK (09.12.2026, Melike Başaran): İngilizce teklifte (Excel, PDF, Price Offer) müşteri yetkilisinin başındaki «M.» yazılmaz; önce şirket, sonra yetkili */
 const musSira=()=>{ const i=String($("f_ilgili").value||"").trim(), f=String($("f_firma").value||"").trim(); return EN()?[f,i.replace(/^(?:M|Mr|Mme|Mrs|Ms)\.?\s+/,"")]:[i,f]; };
@@ -1512,7 +1545,7 @@ function hesapla(){
   /* SOUM-EKSTRA-MOD (12.11.2026, Melike Başaran): her ekstra için Birim fiyat (pozun notu + brüt poz fiyatı) · Ekstra malzeme (Delivered to site üstünde satır, toplama girer) · Opsiyon (Total Delivered to Site altında) */
   const ekT=e=>({e,ad:ekstraAd(e),tutar:eTut(e)*X2*(+e.carpan||1)*K}); /* SOUM-261113-ADET */
   const ekL=S.ekstra.filter(e=>e.mod==="ekstra").map(e=>{ const x=ekT(e); x.ad=x.ad /* SOUM-261119-OPTYOK (19.11.2026, Melike Başaran): Ekstra malzeme satırında "Option" öneki yok */; return x; }), ekO=S.ekstra.filter(e=>e.mod==="opsiyon").map(ekT);
-  const vitTut=vitMl*35*K, vitDahil=vitTut>0; /* SOUM-ETUT: Vitrophanie Total Delivered to Site altında opsiyon */
+  const vitTut=vitMl*35*K, vitEk=vitTut>0&&($("f_vitro_mod")||{}).value==="ek", vitDahil=vitTut>0&&!vitEk; /* SOUM-261221-OKA-VITRO (21.12.2026, Okan Altun; Melih onayı): Vitrophanie istenirse Ekstra malzeme (toplama girer), yoksa Option PV */ const petitOp=$("f_petit").value==="2"; /* SOUM-261221-OKA-PETIT: Livraison en petit porteur opsiyon olarak */ /* SOUM-ETUT: Vitrophanie Total Delivered to Site altında opsiyon */
   /* prototip */
   const hazL=(sec,carp,tip)=>sec.map(i=>{ const p=S.poz[i]; const pm2=p.L*p.H/1e6; const pay=m2?pm2/m2:0; /* SOUM-PROTO-COK (05.11.2026, Melike Başaran): birden fazla prototip, toplamı hesaba */
     const birimEk=S.ekstra.filter(e=>ekPD(e,tip,i)).reduce((a,e)=>{ const adetPoz=ekerMi(e)?(ekstraPozAdet(e,p)||p.L/1000)*ekAg(e,i):ekstraPozAdet(e,p)||(ekCarpanMi(e)?ekAg(e,i):(mtMi(e)||ekerMi(e)||kapamaMi(e))?p.L/1000:1); return a+(adetPoz?eBF(e)*X2*(+e.carpan||1)*K*adetPoz:0); },0); /* SOUM-261120-MKB2-PROTO (20.11.2026, Melike Başaran): prototip seçilince her ekstra malzeme için "birim fiyata dahil" sorusu; Evet → ürün başına adet × Pencad birim fiyatı prototip fiyatına */
@@ -1523,7 +1556,7 @@ function hesapla(){
   const temoin=temL.length?{L:temL,tutar:temL.reduce((a,x)=>a+x.tutar,0)}:null;
   /* SOUM-PRORATA (27.10.2026, Melih): Insertion süresi (saat) varsayılanı = (Livré sur chantier (insertion hariç, €) × 0,3 × 0,1) / 35,5, 0,1 saate yuvarlanır, elle değiştirilebilir;
      Insertion tutarı = süre × 35,5 €/saat (İngilizcede × kur), toplamın içinde; Prorata = oran × Livré sur chantier, ayrı satır */
-  const taban=HT+(montDahil?pose:0)+(petit?transport:0)+(proto?proto.tutar:0)+(temoin?temoin.tutar:0)+ekL.reduce((a,x)=>a+x.tutar,0);
+  const taban=HT+(montDahil?pose:0)+(petit?transport:0)+(proto?proto.tutar:0)+(temoin?temoin.tutar:0)+ekL.reduce((a,x)=>a+x.tutar,0)+(vitEk?vitTut:0)/* SOUM-261221-OKA-VITRO */;
   const se=$("f_ins_sure"); S.insOto=OI?OI.insOto:Math.round(taban/K*0.3*0.1/35.5*10)/10; /* SOUM-261207-ONAY-REMISE */ /* SOUM-FIYAT-ONAY */ if(!se.dataset.elle) se.value=frN(S.insOto,1);
   const insS=+String(se.value||"").replace(",",".")||0, ins=n2(insS*35.5*K), insAd=tt("Heures d'insertion ("+frN(insS,1).replace(/,0$/,"")+" h)","Insertion hours ("+dN(insS,1).replace(/\.0$/,"")+" h)");
   $("f_ins_tut").value=ins?fP(ins):"";
@@ -1539,14 +1572,14 @@ function hesapla(){
   const mv=S.of&&S.pdfTop!=null&&S.of.top!=null?((S.pdfTop-S.ekstraTop)-(S.of.top-S.of.ekstra))*X2*2*K:null;
   const brutPozE=S.poz.reduce((a,p)=>a+(p.brutE||0)*(p.F||0),0);
   const agacOp=S.agacOp&&S.agacOp.top!=null&&S.pdfTop!=null?{tutar:(S.agacOp.top-S.pdfTop)*X2*K,agac:S.agacOp.agac}:null; /* SOUM-261211-MKB56-AGAC (11.12.2026, Melike Başaran): ağaç farkı opsiyonu = (seçenek raporu TOPLAM − ana rapor TOPLAM) × iskonto */
-  H={agacOp,indOto,opIns,ara,tdYok,brutPozE,ekO,K,X2,ins,insAd,insS,ind,adm,genel,pror,HT,m2,adet,vitMl,vitTut,vitDahil,pose,birim,mf,montDahil,kamyon,transport,petit,ekL,proto,temoin,toplam,obAdet,mv,brut,brutPoz,uzak,dep};
+  H={agacOp,indOto,opIns,ara,tdYok,brutPozE,ekO,K,X2,ins,insAd,insS,ind,adm,genel,pror,HT,m2,adet,vitMl,vitTut,vitDahil,vitEk,petitOp,pose,birim,mf,montDahil,kamyon,transport,petit,ekL,proto,temoin,toplam,obAdet,mv,brut,brutPoz,uzak,dep};
   if(OI){ H.X2=X2o; H.onayRemise=1; } /* SOUM-261207-ONAY-REMISE: arşiv/talep/Excel onaylı çarpanı görür */
   if(!S.iskSessiz){ ozetCiz(); iskUI(); } /* SOUM-ISK-ONAY: maktu indirim → iskonto hesabında sessiz */
 }
 const prorAd=h=>tt("Prorata ("+frN(h.pror.oran,2).replace(/,00$/,"")+" %)","Prorata ("+dN(h.pror.oran,2).replace(/\.00$/,"")+"%)");
 function revGoster(){ const w=$("w_pn_rev"); if(w) w.style.display=$("f_revize").value==="1"?"":"none"; const r=$("w_revnot"); if(r) r.style.display=$("f_revize").value==="1"?"":"none"; }
 function ekstraAd(e){ const k=String(e.kod), n=nrmTxt(e.ad), en=DIL()==="en";
-  if(/^AR-EK/i.test(k)||/eker/.test(n)){ const ml=/alt boy/.test(n)?(eMik(e)||e.miktar||0):S.poz.filter(p=>p.ozl.bAlu&&!p.pf).reduce((a,p)=>a+p.L/1000*(p.F||0),0); /* SOUM-261120-ALTBOY (20.11.2026, Melike Başaran): Alt boy eker → Pencad ekstra malzemelerindeki toplam metretül */ return en?"Extra: continuous sill angle ("+dN(ml||e.miktar,2)+" lm)":"PV Equerre filante ("+frN(ml||e.miktar,2)+" ml)"; }
+  if(/^AR-EK/i.test(k)||/eker/.test(n)){ const ml=/alt boy/.test(n)?(eMik(e)||e.miktar||0):S.poz.filter(p=>p.ozl.bAlu&&!p.pf).reduce((a,p)=>a+p.L/1000*(p.F||0),0); /* SOUM-261120-ALTBOY (20.11.2026, Melike Başaran): Alt boy eker → Pencad ekstra malzemelerindeki toplam metretül */ return en?"Extra: continuous sill angle ("+dN(ml||e.miktar,2)+" lm)":zEkMi(e)?"PV Equerre en Z (partie haute) ("+frN(ml||e.miktar,2)+" ml)"/* SOUM-261221-OKA-ZEKER */:"PV Equerre filante ("+frN(ml||e.miktar,2)+" ml)"; }
   const mk=eMik(e); /* SOUM-261113-ADET */
   if(/^Fa183/i.test(k)||/kisitlayici|limitor/.test(n)) return en?"Extra: window restrictors ("+dN(mk,0)+" u)":"PV Compas limiteur ("+fN(mk,0)+"-u)";
   if(/hoppe/.test(n)&&!/kilitli/.test(n)) return en?"Extra: Hoppe Amsterdam handles ("+dN(mk,0)+" u)":"PV Poignée Hoppe Amsterdam ("+fN(mk,0)+"-u)";
@@ -1584,8 +1617,9 @@ function ozetCiz(){
   const hzSat=(o,tip,fr,en,c)=>{ if(!o) return; const L=o.L, n=L.length; sat.push([tt(fr+" — "+L.map(x=>x.p.kod).join(" + ")+" ("+n+"-u)",en+" — "+L.map(x=>refAd(x.p)).join(" + ")+" ("+n+" u)"),o.tutar,L.map(x=>x.p.kod+": (birim fiyat "+fP(n2(x.p.Q))+" + "+fN(x.pay*100,2)+"% × (pose"+(h.montDahil?"":" yok")+" + transport "+fP(h.transport)+") = "+fP(x.tp)+(x.birimEk?" + aksesuar "+fP(x.birimEk):"")+") × "+c).join(" · "),tip,{p:L[0].p,L,n,fr,en}]); };
   hzSat(h.proto,"proto","PV Prototype + Transport + Pose","Mock-up + transport + installation","1,5"); /* SOUM-PROTO-COK + SOUM-261125-MKB3B: birden fazla prototip tek satır (birim fiyatlar toplanır) */
   hzSat(h.temoin,"temoin","Logement témoin + Transport + Pose","Show apartment + transport + installation","2"); /* SOUM-261125-MKB3B */
+  if(h.vitEk) sat.push([tt("PV Vitrophanie ("+frN(h.vitMl,2)+" ml)","Extra: glazing manifestation ("+dN(h.vitMl,2)+" lm)"),h.vitTut,"2 × L × adet × 35 €/ml (seçili pozlar)"+kx+" (Ekstra malzeme)"]); /* SOUM-261221-OKA-VITRO */
   h.ekL.forEach(x=>sat.push([x.ad,x.tutar,fE(x.e.tutar)+" × "+frN(h.X2,2)+(+x.e.carpan!==1?" × "+x.e.carpan:"")+kx+" (Pencad ekstra, Ekstra malzeme)"])); /* SOUM-EKSTRA-MOD: Delivered to site'ın hemen üstünde */
-  const op=[]; if(h.agacOp) op.push([agacOpAd()/* SOUM-261218-MKB61-AGAC */||tt((()=>{ const sy={}; S.poz.forEach(p=>{ const x=String(p.agac||"").trim(); if(x) sy[x]=(sy[x]||0)+(+p.F||1); }); const ana=Object.keys(sy).sort((x,y)=>sy[y]-sy[x])[0]||""; return ana&&agacFr(ana)===agacFr(h.agacOp.agac)?"Option "+agacOpDosya()/* SOUM-261218-MKB61-AGAC: ağaç aynıysa (panjur vb.) rapor adından öneri */:ana?"Option Passage "+agacFr(ana)+" à "+agacFr(h.agacOp.agac):"Option "+agacFr(h.agacOp.agac); })() /* SOUM-261211-AGAC-PASSAGE (11.12.2026, Melih): FR «Option PV Passage <ana ağaç> à <opsiyon ağacı>»; EN aynı */,agacAyni()?"Option "+agacOpDosya():"Option "+agacEn3(h.agacOp.agac)),h.agacOp.tutar,"(ağaç farkı raporu TOPLAM − Pencad TOPLAM) × "+frN(h.X2,2)+kx,"agac"]); /* SOUM-261211-MKB56-AGAC: Toplam'ın hemen altında */ if(h.vitDahil) op.push([tt("Option PV Vitrophanie ("+frN(h.vitMl,2)+" ml)","Option: glazing manifestation ("+dN(h.vitMl,2)+" lm)"),h.vitTut,"2 × L × adet × 35 €/ml (seçili pozlar)"+kx,"vitro"]); /* SOUM-ETUT: Insertion toplamda (Prorata altında); Vitrophanie opsiyon */
+  const op=[]; if(h.agacOp) op.push([agacOpAd()/* SOUM-261218-MKB61-AGAC */||tt((()=>{ const sy={}; S.poz.forEach(p=>{ const x=String(p.agac||"").trim(); if(x) sy[x]=(sy[x]||0)+(+p.F||1); }); const ana=Object.keys(sy).sort((x,y)=>sy[y]-sy[x])[0]||""; return ana&&agacFr(ana)===agacFr(h.agacOp.agac)?"Option "+agacOpDosya()/* SOUM-261218-MKB61-AGAC: ağaç aynıysa (panjur vb.) rapor adından öneri */:ana?"Option Passage "+agacFr(ana)+" à "+agacFr(h.agacOp.agac):"Option "+agacFr(h.agacOp.agac); })() /* SOUM-261211-AGAC-PASSAGE (11.12.2026, Melih): FR «Option PV Passage <ana ağaç> à <opsiyon ağacı>»; EN aynı */,agacAyni()?"Option "+agacOpDosya():"Option "+agacEn3(h.agacOp.agac)),h.agacOp.tutar,"(ağaç farkı raporu TOPLAM − Pencad TOPLAM) × "+frN(h.X2,2)+kx,"agac"]); /* SOUM-261211-MKB56-AGAC: Toplam'ın hemen altında */ if(h.petitOp) op.push([tt("Option Livraison en petit porteur","Option: delivery by small truck"),h.transport,h.kamyon+" kamyon × 2 × 1.000 €"+kx,"petit"]); /* SOUM-261221-OKA-PETIT */ if(h.vitDahil) op.push([tt("Option PV Vitrophanie ("+frN(h.vitMl,2)+" ml)","Option: glazing manifestation ("+dN(h.vitMl,2)+" lm)"),h.vitTut,"2 × L × adet × 35 €/ml (seçili pozlar)"+kx,"vitro"]); /* SOUM-ETUT: Insertion toplamda (Prorata altında); Vitrophanie opsiyon */
   { const ct=h.HT*0.02, cE=ct/(h.K||1), cn=cE<=5000?10:cE<=10000?20:30; /* SOUM-EKSTRA-MOD: kırık cam adedi tutara göre (≤5.000 € 10, ≤10.000 € 20, üstü 30) */
     op.push([tt("Option Remplacement vitrage cassé sur chantier ("+cn+" vitrages)","Option: replacement of broken glazing on site ("+cn+" units)"),ct,"HT × %2 · "+cn+" cam (≤5.000 € 10, ≤10.000 € 20, üstü 30)","cam"]); }
   (h.ekO||[]).forEach(x=>op.push([tt("Option "+x.ad,x.ad.replace(/^Extra:/,"Option:")),x.tutar,fE(x.e.tutar)+" × "+frN(h.X2,2)+(+x.e.carpan!==1?" × "+x.e.carpan:"")+kx+" (Pencad ekstra, Opsiyon)","ek"]));
@@ -2114,7 +2148,7 @@ async function nkGonder(sessiz){ const t=$("nk_metin"), d=$("nk_durum"); if(!t) 
 if($("nk_gonder")) $("nk_gonder").onclick=()=>nkGonder(false);
 if($("ng_nk")) $("ng_nk").addEventListener("paste",e=>ngYapistir("nk",e)); if($("nk_metin")) $("nk_metin").addEventListener("paste",e=>ngYapistir("nk",e)); /* SOUM-261130-MKB19-NKGORSEL */
 function enGoster(){ const en=EN(), a=$("enAlan"), dn=$("f_k_den"); try{ dipCiz(); }catch(_e){} /* SOUM-261221-MKB62-DIP: dil değişince dipnot etiketleri */ a.style.display=""; [...new Set([...a.children,($("f_kur")||{}).parentElement,($("f_pas")||{}).parentElement].filter(Boolean))].forEach(c=>{ /* SOUM-261218-TICARI-TEKNIK: Kur ve PAS 24 Ticari/Teknik bölümlerde */ c.style.display=((en&&(GBP()||!c.contains($("f_kur"))))||c.contains(dn))?"":"none"; }); /* SOUM-PARA-ULKE: EUR'lu İngilizce teklifte kur alanı yok */ } /* SOUM-261113-DEN (13.11.2026, Melike Başaran): Denizlik seçimi Fransızcada da görünür */
-["f_dil","f_bolge","f_sinif","f_reno","f_mont","f_disi","f_dep","f_petit","f_proto","f_temoin","f_vitro","f_k_den","f_k_pervaz","f_k_sove","f_pas","f_op_ins","f_op_cam","f_op_mv","f_op_pmr","f_op_cage","f_op_manitou","f_op_grue"].forEach(id=>$(id).onchange=()=>{ if(id==="f_dil") enGoster(); if(id==="f_dil"||id==="f_mont"){ prorOto(); camOpKilit(); } /* SOUM-261218-MKB61 */ hesapla(); if(id==="f_proto"||id==="f_temoin"||id==="f_bolge") notDoldur(); if(id==="f_disi"&&$("f_disi").value==="1") alert("Duvar dışı montaj seçildi — Eker eklendi mi?"); /* SOUM-ETUT */ });
+["f_dil","f_bolge","f_sinif","f_reno","f_mont","f_disi","f_dep","f_petit","f_proto","f_temoin","f_vitro","f_vitro_mod","f_k_den","f_k_pervaz","f_k_sove","f_pas","f_op_ins","f_op_cam","f_op_mv","f_op_pmr","f_op_cage","f_op_manitou","f_op_grue"].forEach(id=>$(id).onchange=()=>{ if(id==="f_dil") enGoster(); if(id==="f_dil"||id==="f_mont"){ prorOto(); camOpKilit(); } /* SOUM-261218-MKB61 */ hesapla(); if(id==="f_proto"||id==="f_temoin"||id==="f_bolge") notDoldur(); if(id==="f_disi"&&$("f_disi").value==="1") alert("Duvar dışı montaj seçildi — Eker eklendi mi?"); /* SOUM-ETUT */ });
 $("f_revize").onchange=()=>{ revGoster(); pozCiz(); hesapla(); butonDurum(); }; /* SOUM-261130-MKB19 */ $("f_revnot").oninput=revNotYaz; /* SOUM-REVIZE-ARSIV */
 $("f_ins_sure").oninput=()=>{ $("f_ins_sure").dataset.elle=1; hesapla(); }; $("f_insSifirla").onclick=e=>{ e.preventDefault(); delete $("f_ins_sure").dataset.elle; hesapla(); };
 $("f_pror").oninput=()=>{ $("f_pror").dataset.elle=1; /* SOUM-261218-MKB61-PROR */ hesapla(); notDoldur(); };
@@ -3296,7 +3330,7 @@ hesapla=(function(f){ return function(){ const r=f.apply(this,arguments); try{ i
    Prorata yalnız buradaki alanlardan gelir (kfForm). Montaj: «Montaj tipi» (Teknik) + «Montajı biz yapıyoruz» (Ticari, pn_montbiz) → f_mont/f_disi.
    Söve, Kaplama/Pervaz, Denizlik ve Prototip ayrıntılı seçimle (iç/dış, alu/ahşap/iç, prototip pozları) Var/Yok'un yerine geçer; seçimler gizli f_k_* / f_proto
    kutularını sürer, Proje Notu değeri (pn_*) seçimden yazılır. Claude değeri gelirse seçime bir kez işlenir; Claude değeri salt-okunurken pn_* üzerine yazılmaz. */
-const TT_TIC=[["f_madres","f_ref","f_tarih","f_revize","w_revnot"],["f_par","f_haz","f_dil","f_bolge","f_sinif","f_kat"],["f_uretim","f_dep","f_petit","f_kamyon","f_ins_sure","f_ins_tut","f_kur"],["f_temoin","f_vitro"],["f_op_ins","f_op_cam","f_op_mv","f_op_pmr","f_op_cage","f_op_manitou","f_op_grue"]];
+const TT_TIC=[["f_madres","f_ref","f_tarih","f_revize","w_revnot"],["f_par","f_haz","f_dil","f_bolge","f_sinif","f_kat"],["f_uretim","f_dep","f_petit","f_kamyon","f_ins_sure","f_ins_tut","f_kur"],["f_temoin","f_vitro","f_vitro_mod"],["f_op_ins","f_op_cam","f_op_mv","f_op_pmr","f_op_cage","f_op_manitou","f_op_grue"]];
 const TT_TIC_EK=["f_kat_h","f_kur_h"], TT_TEK=[["f_pas"]];
 S.ttDer={}; S.ttEsle={};
 const ttW=id=>{ const e=$(id); if(!e) return null; if(id==="w_revnot") return e; return e.closest(".s2,.s4,.s5,.s6,.s8")||e.parentElement; };
