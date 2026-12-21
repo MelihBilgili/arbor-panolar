@@ -1505,7 +1505,7 @@ const ppct=s=>{ const m=String(s||"").replace(",",".").match(/-?\d+(\.\d+)?/); r
 function par(k,def){ const r=S.par[k]; if(!r) return def; return ppct($("f_bolge").value==="fr"?r.fransa_deger:r.diger_deger); }
 function pick(arr,x){ for(const [lim,v] of arr){ if(x<=lim) return v; } return arr[arr.length-1][1]; }
 let H={};
-function ekKademeCarpan(e){ const m=+e.miktar||0, b=e.fiyat!=null&&+e.fiyat>0?+e.fiyat:(m?(+e.tutar||0)/m:0); if(!(b>0)) return 3; if(b>=1000) return 1.5; return Math.round((3-1.5*b/1000)*100)/100; } /* SOUM-261221-EK-CARPAN-KADEME */
+function ekKademeCarpan(e){ const m=+e.miktar||0, b=e.fiyat!=null&&+e.fiyat>0?+e.fiyat:(m?(+e.tutar||0)/m:0); if(!(b>0)) return 2.5; if(b>=1000) return 1.5; return Math.round((2.5-1*b/1000)*100)/100; } /* SOUM-261221-EK-CARPAN-KADEME2: 2,5'ten başlar */ /* SOUM-261221-EK-CARPAN-KADEME */
 function hesapla(){
   if(!S.poz.length) return; (S.ekstra||[]).forEach(kapamaAd); /* SOUM-261118-DUZ */ sinifZorla(); dilBolgeZorla(); /* SOUM-FIYAT-ONAY */ /* SOUM-DILBOLGE-ZORLA */ (S.ekstra||[]).forEach(e=>{ e.carpan=ekKademeCarpan(e); }); /* SOUM-261221-EK-CARPAN-KADEME (21.12.2026, MKB sorusu, Melih kararı): ekstra malzeme çarpanı birim Pencad satış fiyatına göre — 0 €'da 3, 1000 €'ya kadar doğrusal azalarak 1,5; 1000 € ve üstü 1,5 (eski sabit 2,5 yerine; kayıtlı formlarda da) */
   const fr=$("f_bolge").value==="fr";
@@ -1998,7 +1998,7 @@ async function ydSecAc(){ /* SOUM-261221-ARSIV-SECE2 (21.12.2026, Melih): «Proj
     Lel.querySelectorAll("tr[data-s]").forEach(b=>b.onclick=()=>{ const y=L.find(r=>String(r.id)===b.dataset.s); if(!y) return; kap(); if(ydId()&&String(ydId())!==String(y.id)) projeGec(y); else if(document.body.classList.contains("prjsiz")) projeAc(y.id); else ydSecili(y); });
     Lel.querySelectorAll("tr[data-t]").forEach(tr=>tr.oncontextmenu=e=>{ e.preventDefault(); menKap(); const t=ARSIV.find(x=>String(x.id)===tr.dataset.t); if(!t) return; const k=durumKat(t);
       const it=(at,ad,st)=>'<button type="button" '+at+'="'+t.id+'" style="display:block;width:100%;text-align:left;border:0;background:none;padding:6px 14px;cursor:pointer;font:inherit;'+(st||'')+'">'+ad+'</button>';
-      let h='<div class="mini" style="padding:4px 14px 6px;border-bottom:1px solid #e6ecf2">#'+formNo(t)+' · '+esc(t.ref||t.proje||"")+'</div>'+it("data-af","Formu aç")+(t.depo_yolu&&!xlYasakMi()?it("data-ai","Excel indir"):'')+it("data-akl","⧉ Klonla (başka müşteri için kopya)");
+      let h='<div class="mini" style="padding:4px 14px 6px;border-bottom:1px solid #e6ecf2">#'+formNo(t)+' · '+esc(t.ref||t.proje||"")+'</div>'+""+/* SOUM-261221-SAGTIK-FORMAC-YOK */(t.depo_yolu&&!xlYasakMi()?it("data-ai","Excel indir"):'')+it("data-akl","⧉ Klonla (başka müşteri için kopya)");
       if(k==="kontrol"&&kontrolYetki()) h+=it("data-ake","Kontrol edildi","color:#2d7fc1;font-weight:700");
       if(k==="yonetim") h+=ayoMi()?it("data-ayo","Yönetim onayı ver","color:#8e44ad;font-weight:700"):'<div class="mini" style="padding:6px 14px">'+YONETIM_AD+' onayı bekleniyor</div>';
       if(hazirlayanMi(t)) h+=it("data-agc",t.gecerli===false?"Geçerliye al":"✕ Geçersiz yap")+(t.gecerli===false?it("data-asil","✕ Arşivden tamamen kaldır","color:#c0392b;font-weight:700"):'');
@@ -3390,7 +3390,7 @@ const TT_SPAN={pn_proje:3,pn_padres:3,pn_musteri:3,pn_firma:2,pn_bina:2,pn_prora
 function ttSiki(inl,tic){ const b=tic.closest('[data-bol="ticari"]'); if(!b) return;
   b.querySelectorAll("[data-kf]").forEach(e=>{ const l=e.closest("label"); if(l&&!l.dataset.tts) l.dataset.tts=String(TT_SPAN[e.dataset.kf]||2); });
   TT_TIC.flat().forEach(id=>{ const w=ttW(id); if(!w) return; w.dataset.tts=String(TT_SPAN[id]||2); if(TT_GIZ.includes(id)) w.dataset.ttgiz="1"; });
-  TT_TIC_EK.forEach(id=>{ const e=$(id); if(e) e.dataset.tts="t"; }); ["f_temoin","f_vitro"].forEach(id=>{ try{ tt1Kur($(id)); }catch(e){} }); }
+  TT_TIC_EK.forEach(id=>{ const e=$(id); if(e){ e.dataset.tts="t"; e.dataset.ttgiz="1"; } }); /* SOUM-261221-TICARI-HESAPGIZ: Hesaplanan/Kur satırları gizli */ ["f_temoin","f_vitro"].forEach(id=>{ try{ tt1Kur($(id)); }catch(e){} }); }
 /* SOUM-261221-TTVK-TEKSATIR: çok seçenekli onay listeleri (Örnek daire, Opsiyon: Vitrophanie) tek satır özet; tıklayınca liste açılır */
 function tt1Kur(box){ if(!box||box.__tt1) return; box.__tt1=1; const w=document.createElement("div"); w.className="tt1w"; box.parentNode.insertBefore(w,box); const sm=document.createElement("div"); sm.className="tt1s"; w.appendChild(sm); w.appendChild(box); box.classList.add("tt1box");
   const oz=()=>{ const C=[...box.querySelectorAll("input[type=checkbox]")], on=C.filter(c=>c.checked).map(c=>String((c.closest("label")||c.parentElement||{}).textContent||c.value).trim()); const t=!C.length?(box.textContent.trim()||"—"):on.length===C.length?"Hepsi ("+C.length+")":on.length?on.join(", "):"Hiçbiri"; sm.textContent=t; sm.title=t; };
