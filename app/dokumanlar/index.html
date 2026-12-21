@@ -280,10 +280,7 @@ $("res").addEventListener("click",async e=>{
   e.preventDefault();
   const r=ROWS.find(x=>x.nr===+a.dataset.nr); if(!r) return;
   if(typeof DOK_DINAMIK!=="undefined"&&DOK_DINAMIK[r.nr]) return dokDinamikAc(r); /* DOK-TERMIN-DINAMIK */
-  const w=window.open("about:blank","_blank");
-  const {data,error}=await sb.storage.from("dokumanlar").createSignedUrl(r.depo_yolu,3600);
-  if(error||!data){ if(w) w.close(); alert("Dosya açılamadı: "+((error&&error.message)||"")); return; }
-  if(w) w.location=data.signedUrl; else location.href=data.signedUrl;
+  return dokIndir(r); /* DOK-INDIR-AD */
 });
 F.forEach(i=>$(i).addEventListener(i==="f_q"?"input":"change",()=>{ if(i==="f_ana"||i==="f_aile"||i==="f_tur") doldur(); sakla(); ciz(); }));
 $("temizle").onclick=()=>{ F.forEach(i=>$(i).value=""); doldur(); sakla(); ciz(); };
@@ -422,10 +419,7 @@ function sdDaralt(){ const t=$("soIc").querySelector(".so-t2"); if(!t||!t.offset
 $("soKart").addEventListener("toggle",()=>{ if($("soKart").open) soCiz(); });
 async function soAc(nr){ const r=ROWS.find(x=>x.nr===nr); if(!r) return;
   if(!r.depo_yolu){ SO_NR=new Set([nr]); soCiz(); ciz(); $("res").scrollIntoView({behavior:"smooth",block:"start"}); return; }
-  const w=window.open("about:blank","_blank");
-  const {data,error}=await sb.storage.from("dokumanlar").createSignedUrl(r.depo_yolu,3600);
-  if(error||!data){ if(w) w.close(); alert("Dosya açılamadı: "+((error&&error.message)||"")); return; }
-  if(w) w.location=data.signedUrl; else location.href=data.signedUrl; }
+  return dokIndir(r); /* DOK-INDIR-AD */ }
 $("soKart").addEventListener("click",e=>{
   if(e.target.id==="soSuzKaldir"){ SO_NR=null; soCiz(); ciz(); return; }
   const el=e.target.closest("[data-nr]"); if(!el||!el.dataset.nr) return;
@@ -492,10 +486,7 @@ $("bkKart").addEventListener("click",async e=>{ const el=e.target.closest("[data
   const r=ROWS.find(x=>x.nr===+el.dataset.bk); if(!r) return;
   if(!r.depo_yolu){ window.open(OD_LINK,"_blank","noopener"); let kop=false; try{ await navigator.clipboard.writeText(r.dosya); kop=true; }catch(_){}
     toast("OneDrive klasörü açıldı. Dosya: "+r.dosya+(kop?" (adı kopyalandı, klasörde arayabilirsiniz)":"")); return; }
-  const w=window.open("about:blank","_blank");
-  const {data,error}=await sb.storage.from("dokumanlar").createSignedUrl(r.depo_yolu,3600);
-  if(error||!data){ if(w) w.close(); alert("Dosya açılamadı: "+((error&&error.message)||"")); return; }
-  if(w) w.location=data.signedUrl; else location.href=data.signedUrl; });
+  return dokIndir(r); /* DOK-INDIR-AD */ });
 ["f_ana","f_aile","f_seri","f_tur"].forEach(i=>$(i).addEventListener("change",()=>{ if(i==="f_tur"&&$("f_tur").value==="Broşür-Katalog") $("bkKart").open=true; bkCiz(); }));
 $("temizle").addEventListener("click",()=>bkCiz());
 (function(){ const s=document.createElement("style"); s.textContent=".bk-t{width:auto}.bk-t td.bk-ad{white-space:normal;min-width:260px;max-width:460px}.bk-t td{text-align:left}.so-v.bk-w{color:#0b6b48}.so-v.bk-od{color:#7a4b00}"; document.head.appendChild(s); })();
@@ -506,8 +497,14 @@ var DOK_DINAMIK={9007:{sablon:"_sablon/9007.pdf",bolge:"yd2",ad:"9007-ARBOR Proz
   {s:0,cx:372.93,y:176.9,pt:7.9,t:"{v} Wochen \u2013 Fertigung",sira:1,alan:"numune",vars:"3"},
   {s:0,cx:662.70,y:176.3,pt:7.9,t:"{v} Wochen \u2013 Fertigung",sira:4,alan:"ic_68",vars:"9"}]}};
 function _dokJs(u){ return new Promise((ok,no)=>{ const e=document.createElement("script"); e.src=u; e.onload=ok; e.onerror=()=>no(new Error("yüklenemedi: "+u)); document.head.appendChild(e); }); }
+/* DOK-INDIR-AD (21.12.2026, Melike Başaran; Melih onayı): indirilen dosyanın adı «<Nr>-<doküman / broşür / katalog adı>.<uzantı>» (dokuman.dosya); numara tek başına değil */
+function dokAd(r){ const ext=(String(r.depo_yolu||r.dosya||"").match(/\.[a-z0-9]{2,5}$/i)||[".pdf"])[0], d=String(r.dosya||"").trim();
+  const a=d&&/\.[a-z0-9]{2,5}$/i.test(d)?d:(r.nr+"-"+String(r.ad||"").trim()+ext); return a.replace(/[\\/:*?"<>|\r\n]+/g," ").replace(/\s+/g," ").trim(); }
+async function dokIndir(r){ const {data,error}=await sb.storage.from("dokumanlar").createSignedUrl(r.depo_yolu,3600,{download:dokAd(r)});
+  if(error||!data){ alert("Dosya açılamadı: "+((error&&error.message)||"")); return; }
+  const a=document.createElement("a"); a.href=data.signedUrl; a.rel="noopener"; document.body.appendChild(a); a.click(); setTimeout(()=>a.remove(),2000); }
 async function dokDinamikAc(r){
-  const c=DOK_DINAMIK[r.nr]; const w=window.open("about:blank","_blank");
+  const c=DOK_DINAMIK[r.nr]; const w=null; /* DOK-INDIR-AD: yeni sekme açılmaz, dosya adıyla iner */
   try{
     if(!window.PDFLib) await _dokJs("https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js");
     if(!window.fontkit) await _dokJs("https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js");
@@ -522,10 +519,9 @@ async function dokDinamikAc(r){
       const p=doc.getPage(a.s), wd=f.widthOfTextAtSize(t,a.pt);
       p.drawText(t,{x:a.cx-wd/2,y:a.y,size:a.pt,font:f,color:PDFLib.rgb(0,0,0)}); });
     const file=new File([await doc.save()],c.ad,{type:"application/pdf"}), u=URL.createObjectURL(file);
-    if(w) w.location=u; else location.href=u;
+    { const a=document.createElement("a"); a.href=u; a.download=dokAd(r); document.body.appendChild(a); a.click(); setTimeout(()=>{ a.remove(); URL.revokeObjectURL(u); },4000); } /* DOK-INDIR-AD */
   }catch(e){ console.error("DOK-TERMIN-DINAMIK",e);
-    const {data}=await sb.storage.from("dokumanlar").createSignedUrl(r.depo_yolu,3600);
-    if(data){ if(w) w.location=data.signedUrl; else location.href=data.signedUrl; } else if(w) w.close();
+    await dokIndir(r); /* DOK-INDIR-AD */
     alert("Güncel süreler eklenemedi, kayıtlı sürüm açıldı: "+((e&&e.message)||e)); }
 }
 

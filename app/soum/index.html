@@ -155,7 +155,7 @@ Form Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, 
 • <b>Pozlar</b>: beyaz kutular düzenlenebilir (cam, seri, açıklama, opsiyon vb.). Aynı binadaki pozlar bina adı başlığı altında gruplanır; panel ve ızgara bilgisi Açıklamalar'dadır. <b>Uw hesaplanan</b>: orta kayıtlar çizimden sayılır (karolaj sayılmaz) ve Uw hücresinde elle düzeltilebilir; giyotin pencerede giyotin hesabı uygulanır.<br>
 • <b>Pencad ekstra malzemeleri</b>: Offre'deki «PV …» satırı = Pencad tutarı × iskonto çarpanı × çarpan.<br>
 • <b>Toplamlar ve opsiyonlar</b>: iskonto ve toplamlar. Özel iskonto/fiyat yönetim onayına bağlıdır; onay gelene kadar Excel, PDF ve Projeyi mail at kapalıdır.<br>
-• <b>Dipnotlar</b>: Fransızca teklifin altındaki Compris / Non compris (tikli → Compris).<br>
+• <b>Dipnotlar</b>: Türkçesi başta; Fransızca teklifte Compris / Non compris, İngilizce teklifte Scope › Included / Not included (tikli → dahil).<br>
 • <b>Proje Notu</b>: müşteriye bildirilecek notlar ve görseller (Ctrl+V); Projeyi mail at bu notları kullanır.<br>
 • <b>Açıklamalar geri bildirimi</b>: teklif açıklamalarıyla ilgili düzeltme notunuz (isteğe bağlı; Formu kaydet'te de iletilir).<br><br>
 <b>İşlem çubuğu (ekranın altında sabit)</b><br>
@@ -264,7 +264,7 @@ Form Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, 
     <div class="kart" id="pozKart"><div class="tit">Pozlar <span>— beyaz kutular düzenlenebilir</span></div><div class="res" id="pozlar"></div></div>
     <div class="kart" id="ekstraKart"><div class="tit" title="Offre'deki «PV …» satırı = Pencad tutarı × iskonto çarpanı × çarpan">Pencad ekstra malzemeleri <span id="ekTopBas"></span></div><div class="res" id="ekstralar"></div></div>
     <div class="kart" id="toplamKart"><div class="tit">Toplamlar ve opsiyonlar</div><div class="res" id="ozet"></div></div>
-    <div class="kart" id="dipnotKart"><div class="tit">Dipnotlar <span>— Fransızca teklifin altı: işaretli = Compris, işaretsiz = Non compris</span></div><div class="res" id="dipnot"></div></div><!-- SOUM-DIPNOT -->
+    <div class="kart" id="dipnotKart"><div class="tit">Dipnotlar <span>— teklifin altı: işaretli = Compris / Scope · Included, işaretsiz = Non compris / Scope · Not included</span></div><div class="res" id="dipnot"></div></div><!-- SOUM-DIPNOT -->
     <div class="kart" id="notKart"><div class="tit">Proje Notu</div>
       <div class="g" id="pnAlan"></div>
       <div id="pnDosya" style="margin:8px 0 4px"></div><!-- SOUM-261113-PNOT -->
@@ -2113,7 +2113,7 @@ async function nkGonder(sessiz){ const t=$("nk_metin"), d=$("nk_durum"); if(!t) 
   catch(e){ if(d) d.textContent="İletilemedi: "+(e.message||e); } } /* SOUM-261126-MKB9-NOT: formun altındaki Notes geri bildirim alanı → soum_notes_gerekce (haftalık rapor maili) */
 if($("nk_gonder")) $("nk_gonder").onclick=()=>nkGonder(false);
 if($("ng_nk")) $("ng_nk").addEventListener("paste",e=>ngYapistir("nk",e)); if($("nk_metin")) $("nk_metin").addEventListener("paste",e=>ngYapistir("nk",e)); /* SOUM-261130-MKB19-NKGORSEL */
-function enGoster(){ const en=EN(), a=$("enAlan"), dn=$("f_k_den"); a.style.display=""; [...new Set([...a.children,($("f_kur")||{}).parentElement,($("f_pas")||{}).parentElement].filter(Boolean))].forEach(c=>{ /* SOUM-261218-TICARI-TEKNIK: Kur ve PAS 24 Ticari/Teknik bölümlerde */ c.style.display=((en&&(GBP()||!c.contains($("f_kur"))))||c.contains(dn))?"":"none"; }); /* SOUM-PARA-ULKE: EUR'lu İngilizce teklifte kur alanı yok */ } /* SOUM-261113-DEN (13.11.2026, Melike Başaran): Denizlik seçimi Fransızcada da görünür */
+function enGoster(){ const en=EN(), a=$("enAlan"), dn=$("f_k_den"); try{ dipCiz(); }catch(_e){} /* SOUM-261221-MKB62-DIP: dil değişince dipnot etiketleri */ a.style.display=""; [...new Set([...a.children,($("f_kur")||{}).parentElement,($("f_pas")||{}).parentElement].filter(Boolean))].forEach(c=>{ /* SOUM-261218-TICARI-TEKNIK: Kur ve PAS 24 Ticari/Teknik bölümlerde */ c.style.display=((en&&(GBP()||!c.contains($("f_kur"))))||c.contains(dn))?"":"none"; }); /* SOUM-PARA-ULKE: EUR'lu İngilizce teklifte kur alanı yok */ } /* SOUM-261113-DEN (13.11.2026, Melike Başaran): Denizlik seçimi Fransızcada da görünür */
 ["f_dil","f_bolge","f_sinif","f_reno","f_mont","f_disi","f_dep","f_petit","f_proto","f_temoin","f_vitro","f_k_den","f_k_pervaz","f_k_sove","f_pas","f_op_ins","f_op_cam","f_op_mv","f_op_pmr","f_op_cage","f_op_manitou","f_op_grue"].forEach(id=>$(id).onchange=()=>{ if(id==="f_dil") enGoster(); if(id==="f_dil"||id==="f_mont"){ prorOto(); camOpKilit(); } /* SOUM-261218-MKB61 */ hesapla(); if(id==="f_proto"||id==="f_temoin"||id==="f_bolge") notDoldur(); if(id==="f_disi"&&$("f_disi").value==="1") alert("Duvar dışı montaj seçildi — Eker eklendi mi?"); /* SOUM-ETUT */ });
 $("f_revize").onchange=()=>{ revGoster(); pozCiz(); hesapla(); butonDurum(); }; /* SOUM-261130-MKB19 */ $("f_revnot").oninput=revNotYaz; /* SOUM-REVIZE-ARSIV */
 $("f_ins_sure").oninput=()=>{ $("f_ins_sure").dataset.elle=1; hesapla(); }; $("f_insSifirla").onclick=e=>{ e.preventDefault(); delete $("f_ins_sure").dataset.elle; hesapla(); };
@@ -2565,9 +2565,11 @@ const DIP=[["bavettes bois",1],["mortaises d'entrée d'air",1],["protection int�
 /* SOUM-261127-MKB14B (27.11.2026, Melike Başaran): "mortaises d'entrée d'air" ve "tapées (dans le prix unitaire)" ayrı dipnot maddesi; yeni madde kayıtlı formlarla uyum için dizinin sonunda, sıra DIP_SIRA ile */
 const DIP_SIRA=[0,14,1,13,2,3,4,5,6,7,8,9,10,11,12,15];
 const DIP_TR=["ahşap denizlikler","menfez yuvaları","iç koruma filmi (cam + kasa)","standart silikonlar","söküm hâlinde moloz konteyneri","temizlik","dikey tutamak çubukları (bâtons de maréchal)","hidrolik kapı kapatıcılar","dış akrilik silikonlar","duman tahliye kasaları","ahşap pencere eşikleri (appuis bois)","itfaiye kilit kolları (crémones pompiers) ve belirtilmeyen aksesuarlar","panjur kutusu üstü bitişler","kasa genişletme profilleri (birim fiyata dahil)","alüminyum denizlikler","Söküm teklifimize dahildir."]; /* SOUM-261215-MKB58-DIPTR (15.12.2026, Melike Başaran): dipnotların Türkçesi yalnız formda, çıktıya girmez */
+/* SOUM-261221-MKB62-DIP (21.12.2026, Melike Başaran; Melih onayı): dipnot seçimi İngilizce (İngiltere) teklife de uygulanır — işaretliler Scope › «Included», işaretsizler «Not included»; sabit dahil/hariç listesi ve denizlik / menfez yuvası kalemleri yerine dipnotlar */
+const DIP_EN=["external timber sills","trickle vent slots","internal protective film (glazing + frame)","standard sealants","skip disposal where removal of existing windows is included","cleaning","pull bars (bâtons de maréchal)","hydraulic door closers","external acrylic sealants","smoke ventilation windows","timber window sills (appuis bois)","fire brigade espagnolettes and accessories not listed","finishes above roller shutter boxes","frame extensions (included in the unit price)","external aluminium sills","Removal of existing windows is included in our offer."];
 const dipSec=()=>DIP.map((d,i)=>S.dip&&S.dip[i]!=null?!!S.dip[i]:d[1]===-1?(($("f_reno")||{}).value==="1"):!!d[1]); /* SOUM-261211-MKB56-DEPOSE */
 function dipCiz(){ const el=$("dipnot"); if(!el) return; const T=dipSec();
-  el.innerHTML='<div style="columns:2;max-width:900px">'+DIP_SIRA.map(i=>[DIP[i],i]).map(([d,i])=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" data-dip="'+i+'" style="width:auto;margin-right:6px"'+(T[i]?' checked':'')+'>'+esc(d[0])+(DIP_TR[i]?' <span style="color:#7a8896">/ '+esc(DIP_TR[i])+'</span>':'')+'</label>' /* SOUM-261215-MKB58-DIPTR */).join("")+'</div><div class="mini" style="margin-top:4px"><a href="#" id="dipVars">varsayılana dön</a></div>';
+  el.innerHTML='<div style="columns:2;max-width:900px">'+DIP_SIRA.map(i=>[DIP[i],i]).map(([d,i])=>'<label style="display:block;margin:2px 0;white-space:normal"><input type="checkbox" data-dip="'+i+'" style="width:auto;margin-right:6px"'+(T[i]?' checked':'')+'>'+(DIP_TR[i]?esc(DIP_TR[i])+' <span style="color:#7a8896">/ '+esc(EN()?DIP_EN[i]:d[0])+'</span>':esc(EN()?DIP_EN[i]:d[0]))+'</label>' /* SOUM-261215-MKB58-DIPTR */ /* SOUM-261221-MKB62-DIP: Türkçesi başta, çıktı dili gri */).join("")+'</div><div class="mini" style="margin-top:4px"><a href="#" id="dipVars">varsayılana dön</a></div>';
   el.querySelectorAll("[data-dip]").forEach(c=>c.onchange=()=>{ S.dip=dipSec(); S.dip[+c.dataset.dip]=c.checked; });
   $("dipVars").onclick=e=>{ e.preventDefault(); S.dip=null; dipCiz(); };
   { const fr=$("f_reno"); if(fr&&!fr.dataset.dipDep){ fr.dataset.dipDep="1"; fr.addEventListener("change",()=>{ if(S.dip) S.dip[15]=null; dipCiz(); }); } } /* SOUM-261211-MKB56-DEPOSE: renovasyon değişince varsayılan yenilenir */ }
@@ -2583,10 +2585,10 @@ function sartGruplar(){ const en=EN(), SR=en?window.SOUM_SART_EN:window.SOUM_SAR
   return karolajNot(en).concat(SR.gruplar.map(g=>({t:g.t,b:g.b.filter(b=>!b.vr||vrVar).map(b=>{ let m=b.m.map(t=>t.replace("{KASA}",kasa).replace("{URETIM}",ur));
     if(!en&&m.some(t=>/^Compris :/.test(t))) return {t:b.t,m:m.filter(t=>!/^(Non c|C)ompris :/.test(t)).concat(dipMetin())}; /* SOUM-DIPNOT */
     /* SOUM-INDIRIM: insertion opsiyon, hariçlerde kalır */ if(!en&&H&&H.pror) m=m.map(t=>t.replace(" proratas,","")); if(!en&&H&&H.opIns) m=m.map(t=>t.replace(" heures d'insertion,","")); /* SOUM-ETUT */
-    if(b.kapsam&&SR.kapsam){ const Kp=SR.kapsam, d=Kp.dahil_sabit.slice(), h=Kp.haric_sabit.slice(); /* SOUM-EN-KAPSAM2: denizlik/pervaz/söve seçime göre; menfez yuvası Pencad'den; iç denizlik tahtası denizlik "İç" değilse hariç */
+    if(b.kapsam&&SR.kapsam){ const Kp=SR.kapsam, Td=en?dipSec():null, d=en?DIP_SIRA.filter(i=>Td[i]&&DIP[i][1]!==-1).map(i=>DIP_EN[i]):Kp.dahil_sabit.slice(), h=en?DIP_SIRA.filter(i=>!Td[i]&&DIP[i][1]!==-1).map(i=>DIP_EN[i]):Kp.haric_sabit.slice(); /* SOUM-261221-MKB62-DIP */ /* SOUM-EN-KAPSAM2: denizlik/pervaz/söve seçime göre; menfez yuvası Pencad'den; iç denizlik tahtası denizlik "İç" değilse hariç */
       const sec={den:{alu:"external aluminium sills",ahs:"external timber sills",ic:"internal timber sills"},pervaz:{ic:"internal timber trims",dis:"external timber trims"},sove:{ic:"internal window jambs",dis:"external window jambs"}}, kal=Object.assign({},Kp.kalem,{sove:Kp.kalem.sove||"window jambs"});
-      Object.keys(kal).forEach(k=>{ if(sec[k]){ const L=kSecL(k).map(v=>sec[k][v]).filter(Boolean); if(L.length) d.push(...L); else h.push(kal[k]); } else if(k==="myuva"||k==="menfez") (S.poz.some(p=>p.ozl.menfez)?d:h).push(kal[k]); /* SOUM-KAPSAM-COK: menfez seçimi kalktı, Pencad MNF'den */ else if(k==="icden"){ if(!kSecL("den").includes("ic")) h.push(kal[k]); } else (kapsam(k)?d:h).push(kal[k]); });
-      const cap=x=>x.charAt(0).toUpperCase()+x.slice(1); m=[Kp.dahil_bas+cap(d.join(", "))+".",Kp.haric_bas+cap(h.join(", "))+"."]; }
+      Object.keys(kal).forEach(k=>{ if(en&&(k==="den"||k==="myuva")) return; /* SOUM-261221-MKB62-DIP: dipnotta */ if(sec[k]){ const L=kSecL(k).map(v=>sec[k][v]).filter(Boolean); if(L.length) d.push(...L); else h.push(kal[k]); } else if(k==="myuva"||k==="menfez") (S.poz.some(p=>p.ozl.menfez)?d:h).push(kal[k]); /* SOUM-KAPSAM-COK: menfez seçimi kalktı, Pencad MNF'den */ else if(k==="icden"){ if(!kSecL("den").includes("ic")) h.push(kal[k]); } else (kapsam(k)?d:h).push(kal[k]); });
+      const cap=x=>x.charAt(0).toUpperCase()+x.slice(1); m=(d.length?[Kp.dahil_bas+cap(d.join(", "))+"."]:[]).concat(h.length?[Kp.haric_bas+cap(h.join(", "))+"."]:[]).concat(en&&Td[15]?[DIP_EN[15]]:[]); } /* SOUM-261221-MKB62-DIP */
     return {t:b.t,m}; })})).filter(g=>g.b.length)); } /* SOUM-261127-KAROLAJ */
 function sartHtml(){ const ul=a=>'<ul>'+a.map(t=>'<li>'+esc(t)+'</li>').join("")+'</ul>';
   let h=''; sartGruplar().forEach(g=>{ const bl=g.b; h+='<div class="sart"><h2>'+esc(g.t)+'</h2>'+bl.map(b=>'<h3>'+esc(b.t)+'</h3>'+ul(b.m)).join("")+'</div>'; });
@@ -2795,7 +2797,7 @@ function kfUygula(){ kfForm(); /* SOUM-261120-MKB2-PB */ try{ csCiz(); }catch(e)
     if(!e.dataset.kfb){ e.dataset.kfb=1; e.addEventListener("input",()=>{ if(!S.kf) return; if(id==="pn_vr"){ KF[7][1].forEach(x=>delete S.kf[x[1]]); delete S.kf.vr_var; } else delete S.kf[id]; }); } }); }
 /* SOUM-261118-SAYIM (18.11.2026, Melike Başaran): "Proje bilgileri" penceresinde "Sayım" sekmesi (ayrıca üstte "Sayım" düğmesi). Sütunlar Sayım.xlsx başlıkları;
    son satıra yazılınca altına yeni boş satır eklenir. Formu kaydet JSON'una (sayim) ve Etüt Tutanak PDF'ine girer. Montaj tipi: İç/Dış/Tünel montaj seçimi. */
-const SAYIM0=[["poz","Poz No."],["cephe","Cephe"],["bina","Bina"],["kat","Kat"],["tip","Tipoloji"],["adet","Adet"],["seri","Seri"],["uw","Uw"],["ug","Ug"],["sg","Sfg"],["tl","Tlg"],["db","dB"],["L","L"],["H","H"],["sde","Banyo"],["cuisine","Mutfak"]], SYPJ0=[["pj","Panjur"],["pjaks","Panjur Aks."],["pjdb","Panjur dB"],["pjmotor","Motor Tipi"]], SYEK0=[["pmr","PMR"],["kk","Kanat Kısıtlayıcı"]]; /* SOUM-261126-MKB11 */
+const SAYIM0=[["poz","Poz No."],["cephe","Cephe"],["bina","Bina"],["kat","Kat"],["tip","Tipoloji"],["adet","Adet"],["seri","Seri"],["uw","Uw"],["ug","Ug"],["sg","Sfg"],["tl","Tlg"],["db","dB"],["L","L"],["H","H"],["cam","Camlar"] /* SOUM-261221-MKB62-CAMLAR */,["sde","Banyo"],["cuisine","Mutfak"]], SYPJ0=[["pj","Panjur"],["pjaks","Panjur Aks."],["pjdb","Panjur dB"],["pjmotor","Motor Tipi"]], SYEK0=[["pmr","PMR"],["kk","Kanat Kısıtlayıcı"]]; /* SOUM-261126-MKB11 */
 /* SOUM-261120-MKB2-SY (20.11.2026, Melike Başaran): Sayım başlıkları alttaki hücrelere göre ortalı; Cephe/Bina/Kat başlıkları değiştirilebilir (Pozlar Facade/Building başlığına da o ad yazılır);
    PMR / Sde-Sdb / Cuisine / Kanat Kısıtlayıcı başlıkları değiştirilebilir ve "+" ile çoğaltılabilir — dolu hücreler 3 · Pozlar'da eşleşen Pencad ekstra malzemesinin tikine yazılır,
    başlık bir ekstra malzemeyle eşleşmezse başlığın altında "hangi ekstra malzeme?" seçimi çıkar; Poz No. Pencad poz numaralarında yoksa, Adet Pencad adedinden farklıysa uyarı (hücre kırmızı). */
@@ -2871,7 +2873,7 @@ function claudeSayimKoy(A){ const a=syOpsAyir(Array.isArray(A)?A:[]); A=a.R; S.s
 function claudeSayimSil(i){ (S.sayim||[]).splice(i,1); claudeSayimYenile(); }
 function claudeSayimJson(){ const K=SAYIM0.concat(SYPJ0).map(([k])=>k).concat(syEkL().map(x=>x.k)); return JSON.stringify((S.sayim||[]).filter(sayimDolu).map(r=>{ const o={}; K.forEach(k=>{ if(String(r[k]||"").trim()) o[k]=String(r[k]); }); return o; }).concat(syOpsDolu().map(x=>({opsiyon:x})))); }
 function sayimKur(kutu){ if(!kutu) return; S.sayim=(S.sayim||[]).filter(sayimDolu); syPanjurIsle(); const PJ=kutu.__pj=syPanjur(); /* SOUM-261216-MKB59 */
-  const sat=(r,i)=>'<tr><td style="padding:2px 4px;color:#6b7c8d">'+(i+1)+'</td>'+SAYIM.map(([k])=>'<td style="padding:2px"><input data-sy="'+i+'" data-syk="'+k+'" value="'+esc(r[k]||"")+'" style="width:100%;min-width:'+(k==="tip"?"12ch":"7ch")+';padding:3px 5px;border:1px solid #cdd6df;border-radius:4px;font:inherit;font-size:12px"></td>').join("")+'</tr>';
+  const sat=(r,i)=>'<tr><td style="padding:2px 4px;color:#6b7c8d">'+(i+1)+'</td>'+SAYIM.map(([k])=>'<td style="padding:2px"><input data-sy="'+i+'" data-syk="'+k+'" value="'+esc(r[k]||"")+'" style="width:100%;min-width:'+(k==="tip"?"12ch":k==="cam"?"26ch":"7ch")+';padding:3px 5px;border:1px solid #cdd6df;border-radius:4px;font:inherit;font-size:12px"></td>').join("")+'</tr>';
   const EKK=syEkL().map(x=>x.k), Es=S.ekstra||[];
   const thH=([k,t])=>{ const ek=EKK.includes(k), x=ek?syEkL().find(y=>y.k===k):null; if(!ek&&!SY_DUZ.includes(k)) return '<th style="padding:4px;white-space:nowrap;text-align:center">'+esc(t)+'</th>';
     const v=ek?x.ad:syAd(k,t), es=ek&&Es.length&&(S.sayim||[]).some(r=>r&&syEvet(r[k]))?syEkEs(x):null, mp=(BAS().syMap||{})[k];
@@ -2881,12 +2883,37 @@ function sayimKur(kutu){ if(!kutu) return; S.sayim=(S.sayim||[]).filter(sayimDol
   const tb=kutu.querySelector("tbody");
   const bag=sc=>sc.querySelectorAll("[data-sy]").forEach(inp=>inp.oninput=()=>{ const i=+inp.dataset.sy; S.sayim[i]=S.sayim[i]||{}; S.sayim[i][inp.dataset.syk]=inp.value;
     if(i===tb.rows.length-1&&String(inp.value).trim()){ tb.insertAdjacentHTML("beforeend",sat({},i+1)); bag(tb.rows[tb.rows.length-1]); } });
-  bag(tb); syFiltreKur(kutu); { const tp=()=>{ const c=kutu.querySelector("[data-sytop]"); if(c) c.textContent=fN((S.sayim||[]).reduce((a,r)=>a+(r&&String(r.poz||"").trim()?(+String(r.adet||"").replace(",",".")||0):0),0),0); }; tp(); kutu.addEventListener("input",tp); } /* SOUM-261123-SYTOP */
+  bag(tb); syFiltreKur(kutu); syCamPlan(); /* SOUM-261221-MKB62-CAMLAR */ { const tp=()=>{ const c=kutu.querySelector("[data-sytop]"); if(c) c.textContent=fN((S.sayim||[]).reduce((a,r)=>a+(r&&String(r.poz||"").trim()?(+String(r.adet||"").replace(",",".")||0):0),0),0); }; tp(); kutu.addEventListener("input",tp); } /* SOUM-261123-SYTOP */
   { if(!kutu.parentNode.querySelector("[data-syuy]")) kutu.insertAdjacentHTML("afterend",'<div data-syuy></div>'); const yen=()=>{ syEkUygula(); syUyari(kutu); };
     kutu.querySelectorAll("[data-syh]").forEach(h=>h.onchange=()=>{ const k=h.dataset.syh, v=h.value.trim(), x=syEkL().find(y=>y.k===k); if(x){ x.ad=v; } else { const B=BAS(); B.syAd=B.syAd||{}; B.syAd[k]=v; } sayimKur(kutu); sayimPoz(); });
     kutu.querySelectorAll("[data-sym]").forEach(sl=>sl.onchange=()=>{ const B=BAS(); B.syMap=B.syMap||{}; if(sl.value) B.syMap[sl.dataset.sym]=sl.value; else delete B.syMap[sl.dataset.sym]; yen(); try{ pozCiz(); hesapla(); }catch(e){} sayimKur(kutu); });
     const pb=kutu.querySelector("[data-syek]"); if(pb) pb.onclick=()=>{ const L=syEkL(); let n=1; while(L.some(y=>y.k==="ek"+n)) n++; L.push({k:"ek"+n,ad:""}); sayimKur(kutu); const h=kutu.querySelector('[data-syh="ek'+n+'"]'); if(h) h.focus(); };
-    tb.addEventListener("change",()=>{ syUyari(kutu); }); kutu.addEventListener("focusout",e=>{ if(e.target&&e.target.dataset&&e.target.dataset.sy!=null){ syEkUygula(); syUyari(kutu); } }); syUyari(kutu); } }
+    tb.addEventListener("change",()=>{ syUyari(kutu); }); kutu.addEventListener("focusout",e=>{ if(e.target&&e.target.dataset&&e.target.dataset.sy!=null){ syEkUygula(); syUyari(kutu); syCamPlan(); /* SOUM-261221-MKB62-CAMLAR */ } }); syUyari(kutu); } }
+/* SOUM-261221-MKB62-CAMLAR (21.12.2026, Melike Başaran; Melih onayı): Sayım'da «Camlar» sütunu — her satırın Uw / Ug / Sfg / Tlg / dB / Seri / L×H / Banyo (satine) değerleri
+   Cam Seçimi kurallarıyla (Ürün Konfigürasyonu, ekle Ar-We, Ug eşitleme, Fransa'da dış cam ≥ 6 mm, solar yoksa solar kaplamasız…) çözülür ve önerilen cam yazılır.
+   Sayımda boş bırakılan değer (dB, Sfg vb.) süzgeç olarak kullanılmaz. Aynı değerli satırlar tek cam tipi sayılır; tüm satırlar birlikte eşitlenir.
+   Hücre elle değiştirilirse (otomatik değerden farklı) korunur; boşaltılırsa yeniden dolar. Hesap Sayım değişince ~1,5 sn sonra arka planda yapılır. */
+let SYCAM_T=null, SYCAM_IZ="", SYCAM_IS=false, SYCAM_V=new Map();
+function syCamPlan(){ clearTimeout(SYCAM_T); SYCAM_T=setTimeout(()=>{ syCamDoldur().catch(e=>console.warn("Sayım camlar",e)); },1500); }
+function syCamH(r){ const h={}, n=v=>sySay(v);
+  { const v=n(r.uw); if(v!=null) h.uw=String(v).replace(".",","); } { const v=n(r.ug); if(v!=null) h.ug=String(v).replace(".",","); }
+  { const v=n(r.db); if(v!=null) h.db=String(v).replace(".",","); }
+  { let v=n(r.sg); if(v!=null){ if(v<=1) v=Math.round(v*1000)/10; h.g=String(v).replace(".",","); } } { let v=n(r.tl); if(v!=null){ if(v<=1) v=Math.round(v*1000)/10; h.tl=String(v).replace(".",","); } }
+  const sr=String(r.seri||"").trim().toLowerCase(); if(sr&&CS_SERI_OPS){ const o=CS_SERI_OPS.find(([v])=>v&&sr.indexOf(String(v).toLowerCase())===0)||CS_SERI_OPS.find(([v])=>v&&String(v).toLowerCase().split(" ")[0]===sr.split(/[\s,/-]+/)[0]); if(o) h.seri=o[0]; }
+  if(syEvet(r.sde)) h.sat="sat";
+  { const L=n(r.L), H=n(r.H); if(L&&H&&L>=200&&H>=200){ h.gen=String(Math.round(L)); h.yuk=String(Math.round(H)); } }
+  return h; }
+async function syCamDoldur(){ if(SYCAM_IS){ syCamPlan(); return; } const R=(S.sayim||[]).filter(r=>r&&String(r.poz||"").trim());
+  const hedef=r=>["uw","ug","sg","tl","db"].some(k=>sySay(r[k])!=null); if(!R.some(hedef)) return;
+  SYCAM_IS=true; try{ const w=await csCerceve(); const D=csD(), arWe=D.arWe!==false;
+    const K=new Map(); R.forEach(r=>{ if(!hedef(r)) return; const h=syCamH(r), k=JSON.stringify(h); if(!K.has(k)) K.set(k,{h,R:[]}); K.get(k).R.push(r); });
+    const iz=[...K.keys()].sort().join("|")+"#"+arWe+"#"+(D.sertsiz?1:0)+"#"+(($("f_bolge")||{}).value||""); 
+    if(iz!==SYCAM_IZ){ const KK=[...K.keys()], son=csCoz(w,KK.map(k=>({h:K.get(k).h})),arWe,true)||{satir:[]}; SYCAM_V=new Map();
+      KK.forEach((k,i)=>{ const r0=son.satir[i], x=r0&&r0.aday&&r0.aday[r0.sec]; SYCAM_V.set(k,x?x.c:"uygun cam yok"); }); SYCAM_IZ=iz; }
+    K.forEach((g,k)=>{ const v=SYCAM_V.get(k); if(v==null) return; g.R.forEach(r=>{ const cur=String(r.cam||"").trim(); if(!cur||cur===r.camOto) r.cam=v; r.camOto=v; }); });
+    R.forEach(r=>{ if(!hedef(r)&&r.camOto&&String(r.cam||"").trim()===r.camOto){ r.cam=""; delete r.camOto; } });
+    document.querySelectorAll("[data-sykutu]").forEach(k=>k.querySelectorAll('[data-syk="cam"]').forEach(inp=>{ const r=(S.sayim||[])[+inp.dataset.sy]; if(!r||document.activeElement===inp) return; const v=String(r.cam||""); if(inp.value!==v) inp.value=v; inp.title=r.camOto?(r.cam===r.camOto?"Cam Seçimi kurallarıyla otomatik":"Elle değiştirildi; otomatik öneri: "+r.camOto):""; inp.style.background=r.camOto&&r.cam===r.camOto?"#f3f8ff":""; })); }
+  catch(e){ console.warn("Sayım camlar",e); } finally{ SYCAM_IS=false; } }
 /* SOUM-261118-SYFILTRE (18.11.2026, Melike Başaran): Sayım sekmesinde Excel gibi başlık filtreleri — her sütunda (Tümü) / değerler / (Boş); seçilen filtre sarı.
    Yalnız görünümü süzer (veri, Formu kaydet ve PDF değişmez); yazma için son boş satır her zaman görünür. */
 S.syF={};
@@ -3108,7 +3135,12 @@ async function pdfBlob(Y){ const ifr=document.createElement("iframe"); ifr.style
    16: Fransa ilk gönderimde "ARBOR Offre de prix_<YYMMDD>.pdf" — s.2 tablosu: Client, Projet, Réf, Par, Date, Total quantité, Pose = pose fiyatı,
        Livré sur chantier = formdaki Livré sur chantier, Fourniture & Bureau d'étude = Livré sur chantier − pose. İlk gönderim = revizyon değil. */
 async function pdfLibAl(){ if(window.PDFLib) return window.PDFLib; await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"; s.onload=ok; s.onerror=()=>no(new Error("pdf-lib yüklenemedi")); document.head.appendChild(s); }); if(!window.PDFLib) throw new Error("pdf-lib yüklenemedi"); return window.PDFLib; }
-const SABLON={cgv:["cgv_fr_260925.pdf",0],po:["price_offer_en.pdf",4],odp:["offre_de_prix_fr.pdf",16]};
+const SABLON={cgv:["cgv_fr_260925.pdf",0],po:["price_offer_en.pdf",4],odp:["offre_de_prix_fr.pdf",16],ps:["process_stages_en.pdf",7] /* SOUM-261221-MKB62-PS */};
+/* SOUM-261221-MKB62-ILK (21.12.2026, Melike Başaran; Melih onayı): Price Offer / Offre de prix (ve İngiltere'de ARBOR Process Stages) yalnız ilk teklif mailinde.
+   İlk değil: formda Revize = Evet ya da kayıt revize; YD satırının proje no'su revizyon (xxxxx-yy, yy ≠ 00); ya da bu YD satırına bağlı başka bir teklif daha önce müşteriye gönderilmiş. */
+async function ilkTeklifMi(){ if($("f_revize").value==="1"||(S.kaynak&&S.kaynak.revize)) return false; const id=ydId(); if(!id) return true;
+  try{ const r=await SB.rpc("soum_ilk_teklif",{p_yd:+id,p_haric:(S.kaynak&&S.kaynak.id)?+S.kaynak.id:null}); if(!r.error&&r.data===false) return false; }catch(e){ console.warn("ilkTeklifMi",e); }
+  return true; }
 async function sablonAl(k){ const [ad,n]=SABLON[k], al=u=>fetch(new URL("sablon/"+u+"?v=261130",location.href)).then(x=>{ if(!x.ok) throw new Error("Şablon okunamadı: "+u+" ("+x.status+")"); return x.arrayBuffer(); });
   const L=n?await Promise.all([...Array(n).keys()].map(i=>al(ad+".p"+i))):[await al(ad)], u=new Uint8Array(L.reduce((a,b)=>a+b.byteLength,0)); let o=0; L.forEach(b=>{ u.set(new Uint8Array(b),o); o+=b.byteLength; }); return u; }
 const frTeklif=()=>!EN()&&$("f_bolge").value==="fr";
@@ -3148,7 +3180,7 @@ function gonderOnay(o){ return new Promise(son=>{ const U=[], url=b=>{ const u=U
    +(o.hz&&o.not.length?'<details style="margin-top:6px"><summary class="mini">Teklif biriminin yazdığı notlar</summary>'+li(o.not)+'</details>':'')
    +(o.ekHata?'<div class="mini" style="color:#b00020;margin-top:6px">İlk gönderim teklif özeti PDF\'i hazırlanamadı: '+esc(o.ekHata)+'</div>':'')+'</div></div>'
    +'<div style="display:flex;gap:8px;align-items:center"><b>Gönderimi onaylıyor musunuz?</b><span style="flex:1"></span><button type="button" class="btn2" data-h>Hayır</button><button type="button" class="btn" data-e style="background:#1a7f37">Evet, gönder</button></div></div>';
-  document.body.appendChild(ov); const P=[[o.ad,o.pdf]].concat(o.ek2?[[o.ek2.ad,o.ek2.blob]]:[])/* SOUM-261218-MKB61-POSE */.concat(o.ek?[[o.ek.ad,o.ek.blob]]:[]), fr=ov.querySelector("[data-pdf]"), sk=ov.querySelector("[data-sek]");
+  document.body.appendChild(ov); const P=[[o.ad,o.pdf]].concat(o.ek2?[[o.ek2.ad,o.ek2.blob]]:[])/* SOUM-261218-MKB61-POSE */.concat(o.ek?[[o.ek.ad,o.ek.blob]]:[]).concat(o.ek3?[[o.ek3.ad,o.ek3.blob]]:[]) /* SOUM-261221-MKB62-PS */, fr=ov.querySelector("[data-pdf]"), sk=ov.querySelector("[data-sek]");
   const sec=i=>{ fr.src=P[i][2]||(P[i][2]=url(P[i][1])); sk.querySelectorAll("button").forEach((b,j)=>{ b.style.background=j===i?"#16324f":"#eef2f6"; b.style.color=j===i?"#fff":"#16324f"; }); };
   sk.innerHTML=P.map((p,i)=>'<button type="button" data-i="'+i+'" style="border:0;border-radius:6px;padding:4px 10px;cursor:pointer;font:inherit;font-size:12px">Ek '+(i+1)+': '+esc(p[0])+'</button>').join(""); sk.querySelectorAll("button").forEach(b=>b.onclick=()=>sec(+b.dataset.i)); sec(0);
   const kapat=v=>{ ov.remove(); setTimeout(()=>U.forEach(u=>URL.revokeObjectURL(u)),1000); son(v); };
@@ -3171,18 +3203,19 @@ async function projeMail(o){ o=o&&o.oto?o:{}; const blok=String((S.ydSec&&S.ydSe
   if(!/^YD[12]$/.test(blok)){ alert("Proje YD1/YD2 Teklif Bekleniyor listesinden seçilmemiş; mail alıcısı belirlenemiyor.\n\nYeni teklifte \"Proje klasörü seç\" ile listeden projeyi seçiniz."); return; }
   const not=String(($("pn_notlar")||{}).value||"").split(/\n+/).map(x=>x.trim()).filter(Boolean), G=(S.notGorsel&&S.notGorsel.notlar)||[];
   if(!o.oto&&!not.length&&!G.length&&!confirm("Müşteriye bildirilecek not yok. Yalnız PDF ile gönderilsin mi?")) return;
-  const kim=blok==="YD1"?"Mustafa Nas":"Melike Başaran", ilk=$("f_revize").value!=="1"&&!(S.kaynak&&S.kaynak.revize); /* SOUM-261130-MKB19 */ if(!o.oto&&!confirm("Proje maili "+kim+"'a gönderilecek (cc Orhan Bulut): notlar"+(G.length?" + "+G.length+" görsel":"")+" + teklif PDF'i. Gönderilsin mi?")) return;
+  const kim=blok==="YD1"?"Mustafa Nas":"Melike Başaran", ilk=await ilkTeklifMi(); /* SOUM-261130-MKB19 */ /* SOUM-261221-MKB62-ILK */ if(!o.oto&&!confirm("Proje maili "+kim+"'a gönderilecek (cc Orhan Bulut): notlar"+(G.length?" + "+G.length+" görsel":"")+" + teklif PDF'i. Gönderilsin mi?")) return;
   if(!S.poz.length){ alert("Önce Pencad raporunu okutunuz ya da kayıtlı formu açınız; poz yokken teklif PDF'i oluşturulamaz."); return; } /* SOUM-PROJE-MAIL-FIX */
   const Y={yakala:1}; pdfYap(Y); if(!Y.html){ alert("Teklif PDF'i hazırlanamadı; sayfanın üstündeki kırmızı uyarıya bakınız."); return; }
   durum("Proje maili hazırlanıyor (PDF oluşturuluyor)…");
   try{ const pdf=await cgvEkle(await pdfBlob(Y)); /* SOUM-261130-MKB19-CGV */
     let V=null; if(DIL()==="fr"){ durum("Montajlı ve montajsız PDF'ler hazırlanıyor…"); const v0=await frPdfVaryant("0"), v1=await frPdfVaryant("1"); if(v0&&v1) V=$("f_mont").value==="1"?[v1,v0]:[v0,v1]; } /* SOUM-261218-MKB61-POSE */
     let ek=null, ekHata=""; if(ilk){ try{ ek=await ozetPdf(); }catch(e){ console.warn(e); ekHata=String(e.message||e); } } /* SOUM-261130-MKB19-OZETPDF */
+    let ek3=null; if(ilk&&GBP()){ try{ ek3={ad:"ARBOR Process Stages.pdf",blob:new Blob([await sablonAl("ps")],{type:"application/pdf"})}; }catch(e){ console.warn(e); ekHata=(ekHata?ekHata+" · ":"")+"ARBOR Process Stages: "+String(e.message||e); } } /* SOUM-261221-MKB62-PS (21.12.2026, Melike Başaran; Melih onayı): İngiltere ilk teklif mailine ARBOR Process Stages */
     let hz=null; if(not.length){ durum("Notlar müşteriye gidecek biçimde düzenleniyor…"); try{ const q=await SB.functions.invoke("soum-proje-mail",{body:{mod:"onizle",blok,notlar:not}}); if(!q.error&&q.data&&q.data.ok&&q.data.duzenlendi) hz={tr:q.data.tr||[],ceviri:q.data.ceviri||null,dil:q.data.dil||""}; }catch(e){ console.warn(e); } }
-    if(!(await gonderOnay({pdf:V?V[0].blob:pdf,ad:V?V[0].ad:Y.ad+".pdf",ek2:V?V[1]:null/* SOUM-261218-MKB61-POSE */,ek,ekHata,hz,not,G,kim}))){ durum("Gönderim onaylanmadı; proje maili gönderilmedi.","uyari"); return false; } /* SOUM-261130-MKB19-ONIZLE */
+    if(!(await gonderOnay({pdf:V?V[0].blob:pdf,ad:V?V[0].ad:Y.ad+".pdf",ek2:V?V[1]:null/* SOUM-261218-MKB61-POSE */,ek,ek3,ekHata,hz,not,G,kim}))){ durum("Gönderim onaylanmadı; proje maili gönderilmedi.","uyari"); return false; } /* SOUM-261130-MKB19-ONIZLE */
     const z=new Date(), kok="mail/"+z.toISOString().slice(0,7).replace("-","/")+"/"+z.getTime(), D=[];
     const yy=async(yol,blob,tip,ad)=>{ const u=await SB.storage.from("soum-teklif").upload(yol,blob,{upsert:false,contentType:tip}); if(u.error) throw u.error; D.push({yol,ad}); };
-    if(V){ for(const x of V) await yy(kok+"_"+dosyaTem(x.ad.replace(/\.pdf$/i,""))+".pdf",x.blob,"application/pdf",x.ad); } else await yy(kok+"_"+dosyaTem(Y.ad)+".pdf",pdf,"application/pdf",Y.ad+".pdf"); /* SOUM-261218-MKB61-POSE: ilk dosya (formdaki montaj seçimi) arşiv kaydına bağlanır */ if(ek) await yy(kok+"_ozet_"+dosyaTem(ek.ad),ek.blob,"application/pdf",ek.ad); /* SOUM-261130-MKB19-OZETPDF */
+    if(V){ for(const x of V) await yy(kok+"_"+dosyaTem(x.ad.replace(/\.pdf$/i,""))+".pdf",x.blob,"application/pdf",x.ad); } else await yy(kok+"_"+dosyaTem(Y.ad)+".pdf",pdf,"application/pdf",Y.ad+".pdf"); /* SOUM-261218-MKB61-POSE: ilk dosya (formdaki montaj seçimi) arşiv kaydına bağlanır */ if(ek) await yy(kok+"_ozet_"+dosyaTem(ek.ad),ek.blob,"application/pdf",ek.ad); /* SOUM-261130-MKB19-OZETPDF */ if(ek3) await yy(kok+"_ps_"+dosyaTem(ek3.ad),ek3.blob,"application/pdf",ek3.ad); /* SOUM-261221-MKB62-PS */
     const GR=[]; for(let i=0;i<G.length;i++){ const b=await (await fetch(G[i].d)).blob(), yol=kok+"_g"+(i+1)+".jpg"; const u=await SB.storage.from("soum-teklif").upload(yol,b,{upsert:false,contentType:"image/jpeg"}); if(u.error) throw u.error; GR.push({yol,n:String(G[i].n||"").trim()||"Görsel "+(i+1)}); } /* SOUM-261123-MAILGORSEL (23.11.2026, Melike Başaran): not görselleri ek değil, mail metninde maddesinin yanında */
     const k=xlKisi(), r=await SB.functions.invoke("soum-proje-mail",{body:{blok,proje:$("f_proje").value,firma:$("f_firma").value,ref:$("f_ref").value,notlar:not,gorseller:GR /* SOUM-261118-SAYIM */,gonderen:k?(k.kod+" — "+k.ad):"",dosyalar:D,hazir:hz?{tr:hz.tr,ceviri:hz.ceviri}:undefined}}); /* SOUM-261130-MKB19: önizlemede gösterilen düzenlenmiş notlar */
     if(r.error) throw r.error; const d=r.data||{}; if(!d.ok) throw new Error(d.hata||"gönderilemedi");
@@ -3460,21 +3493,18 @@ function csNeden(w,h,arWe,solarYok){ const E=[], ad={uw:"Uw",ug:"Ug",db:"Ürün 
   if(!E.length&&h.seri){ const n=csAdaylar(w,Object.assign({},h,{seri:""}),arWe,solarYok).length; if(n) return h.seri+" serisinde uygun cam yok; seri «Hepsi» iken "+n+" cam var"; }
   if(!E.length) return "tek bir hedef kaldırılınca da cam çıkmıyor; hedefler birlikte karşılanamıyor";
   return E.map(([k,n,m])=>m?m:k==="db"&&h.seri?ad[k]+" ≥ "+h[k]+" dB engelliyor: "+h.seri+" serisinde bu değeri belgeleyen ürün akustik sertifikası yok (hedef kaldırılınca "+n+" cam var)":ad[k]+" hedefi engelliyor (kaldırılınca "+n+" cam var)").join("; "); }
-async function csBitir(el){ CS_OTO_BEKLE=true; /* CFO-TALEP-SOUM */ const D=csD(), dur=el.querySelector("[data-csdur]"); if(!D.camlar.length) return;
-  if(D.sertsiz&&!String(D.sertNot||"").trim()){ const n=el.querySelector("[data-cssertnot]"); if(n){ n.style.outline="2px solid #b00020"; n.focus(); } durum("«Sertifikasız camı kullanma sebebiniz nedir?» alanını doldurunuz.","hata"); return; } /* SOUM-261208-MKB53-SERTSIZ: zorunlu not */ const ESKI_SEC=((D.sonuc&&D.sonuc.satir)||[]).map(r=>r&&r.secAd?{c:r.secAd,onay:r.onay,onayCam:r.onayCam}:null); /* SOUM-261207-MKB51-SEC */
-  dur.textContent="Ürün Konfigürasyonu verisi yükleniyor…"; let w;
-  try{ w=await csCerceve(); }catch(e){ dur.textContent=""; durum("Cam Seçimi: "+esc(e.message||e),"hata"); return; }
-  dur.textContent="Camlar hesaplanıyor…"; await new Promise(r=>setTimeout(r,30));
+/* SOUM-261221-MKB62-CAMLAR: Cam Seçimi hesabının çekirdeği (csBitir ve Sayım «Camlar» sütunu ortak) */
+function csCoz(w,C,arWe,nedenYok){ let son=null;
   const solarYok=c=>csSolarYok(c.h);
-  const L=D.camlar.map(c=>{ try{ return csAdaylar(w,c.h,D.arWe!==false,solarYok(c)); }catch(e){ console.warn("cam seçimi",e); return []; } });
-  const muaf=D.camlar.map((c,i)=>!!c.h.sat||(L[i].length>0&&L[i].every(a=>csSat(a.c)||csEm(a.c)))||(solarYok(c)&&L[i].length>0/* SOUM-261217-MKB60-SOLAR (17.12.2026, Melike Başaran): solar değeri girilmemişse, yalnız solar kaplamalı cam bulunsa da Sfg/Tlg eşitlenmez */?"sol":false)); /* SOUM-261210-MKB54 (10.12.2026, Melike Başaran): «Sfg ve Tlg aynı» eşitlemesi yalnız solar kaplamalı camlarda; solar hedefi yoksa (öneriler solar kaplamasız) her cam kendi en ucuzu */
-  const uy=[], satir=D.camlar.map((c,i)=>({sec:0,aday:L[i].slice(0,40),muaf:muaf[i],yok:!L[i].length}));
-  satir.forEach((r,i)=>{ if(!r.yok) return; let nd=""; try{ nd=csNeden(w,D.camlar[i].h,D.arWe!==false,solarYok(D.camlar[i])); }catch(e){} r.neden=nd; uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(D.arWe!==false?" (ekle Ar-We işaretli)":"")+(nd?" — "+nd:"")+"."); }); /* SOUM-261130-MKB24-NEDEN */
+  const L=C.map(c=>{ try{ return csAdaylar(w,c.h,arWe,solarYok(c)); }catch(e){ console.warn("cam seçimi",e); return []; } });
+  const muaf=C.map((c,i)=>!!c.h.sat||(L[i].length>0&&L[i].every(a=>csSat(a.c)||csEm(a.c)))||(solarYok(c)&&L[i].length>0/* SOUM-261217-MKB60-SOLAR (17.12.2026, Melike Başaran): solar değeri girilmemişse, yalnız solar kaplamalı cam bulunsa da Sfg/Tlg eşitlenmez */?"sol":false)); /* SOUM-261210-MKB54 (10.12.2026, Melike Başaran): «Sfg ve Tlg aynı» eşitlemesi yalnız solar kaplamalı camlarda; solar hedefi yoksa (öneriler solar kaplamasız) her cam kendi en ucuzu */
+  const uy=[], satir=C.map((c,i)=>({sec:0,aday:L[i].slice(0,40),muaf:muaf[i],yok:!L[i].length}));
+  satir.forEach((r,i)=>{ if(!r.yok) return; let nd=""; try{ if(!nedenYok) nd=csNeden(w,C[i].h,arWe,solarYok(C[i])); }catch(e){} r.neden=nd; uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(arWe?" (ekle Ar-We işaretli)":"")+(nd?" — "+nd:"")+"."); }); /* SOUM-261130-MKB24-NEDEN */
   L.forEach((a,i)=>{ if(a&&a.solarAcik) uy.push("Cam "+(i+1)+": solar kaplamasız uygun cam olmadığından solar kaplamalı camlar da değerlendirildi (yangın camlarının çoğu solar kaplamalıdır)."); }); /* SOUM-261201-MKB35-KURAL */
   L.forEach((a,i)=>{ if(a&&a.disAcik) uy.push("Cam "+(i+1)+": dış camı en az 6 mm olan uygun cam yok; daha ince dış camlı camlar gösterildi."); }); /* SOUM-261217-OKA-CAM6 */
-  const N=D.camlar.map((c,i)=>i).filter(i=>!muaf[i]&&L[i].length), gk=a=>(a.g==null?"-":a.g.toFixed(1))+"|"+(a.tl==null?"-":a.tl.toFixed(1));
+  const N=C.map((c,i)=>i).filter(i=>!muaf[i]&&L[i].length), gk=a=>(a.g==null?"-":a.g.toFixed(1))+"|"+(a.tl==null?"-":a.tl.toFixed(1));
   /* SOUM-261216-MKB59-UGESIT (16.12.2026, Melike Başaran): Ug her koşulda tüm camlarda aynı (fark ≤ 0,1); Sfg ve Tlg yalnız solar hedefi girilen camlarda eşitlenir (satine/emaye hariç) */
-  const M0=D.camlar.map((c,i)=>i).filter(i=>muaf[i]&&L[i].length), MS=M0.filter(i=>muaf[i]==="sol"), ugI=u=>a=>u==null?a.ug==null:(a.ug!=null&&a.ug>=u-1e-9&&a.ug<=u+0.1+1e-9);
+  const M0=C.map((c,i)=>i).filter(i=>muaf[i]&&L[i].length), MS=M0.filter(i=>muaf[i]==="sol"), ugI=u=>a=>u==null?a.ug==null:(a.ug!=null&&a.ug>=u-1e-9&&a.ug<=u+0.1+1e-9);
   const ara=(N,O)=>{ let en=null; const I=N.concat(O); if(!I.length) return null; const K=N.map(i=>new Set(L[i].map(gk))), ort=N.length?[...K[0]].filter(k=>K.every(s=>s.has(k))):[null];
     ort.forEach(k=>{ const A=N.map(i=>L[i].filter(a=>gk(a)===k)).concat(O.map(i=>L[i])), U=[...new Set([].concat(...A).map(a=>a.ug))];
       U.forEach(u=>{ const icinde=ugI(u); let top=0, yal=0, uc=0; const sec=[];
@@ -3483,8 +3513,15 @@ async function csBitir(el){ CS_OTO_BEKLE=true; /* CFO-TALEP-SOUM */ const D=csD(
   let en=ara(N,M0); if(!en&&MS.length<M0.length){ en=ara(N,MS); if(en) uy.push("Satine/emaye camlarda diğer camlarla aynı Ug bulunamadı; bu camlar kendi en ucuzuyla gösterildi."); }
   if(!en&&N.length&&MS.length){ en=ara(N,[]); if(en) uy.push("Solar hedefi olmayan camlarda diğer camlarla aynı Ug bulunamadı; bu camlar kendi en ucuzuyla gösterildi (Ug farklı)."); }
   if(en){ en.I.forEach((i,j)=>{ const al=en.A[j].filter(ugI(en.u)); satir[i].aday=al.slice(0,40); satir[i].sec=Math.max(0,al.indexOf(en.sec[j])); });
-    const S0=en.sec; D.sonuc={satir,uyari:uy,grup:{g:en.n?S0[0].g:null,tl:en.n?S0[0].tl:null,ug1:Math.min(...S0.map(x=>x.ug==null?Infinity:x.ug)),ug2:Math.max(...S0.map(x=>x.ug==null?-Infinity:x.ug))},t:new Date().toISOString()}; }
-  else { if(N.length+M0.length>1) uy.push((N.length>1?"Solar hedefi olan camlarda Sfg ve Tlg'si aynı, tüm camlarda":"Tüm camlarda")+" Ug farkı ≤ 0,1 olan ortak cam bulunamadı; her cam için kendi en ucuz camı gösterildi (değerler farklı)."); D.sonuc={satir,uyari:uy,grup:null,t:new Date().toISOString()}; }
+    const S0=en.sec; son={satir,uyari:uy,grup:{g:en.n?S0[0].g:null,tl:en.n?S0[0].tl:null,ug1:Math.min(...S0.map(x=>x.ug==null?Infinity:x.ug)),ug2:Math.max(...S0.map(x=>x.ug==null?-Infinity:x.ug))},t:new Date().toISOString()}; }
+  else { if(N.length+M0.length>1) uy.push((N.length>1?"Solar hedefi olan camlarda Sfg ve Tlg'si aynı, tüm camlarda":"Tüm camlarda")+" Ug farkı ≤ 0,1 olan ortak cam bulunamadı; her cam için kendi en ucuz camı gösterildi (değerler farklı)."); son={satir,uyari:uy,grup:null,t:new Date().toISOString()}; }
+  return son; }
+async function csBitir(el){ CS_OTO_BEKLE=true; /* CFO-TALEP-SOUM */ const D=csD(), dur=el.querySelector("[data-csdur]"); if(!D.camlar.length) return;
+  if(D.sertsiz&&!String(D.sertNot||"").trim()){ const n=el.querySelector("[data-cssertnot]"); if(n){ n.style.outline="2px solid #b00020"; n.focus(); } durum("«Sertifikasız camı kullanma sebebiniz nedir?» alanını doldurunuz.","hata"); return; } /* SOUM-261208-MKB53-SERTSIZ: zorunlu not */ const ESKI_SEC=((D.sonuc&&D.sonuc.satir)||[]).map(r=>r&&r.secAd?{c:r.secAd,onay:r.onay,onayCam:r.onayCam}:null); /* SOUM-261207-MKB51-SEC */
+  dur.textContent="Ürün Konfigürasyonu verisi yükleniyor…"; let w;
+  try{ w=await csCerceve(); }catch(e){ dur.textContent=""; durum("Cam Seçimi: "+esc(e.message||e),"hata"); return; }
+  dur.textContent="Camlar hesaplanıyor…"; await new Promise(r=>setTimeout(r,30));
+  D.sonuc=csCoz(w,D.camlar,D.arWe!==false); /* SOUM-261221-MKB62-CAMLAR */
   ((D.sonuc&&D.sonuc.satir)||[]).forEach((r,i)=>{ const e=ESKI_SEC[i]; if(!r||!e||!r.aday) return; const j=r.aday.findIndex(a=>a.c===e.c); if(j>=0){ r.sec=j; r.secAd=e.c; if(e.onayCam===e.c){ r.onay=e.onay; r.onayCam=e.onayCam; } } }); /* SOUM-261207-MKB51-SEC: yeniden «Bitir»de elle seçilen cam korunur */
   csCiz(); durum("Cam Seçimi tamamlandı.","ok"); }
 setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
