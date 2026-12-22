@@ -440,18 +440,25 @@
     window.addEventListener("click",function(e){ var sp=e.target&&e.target.closest&&e.target.closest(".yz-rb"); if(!sp) return; e.preventDefault(); e.stopImmediatePropagation(); var x=BEK[sp.dataset.yz]; if(x) ac(x.yd_satir_id,x.blok,x.proje); },true); /* YD-NO-PRJ belge yakalayıcısından önce */
     var bekT=null; new MutationObserver(function(){ clearTimeout(bekT); bekT=setTimeout(bekCiz,300); }).observe(document.documentElement,{childList:true,subtree:true}); }
   /* TOPLANTI-DOKUM-YUKLE (21.12.2026, Melih): dökümü alınamayan toplantı — kişi müşteriden alıp yükleyene kadar No altında «🎙 n g» (rpc toplanti_dokum_bekleyen) */
-  var TOP={};
-  function topCiz(){ document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var L=TOP[tr.dataset.yd], sp=tr.querySelector(".yz-tp");
+  var TOP={}, TOPB=[];
+  /* TOPLANTI-EKSIK-BANT (22.12.2026, Melih): tutanağı eksik toplantılar üst bantta; projeye eşleşmeyen «projesi belirsiz» */
+  function topBant(){ var bant=document.getElementById("yz-top"); if(!TOPB.length){ if(bant) bant.remove(); return; }
+    if(!bant){ bant=document.createElement("div"); bant.id="yz-top"; bant.style.cssText="position:sticky;top:0;z-index:7998;background:#f1effa;border-bottom:2px solid #8f7fc9;padding:6px 12px;font:13px 'Segoe UI',system-ui,sans-serif;color:#3b2f6b"; document.body.insertBefore(bant,document.body.firstChild); }
+    var bh='<b>🎙 Tutanağı eksik toplantılar ('+TOPB.length+'):</b> '+TOPB.map(function(x){ var t=new Date(x.bas).toLocaleDateString("tr-TR",{day:"2-digit",month:"2-digit"}), kr=+x.is_gunu>2, st='margin-right:10px;color:'+(kr?'#b00020':'#3b2f6b')+';font-weight:'+(kr?'700':'400');
+      return x.yd_satir_id?'<a href="#" data-top="'+x.yd_satir_id+'" title="'+esc(x.konu||"")+'" style="'+st+'">'+esc(x.proje||("#"+x.yd_satir_id))+(x.proje_no?' ['+esc(x.proje_no)+']':'')+' '+t+'</a>':'<span title="Toplantı bir projeye eşleşmedi" style="'+st+'">'+esc(x.konu||"Toplantı")+' '+t+' (projesi belirsiz)</span>'; }).join("");
+    if(bant.dataset.sig===bh) return; bant.dataset.sig=bh; bant.innerHTML=bh;
+    bant.querySelectorAll("[data-top]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var tr=document.querySelector('tr[data-yd="'+a.dataset.top+'"]'); if(!tr) return; tr.scrollIntoView({block:"center"}); tr.style.outline="3px solid #8f7fc9"; setTimeout(function(){ tr.style.outline=""; },3000); }; }); }
+  function topCiz(){ topBant(); document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var L=TOP[tr.dataset.yd], sp=tr.querySelector(".yz-tp");
       if(!L){ if(sp){ if(sp.previousSibling&&sp.previousSibling.nodeName==="BR") sp.previousSibling.remove(); sp.remove(); } return; }
       var g0=Math.max.apply(null,L.map(function(x){ return +x.is_gunu||0; })), tt="Dökümü yüklenmemiş toplantı: "+L.map(function(x){ return (x.konu||"")+" ("+new Date(x.bas).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+")"; }).join("; ")+" — dökümü müşteriden alıp bu projeye yükleyiniz";
-      if(sp){ sp.textContent="🎙 "+gun(g0)+" g"; sp.title=tt; return; } var td=tr.querySelector("td"); if(!td) return;
+      if(sp){ var yt="🎙 "+gun(g0)+" g"; if(sp.textContent!==yt) sp.textContent=yt; if(sp.title!==tt) sp.title=tt; return; } var td=tr.querySelector("td"); if(!td) return;
       sp=document.createElement("span"); sp.className="yz-tp"; sp.textContent="🎙 "+gun(g0)+" g"; sp.title=tt;
       sp.style.cssText="display:inline-block;margin-left:4px;font-size:11px;font-weight:700;color:#fff;background:"+(g0>2?"#c0392b":"#e08a00")+";border-radius:8px;padding:0 6px;cursor:help";
       ["mousedown","pointerdown","dblclick","click"].forEach(function(t){ sp.addEventListener(t,function(e){ e.stopPropagation(); }); });
       td.appendChild(document.createElement("br")); td.appendChild(sp); }); }
   async function topYukle(){ var blok=/satis-yd1/.test(location.pathname)?"YD1":/satis-yd2/.test(location.pathname)?"YD2":null; if(!blok||!token()) return;
     try{ var r=await fetch(SB+"/rest/v1/rpc/toplanti_dokum_bekleyen",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"}); if(!r.ok) return; var L=await r.json();
-      TOP={}; (L||[]).filter(function(x){ return x.blok===blok; }).forEach(function(x){ (TOP[x.yd_satir_id]=TOP[x.yd_satir_id]||[]).push(x); }); topCiz(); }catch(e){} }
+      TOPB=(L||[]).filter(function(x){ return x.blok===blok; }); TOP={}; TOPB.filter(function(x){ return x.yd_satir_id; }).forEach(function(x){ (TOP[x.yd_satir_id]=TOP[x.yd_satir_id]||[]).push(x); }); topCiz(); }catch(e){} }
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(topYukle,4500); setInterval(topYukle,120000); var topT=null; new MutationObserver(function(){ clearTimeout(topT); topT=setTimeout(topCiz,350); }).observe(document.documentElement,{childList:true,subtree:true}); }
   /* YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): gönderilmeye hazır teklif taslakları — üstte bant + No altında «📝 Taslak» */
   var TSL={};
