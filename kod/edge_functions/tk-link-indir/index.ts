@@ -71,7 +71,7 @@ function sarmalAc(u: string): string {
 }
 const PAYLASIM = [
   /\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/,               // Nextcloud / ownCloud / j-doc
-  /dropbox\.com\/(?:s|scl|sh)\//i, /drive\.google\.com\/(?:file\/d|drive\/folders|open)/i, /docs\.google\.com\//i,
+  /dropbox\.com\/(?:s|scl|sh|t|transfer)\//i, /drive\.google\.com\/(?:file\/d|drive\/folders|open)/i, /docs\.google\.com\//i,
   /1drv\.ms\//i, /onedrive\.live\.com\//i, /sharepoint\.com\/:[a-z]:\//i,
   /wetransfer\.com\/downloads\//i, /we\.tl\//i, /box\.com\/s\//i, /swisstransfer\.com\/dl?\//i, /fromsmash\.com\//i, /\/VMPSatellite\/public\/company\/project\//i, /filemail\.com\/d\//i,
   /\.(pdf|zip|xlsx?|dwg|dxf|rar|7z)(\?|$)/i,
@@ -294,10 +294,18 @@ async function cosinex(url: string): Promise<Liste> {
   const sira = (y: string) => /^serviceDescription/.test(y) ? 0 : /\bLV|Leistungsverz/i.test(y) ? 0 : 1;
   return { tur: "cosinex", dosyalar: dosyalar.sort((a, b) => sira(a.yol) - sira(b.yol)) };
 }
+// DBX-TRANSFER (22.12.2026, Melih onayı «3a»): Dropbox Transfer (/t/, /transfer/) dosyayı yalnız sayfadaki düğmeyle verir, sayfada indirme adresi yoktur.
+// Tanınır, hata olarak yazılır → aynı gün WhatsApp'ta nedeni ve bağlantısıyla çıkar; dosya bilgisayardaki Chrome ile indirilir (giriş gerekmez).
+async function dropboxTransfer(url: string): Promise<Liste> {
+  const r = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow" }); await r.body?.cancel();
+  if (r.status === 404 || r.status === 410) throw new Error("bağlantının süresi dolmuş ya da silinmiş: " + url);
+  throw new Error("Dropbox Transfer otomatik inmiyor, Chrome ile indirilecek: " + url);
+}
 async function listele(url0: string): Promise<Liste> {
   const url = sarmalAc(url0);
   if (/\/VMPSatellite\/public\//i.test(url)) return cosinex(url);
   if (/\/(?:index\.php\/)?s\/[A-Za-z0-9]{8,40}/.test(url) && !/dropbox|box\.com|sharepoint\.com/i.test(url)) return nextcloud(url);
+  if (/dropbox\.com\/(t|transfer)\//i.test(url)) return dropboxTransfer(url);
   if (/dropbox\.com/i.test(url)) { const x = new URL(url); x.searchParams.set("dl", "1"); return tekDosya(x.toString(), "dropbox"); }
   const gd = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([A-Za-z0-9_-]+)/);
   if (gd) return tekDosya(`https://drive.google.com/uc?export=download&confirm=t&id=${gd[1]}`, "gdrive");
