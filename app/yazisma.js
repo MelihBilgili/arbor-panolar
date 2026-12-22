@@ -269,7 +269,7 @@
     q("[data-tur]").onchange=turDegis;
     /* TEKLIF-PROTO-EK (18.12.2026, Melih): seçilen teklifle aynı satır ve tarihli Prototype teklifinin arşivdeki PDF'i eklere kendiliğinden girer */
     var protoEk=function(){ CUR.arsiv=CUR.arsiv.filter(function(e){ return !e.oto; }); var tur=q("[data-tur]").value, sel=q("[data-teklif]").value, TL=CUR.tl||[], t=TL.filter(function(x){ return String(x.id)===sel; })[0];
-      if(t&&(tur==="ilk"||tur==="rev")&&t.pdf_yolu) CUR.arsiv.unshift({ad:String(t.pdf_yolu).split("/").pop().replace(/^\d+_/,""),tip:"application/pdf",bucket:"soum-teklif",yol:t.pdf_yolu,parca:0,oto:1}); /* YAZISMA-TASLAK-TEKLIF: seçilen teklifin PDF'i ekte görünür */
+      if(t&&(tur==="ilk"||tur==="rev")&&t.pdf_yolu) CUR.arsiv.unshift({ad:/^yazisma\//.test(t.pdf_yolu)&&t.dosya_adi?t.dosya_adi:String(t.pdf_yolu).split("/").pop().replace(/^\d+_/,""),tip:"application/pdf",bucket:/^yazisma\//.test(t.pdf_yolu)?"tk-arsiv":"soum-teklif",yol:t.pdf_yolu,parca:0,oto:1}); /* YAZISMA-TASLAK-TEKLIF: seçilen teklifin PDF'i ekte görünür */
       if(t&&(tur==="ilk"||tur==="rev")&&!/prototyp/i.test((t.dosya_adi||"")+" "+(t.pdf_yolu||""))) TL.forEach(function(x){ if(x.id!==t.id&&x.pdf_yolu&&x.tarih===t.tarih&&x.yd_satir_id===t.yd_satir_id&&/prototyp/i.test((x.dosya_adi||"")+" "+x.pdf_yolu)) CUR.arsiv.push({ad:String(x.pdf_yolu).split("/").pop().replace(/^\d+_/,""),tip:"application/pdf",bucket:"soum-teklif",yol:x.pdf_yolu,parca:0,oto:1}); });
       seckinCiz(); };
     q("[data-teklif]").onchange=function(){ bil(); protoEk(); sablonUygula(false); };
@@ -283,6 +283,7 @@
       var nz=function(x){ return String(x||"").toLocaleLowerCase("tr").replace(/\s+/g," ").trim(); };
       var ay=KR.filter(function(x){ return nz(x.proje)===nz(me.proje)&&nz(x.musteri)===nz(me.musteri); }), ids=ay.map(function(x){ return x.id; });
       var gel=ay.map(function(x){ return x.gelen_tarih||""; }).filter(Boolean).sort()[0]||""; CUR.yeni=gel>"2026-12-01";
+      if(CUR.yeni){ try{ var gi=await rest("rpc/yd_proje_gelis?p_satir="+yd+"&p_proje="+encodeURIComponent(me.proje||"")); if(typeof gi==="string"&&gi) CUR.yeni=gi>"2026-12-01"; }catch(_e){} } /* YD-FORM-DISI-ISTISNA (22.12.2026, Melih): onaylı satırda form dışı teklif seçilebilir */
       var TL=ids.length?await rest("soum_teklif?yd_satir_id=in.("+ids.join(",")+")&or=(gecerli.is.null,gecerli.eq.true)&select=id,olusturma,proje,firma,ref,net_montaj_haric,para_birimi,iskonto,form_yolu,pdf_yolu,depo_yolu,dosya_adi,tarih,yd_satir_id&order=olusturma.desc&limit=40"):[];
       TL=TL.filter(function(t){ return t.net_montaj_haric!=null&&t.iskonto!=null&&(!CUR.yeni||t.form_yolu); }); CUR.tl=TL;
       q("[data-teklif]").innerHTML='<option value="">— Arşivden teklif seçiniz —</option>'+TL.map(function(t){ return '<option value="'+t.id+'">#'+t.id+' · '+esc(t.ref||"")+' · '+esc(t.firma||t.proje||"")+' · '+Number(t.net_montaj_haric).toLocaleString("tr-TR",{maximumFractionDigits:0})+' '+esc(t.para_birimi||"EUR")+' · '+new Date(t.olusturma).toLocaleDateString("tr-TR")+(t.form_yolu?"":" · eski şablon")+'</option>'; }).join("");
