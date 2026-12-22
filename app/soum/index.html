@@ -150,7 +150,7 @@ Form Pencad <b>Detaylı Rapor</b> (ya da Rapor) PDF'inden pozları, fiyatları, 
 • <b>Teklifi veren</b> projenin YD sorumlusu (YD1 Mustafa Nas, YD2 Melike Başaran), <b>Hazırlayan</b> formu kullanan kişi olarak gelir; ikisi de değiştirilebilir. <b>Proje adresi</b> proje dosyalarından doldurulur; emin olunamayan adres yazılmaz, kaynağı kutunun üzerine gelince görünür.<br>
 • <b>Teklif bilgileri</b>: müşteri yetkilisi, şirket ve proje adresi, Ref, montaj, bina durumu, üretim süresi. <b>Revize teklif = Evet</b> seçilirse revizyon notu zorunludur. Üretim süresi Ürün Fiyatlandırma › Termin tablosundan gelir; farklı süre yazılırsa yönetim onayı gerekir.<br>
 • <b>Ticari ve Teknik bilgiler</b> (Proje kartı): projenin geneline ilişkin bütün bilgiler iki bölümdedir. <b>Ticari</b>: proje, müşteri, prorata, montajı biz mi yapıyoruz, teklif tarihi, Par/hazırlayan, dil/bölge, sınıf/iskonto, üretim süresi, nakliye, insertion, örnek daire, opsiyonlar. <b>Teknik</b>: ürün, akustik/termal, montaj tipi, söve/pervaz/prototip (ayrıntılı seçim), camlar, ekstra malzemeler (denizlik ayrıntılı), panjur, kepenk, PAS 24. Montaj Dahil/Hariç «Montajı biz yapıyoruz» ile «Montaj tipi»nden, Duvar dışı montaj «Dış montaj»dan gelir.<br>
-• <b>Değer x Poz Eşleme</b> (Proje bölümünün altında): pozlardaki her bilgi türünün (seri, ağaç, cam, Ug, Uw, Rw+Ctr, Sfg, Tlg, montaj, söve, denizlik, menfez, PMR eşik, panjur) farklı değerleri ve her değerin kapsadığı pozlar. Değer ya da kapsam hücresine sağ tık: ⓘ · Onayla · Düzelt; ⓘ açılmadan Onayla ve Düzelt kapalı. Sol kenar sarı: onay bekliyor, yeşil: onaylandı. Değeri düzenlemek o satırdaki bütün pozları değiştirir; kapsama eklenen pozlar o değeri alır; «+ Yeni değer» seçilen pozlara yeni değer verir.<br>
+• <b>Değer x Poz Eşleme</b> (Proje bölümünün altında): pozlardaki her bilgi türünün (seri, ağaç, cam, Ug, Uw, Rw+Ctr, Sfg, Tlg, montaj, söve, denizlik, menfez, PMR eşik, panjur) farklı değerleri ve her değerin kapsadığı pozlar. Değer ya da kapsam hücresine sağ tık: ⓘ · Onayla · Düzelt; ⓘ açılmadan Onayla ve Düzelt kapalı. Sol kenar sarı: onay bekliyor, yeşil: onaylandı. Düzelt sebep ve açıklama ister; düzeltme o satırdaki bütün pozlara ve aynı anda Sayım bloğuna yazılır, Sayım ayrıca onay istemez; kapsama eklenen pozlar o değeri alır; «+ Yeni değer» seçilen pozlara yeni değer verir.<br>
 • <b>Cam Seçimi</b>: cam (Ug, Sfg, Tlg) ve pencere (Uw, Sfw, Tlw) hedefleri girilir; Ug tüm camlarda aynı tutulur, Sfg ve Tlg yalnız solar hedefi girilen camlarda eşitlenir. Bölge Fransa ise dış camı en az 6 mm olan camlar ve önce çift cam önerilir.<br>
 • <b>Pozlar</b>: beyaz kutular düzenlenebilir (cam, seri, açıklama, opsiyon vb.). Aynı binadaki pozlar bina adı başlığı altında gruplanır; panel ve ızgara bilgisi Açıklamalar'dadır. <b>Uw hesaplanan</b>: orta kayıtlar çizimden sayılır (karolaj sayılmaz) ve Uw hücresinde elle düzeltilebilir; giyotin pencerede giyotin hesabı uygulanır.<br>
 • <b>Pencad ekstra malzemeleri</b>: Offre'deki «PV …» satırı = Pencad tutarı × iskonto çarpanı × çarpan.<br>
@@ -2951,7 +2951,8 @@ function claudeSayimYukle(R,yd){ try{ if(!Array.isArray(R)||!R.length) return fa
   if(S.poz&&S.poz.length){ try{ syEkUygula(); sayimPoz(); pozCiz(); hesapla(); }catch(_e){} } return true; }catch(e){ return false; } }
 /* SOUM-261215-SAGTIK: tk script'inin Sayım hücresi düzeltmesi / satır ekle-çıkar için (S arbmain kapsamında) */
 function claudeSayimSayi(){ return (S.sayim||[]).filter(sayimDolu).length; }
-function claudeSayimSatir(i){ return Object.assign({},(S.sayim||[])[i]||{}); }
+function claudeSayimSatir(i){ const r=Object.assign({},(S.sayim||[])[i]||{}); delete r.dxp; return r; }
+function claudeSayimDxp(i,k){ const r=(S.sayim||[])[i], d=r&&r.dxp&&r.dxp[k]; return d&&String(r[k]||"")===String(d.v)?d.t:""; } /* SOUM-261222-DXP-SAYIM */
 function claudeSayimYenile(){ document.querySelectorAll("[data-sykutu]").forEach(k=>{ try{ sayimKur(k); }catch(_e){} }); if(S.poz&&S.poz.length){ try{ syEkUygula(); sayimPoz(); pozCiz(); hesapla(); }catch(_e){} } }
 function claudeSayimHucre(i,k,v){ S.sayim=S.sayim||[]; S.sayim[i]=S.sayim[i]||{}; S.sayim[i][k]=String(v==null?"":v); claudeSayimYenile(); }
 function claudeSayimKoy(A){ const a=syOpsAyir(Array.isArray(A)?A:[]); A=a.R; S.sayimOps=a.O; S.sayim=A.map(r=>Object.assign({},r)); claudeSayimYenile(); }
@@ -3314,7 +3315,7 @@ async function projeMail(o){ o=o&&o.oto?o:{}; const blok=String((S.ydSec&&S.ydSe
    Satine / emaye camlar eşitlemeye girmez (kendi en ucuzu). Solar değeri (Proje bilgileri Sw ya da camın Sfg hedefi) yoksa solar kaplamalı cam önerilmez; eşit fiyatta en yalın cam.
    «ekle Ar-We» (varsayılan işaretli) işaretliyken adında Ar-We olmayan camlar seçime girmez. Her satırda tek cam; tıklayınca aynı gruptaki alternatifler seçilebilir. Formu kaydet JSON'una camSecim olarak girer. */
 /* SOUM-261218-PROJE-GENEL (18.12.2026, Melih): Proje bölümünde «Pozlardan proje geneli». Pozlarda geçen her bilgi türü (seri, ağaç, cam, cam güvenlik sınıfı, Ug, Uw, Rw+Ctr, Sfg, Tlg, montaj, söve, denizlik, menfez, PMR eşik, panjur) için pozlardaki farklı değer sayısı kadar satır; her satırda değer ve kapsadığı pozlar iki ayrı bilgi. Her biri için ⓘ (kaynak + pozlar) · ✓ Onayla · ✎ Düzenle; ⓘ açılmadan Onayla da Düzenle de kapalı. Değer düzenlenince o satırdaki bütün pozlara yazılır; kapsam düzenlenince listeye eklenen pozlar bu değeri alır (pozu çıkarmak için başka satıra ya da «+ Yeni değer»e ekleyin). Onaylar formJ.pgOnay; değer ya da kapsam değişince onay düşer. Pencad'den gelen türler (seri, ağaç, montaj, Var/Yok) yalnız onaylanır. */
-S.pgOnay={}; const PGI={}; let PGE=null, PGU="";
+S.pgOnay={}; const PGI={}; let PGU="";
 const pgSay=v=>{ const t=String(v==null?"":v).trim(); if(t==="") return null; const x=+t.replace(",","."); return isNaN(x)?null:x; };
 const pgF=(v,d)=>v==null||v===""||isNaN(+v)?"":frN(+v,d);
 const pgKisi=()=>{ try{ const e=(typeof ARB_EMAIL!=="undefined")?ARB_EMAIL:""; const k=window.ARB_KISI_AL&&ARB_KISI_AL(e); return (k&&k.kod)||(e==="int@arbor.com.tr"?"MB":e); }catch(e){ return ""; } };
@@ -3337,43 +3338,68 @@ function pgGrup(t){ const G=new Map(); S.poz.forEach((p,i)=>{ let v=""; try{ v=S
 function pgBilgi(t,g,kap){ const L=g.ix.map(i=>S.poz[i]);
   if(kap) return '<b>Kapsam</b> — '+L.length+' poz · '+fN(L.reduce((a,p)=>a+(+p.F||0),0),0)+' adet<table style="border-collapse:collapse;margin-top:4px">'+g.ix.map(i=>{ const p=S.poz[i]; return '<tr><td style="padding:1px 8px 1px 0"><b>'+esc(pgNo(i))+'</b></td><td style="padding:1px 8px 1px 0">'+esc(p.kod||"")+'</td><td style="padding:1px 8px 1px 0">'+esc((p.L||"")+"×"+(p.H||""))+'</td><td>'+esc(p.F||"")+' adet</td></tr>'; }).join("")+'</table>';
   const kay=t.yaz?(t.k==="cam"?"Pencad raporundaki cam (Cam Listesi eşleşmesi); elle değiştirilmiş pozlar ayrıca yazılır":"Pencad raporu + Cam Listesi / Ürün değerleri; Pozlar tablosunda elle değiştirilmiş olabilir"):t.k==="pose"?"DPGF (proje dosyası) poz eşleşmesi":"Pencad raporu (pozun stok kalemleri)";
-  return '<b>'+esc(t.ad)+'</b>: «'+esc(g.v||"(boş)")+'» · '+L.length+' poz<br>Kaynak: '+kay
+  const DZ=((S.pgOnay||{})._duz||[]).filter(d=>d.k===t.k&&d.yeni===g.v);
+  return '<b>'+esc(t.ad)+'</b>: «'+esc(g.v||"(boş)")+'» · '+L.length+' poz<br>Kaynak: '+kay+DZ.map(d=>'<br>Düzeltme: '+esc(d.eski+" → "+d.yeni+" · poz "+d.poz+" · "+d.tur+": "+d.ac+" · "+d.kisi)).join("")
     +(t.k==="cam"?'<br>'+L.map(p=>'Poz '+esc(String(p.no))+': Pencad «'+esc(p.camPdf||"")+'»'+(p.cam&&p.cam.stok_kodu?' · '+esc(p.cam.stok_kodu):'')+(p.camElle?' · <span style="color:#9a3a00">elle: «'+esc(p.camFr||"")+'»</span>':'')).join("<br>"):''); }
 function pgCiz(){ const el=$("pgPoz"); if(!el) return; if(!S.poz||!S.poz.length){ el.innerHTML='<div class="tit" style="margin-top:10px">Değer x Poz Eşleme</div><p class="ipucu">Pencad raporu okununca pozlardaki her bilgi türünün farklı değerleri ve kapsadığı pozlar burada listelenir.</p>'; return; }
   const O=S.pgOnay||(S.pgOnay={}), kil=(()=>{ try{ return !!kayitKilitli(); }catch(e){ return false; } })();
   /* SOUM-261222-DXP-SAGTIK (22.12.2026, Melih): ⓘ · Onayla · Düzelt düğme değil, Değer / Kapsadığı pozlar hücresinde sağ tık menüsü (TKD.menu); durum hücrenin sol kenar renginde */
   const pgDz=t=>!t.yaz?"Pencad'den gelir; Pencad'de değiştirip raporu yeniden okuyun":(t.kap&&t.kap())||(kil?"Müşteriye gönderilmiş teklif düzeltmeye kapalı":"");
-  const pgOn=on=>"Onaylandı · "+(on.kisi||"")+" · "+new Date(on.at).toLocaleDateString("tr-TR");
-  const dg=(tip,key,t,i)=>{ const on=O[key]; return ' data-pgc="'+tip+'|'+t.k+'|'+i+'" class="'+(on?'tkd-onay':'tkd-bek')+'" title="'+esc((on?pgOn(on):"Onay bekliyor")+" — sağ tık: ⓘ · Onayla · Düzelt")+'"'; };
+  const pgOn=on=>(on.duz?"Düzeltildi · "+(on.eski||"(boş)")+" → "+(on.yeni||"(boş)")+" · "+on.tur+": "+on.ac+" · ":"Onaylandı · ")+(on.kisi||"")+" · "+new Date(on.at).toLocaleDateString("tr-TR");
+  const dg=(tip,key,t,i)=>{ const on=O[key]; return ' data-pgc="'+tip+'|'+t.k+'|'+i+'" class="'+(on?(on.duz?'tkd-duz':'tkd-onay'):'tkd-bek')+'" title="'+esc((on?pgOn(on):"Onay bekliyor")+" — sağ tık: ⓘ · Onayla · Düzelt")+'"'; };
   let bekle=0, html='';
   PG_TUR.forEach(t=>{ const G=pgGrup(t); if(G.every(g=>g.v==="")) return;
     G.forEach((g,i)=>{ if(!O[g.vK]) bekle++; if(!O[g.kK]) bekle++;
-      const eV=PGE===("v|"+t.k+"|"+i), eK=PGE===("k|"+t.k+"|"+i), nos=g.ix.map(pgNo);
-      html+='<tr'+(i===0?' style="border-top:1px solid #dfe5eb"':'')+'>'+(i===0?'<td rowspan="'+(G.length+(PGE==="y|"+t.k?1:0))+'" style="padding:4px 8px;vertical-align:top;white-space:nowrap"><b>'+esc(t.ad)+'</b><div class="mini">'+G.length+' çeşit</div>'+(t.yaz?'<button type="button" class="pgb" data-pgy="'+t.k+'" style="margin-top:4px;font-size:11px"'+(G.some(x=>PGI[x.vK])&&!kil&&!(t.kap&&t.kap())?'':' disabled')+' title="Bazı pozlara yeni bir değer verir (önce bu türde bir hücrede sağ tık → ⓘ)">+ Yeni değer</button>':'')+'</td>':'')
-        +'<td'+dg("v",g.vK,t,i)+' style="padding:4px 8px;vertical-align:top;max-width:420px">'+(eV?'<input data-pgev="'+t.k+'|'+i+'" value="'+esc(g.v)+'" style="width:100%;box-sizing:border-box">':esc(g.v||"(boş)"))+'<div data-pgib="v|'+t.k+'|'+i+'" class="mini" style="display:none;background:#f7f9fb;padding:4px 6px;margin-top:4px"></div></td>'
-        +'<td'+dg("k",g.kK,t,i)+' style="padding:4px 8px;vertical-align:top;max-width:360px"><span class="mini">'+g.ix.length+' poz:</span> '+(eK?'<input data-pgek="'+t.k+'|'+i+'" value="'+esc(nos.join(", "))+'" style="width:100%;box-sizing:border-box" title="Poz numaralarını virgülle yazınız; eklenen pozlar bu değeri alır">':esc(nos.join(", ")))+'<div data-pgib="k|'+t.k+'|'+i+'" class="mini" style="display:none;background:#f7f9fb;padding:4px 6px;margin-top:4px"></div></td></tr>'; });
-    if(PGE==="y|"+t.k) html+='<tr><td style="padding:4px 8px"><input data-pgyv="'+t.k+'" placeholder="Yeni değer" style="width:100%;box-sizing:border-box"></td><td style="padding:4px 8px"><input data-pgyk="'+t.k+'" placeholder="Poz numaraları (virgülle)" style="width:70%"> <button type="button" class="btn2" data-pgyok="'+t.k+'">Uygula</button> <button type="button" class="btn2" data-pgyvaz>Vazgeç</button></td></tr>'; });
+      const nos=g.ix.map(pgNo);
+      html+='<tr'+(i===0?' style="border-top:1px solid #dfe5eb"':'')+'>'+(i===0?'<td rowspan="'+(G.length)+'" style="padding:4px 8px;vertical-align:top;white-space:nowrap"><b>'+esc(t.ad)+'</b><div class="mini">'+G.length+' çeşit</div>'+(t.yaz?'<button type="button" class="pgb" data-pgy="'+t.k+'" style="margin-top:4px;font-size:11px"'+(G.some(x=>PGI[x.vK])&&!kil&&!(t.kap&&t.kap())?'':' disabled')+' title="Bazı pozlara yeni bir değer verir (önce bu türde bir hücrede sağ tık → ⓘ)">+ Yeni değer</button>':'')+'</td>':'')
+        +'<td'+dg("v",g.vK,t,i)+' style="padding:4px 8px;vertical-align:top;max-width:420px">'+esc(g.v||"(boş)")+'<div data-pgib="v|'+t.k+'|'+i+'" class="mini" style="display:none;background:#f7f9fb;padding:4px 6px;margin-top:4px"></div></td>'
+        +'<td'+dg("k",g.kK,t,i)+' style="padding:4px 8px;vertical-align:top;max-width:360px"><span class="mini">'+g.ix.length+' poz:</span> '+esc(nos.join(", "))+'<div data-pgib="k|'+t.k+'|'+i+'" class="mini" style="display:none;background:#f7f9fb;padding:4px 6px;margin-top:4px"></div></td></tr>'; });
+  });
   el.innerHTML='<div class="tit" style="margin-top:10px">Değer x Poz Eşleme <span>— her bilgi türündeki farklı değerler ve kapsadıkları pozlar'+(bekle?' · <b style="color:#b00020">'+bekle+' onay bekliyor</b>':' · hepsi onaylı')+'</span></div>'
     +'<!-- SOUM-261221-DXP-AD: «Pozlardan proje geneli» → «Değer x Poz Eşleme», açıklama satırı kaldırıldı -->'
     +(PGU?'<div class="mini" style="color:#b00020;margin:0 0 4px">'+esc(PGU)+'</div>':'')
     +'<div style="overflow:auto"><table style="border-collapse:collapse;font-size:12px;width:100%"><thead><tr style="background:#f2f5f8"><th style="padding:4px 8px;text-align:left">Bilgi türü</th><th style="padding:4px 8px;text-align:left">Değer</th><th style="padding:4px 8px;text-align:left">Kapsadığı pozlar</th></tr></thead><tbody>'+html+'</tbody></table></div>';
-  const T=k=>PG_TUR.find(x=>x.k===k), coz=s=>{ const [tip,k,i]=s.split("|"); const t=T(k); const g=pgGrup(t)[+i]; return {tip,t,g,key:g&&(tip==="v"?g.vK:g.kK)}; }, yenile=()=>{ try{ pozCiz(); }catch(e){} try{ hesapla(); }catch(e){} pgCiz(); };
+  const T=k=>PG_TUR.find(x=>x.k===k), coz=s=>{ const [tip,k,i]=s.split("|"); const t=T(k); const g=pgGrup(t)[+i]; return {tip,t,g,key:g&&(tip==="v"?g.vK:g.kK)}; };
   const pgI=d=>{ const x=coz(d); if(!x.g) return; const bul=()=>$("pgPoz").querySelector('[data-pgib="'+d+'"]'), ilk=!PGI[x.key]; PGI[x.key]=1; if(ilk){ PGU=""; pgCiz(); } const k=bul(); if(!k) return; if(!ilk&&k.style.display!=="none"){ k.style.display="none"; return; } k.innerHTML=pgBilgi(x.t,x.g,x.tip==="k"); k.style.display=""; };
-  const pgO=d=>{ const x=coz(d); if(!x.g||!PGI[x.key]) return; O[x.key]={kisi:pgKisi(),at:new Date().toISOString()}; pgCiz(); };
-  const pgE=d=>{ const x=coz(d); if(!x.g||!PGI[x.key]||pgDz(x.t)) return; PGE=d; PGU=""; pgCiz(); const f=$("pgPoz").querySelector("[data-pgev],[data-pgek]"); if(f){ f.focus(); f.select&&f.select(); } };
-  el.oncontextmenu=e=>{ if(!e.target.closest("table")) return; e.preventDefault(); const td=e.target.closest("[data-pgc]"); if(!td||e.target.closest("input")||!window.TKD||!TKD.menu) return; const d=td.dataset.pgc, x=coz(d); if(!x.g) return; const ia=!!PGI[x.key], on=O[x.key], dz=pgDz(x.t);
+  const pgO=d=>{ const x=coz(d); if(!x.g||!PGI[x.key]) return; O[x.key]={kisi:pgKisi(),at:new Date().toISOString()}; pgCiz(); pgSyBitir(); };
+  const pgE=d=>{ const x=coz(d); if(!x.g||!PGI[x.key]||pgDz(x.t)) return; pgDuzelt(x.t,x.g,x.tip); };
+  el.oncontextmenu=e=>{ if(!e.target.closest("table")) return; e.preventDefault(); const td=e.target.closest("[data-pgc]"); if(!td||!window.TKD||!TKD.menu) return; const d=td.dataset.pgc, x=coz(d); if(!x.g) return; const ia=!!PGI[x.key], on=O[x.key], dz=pgDz(x.t);
     TKD.menu(e,x.t.ad+(x.tip==="k"?" · kapsadığı pozlar":"")+" · "+(on?pgOn(on):"Onay bekliyor")+(ia?"":" · önce ⓘ"),[{t:"ⓘ  Kaynak ve pozlar",f:()=>pgI(d)},
       {t:"✓  Onayla",dis:!ia||!!on,title:on?"Onaylandı":ia?"Kontrol ettim, onaylıyorum":"Önce ⓘ ile kaynağı açın",f:()=>pgO(d)},
       {t:"✎  Düzelt",dis:!ia||!!dz,title:!ia?"Önce ⓘ ile kaynağı açın":dz||"Düzelt",f:()=>pgE(d)}]); };
-  const noBul=s=>{ const L=String(s||"").split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean), ix=[], yok=[]; L.forEach(n=>{ const i=S.poz.findIndex((p,j)=>pgNo(j)===n); if(i<0) yok.push(n); else if(!ix.includes(i)) ix.push(i); }); return {ix,yok}; };
-  const kapat=ev=>{ if(ev.key==="Escape"){ PGE=null; pgCiz(); } else if(ev.key==="Enter"&&ev.target.tagName==="INPUT") ev.target.blur(); };
-  el.querySelectorAll("[data-pgev]").forEach(f=>{ f.onkeydown=kapat; f.onchange=()=>{ const [k,i]=f.dataset.pgev.split("|"), t=T(k), g=pgGrup(t)[+i]; PGE=null; if(!g){ pgCiz(); return; } const v=f.value.trim(); if(v!==g.v) g.ix.forEach(j=>t.yaz(S.poz[j],v)); yenile(); }; f.onblur=()=>{ if(PGE) setTimeout(()=>{ if(PGE&&!$("pgPoz").contains(document.activeElement)){ PGE=null; pgCiz(); } },200); }; });
-  el.querySelectorAll("[data-pgek]").forEach(f=>{ f.onkeydown=kapat; f.onchange=()=>{ const [k,i]=f.dataset.pgek.split("|"), t=T(k), g=pgGrup(t)[+i]; PGE=null; if(!g){ pgCiz(); return; } const r=noBul(f.value); if(r.yok.length){ PGU="Bulunamayan poz: "+r.yok.join(", "); pgCiz(); return; } const ek=r.ix.filter(j=>!g.ix.includes(j)), cik=g.ix.filter(j=>!r.ix.includes(j)); ek.forEach(j=>t.yaz(S.poz[j],g.v)); PGU=cik.length?"Kapsamdan çıkarmak istediğiniz pozlar ("+cik.map(pgNo).join(", ")+") başka bir değer almadıkça bu satırda kalır; onları başka satıra ya da «+ Yeni değer»e ekleyiniz.":""; yenile(); }; });
-  el.querySelectorAll("[data-pgy]").forEach(b=>b.onclick=()=>{ PGE="y|"+b.dataset.pgy; PGU=""; pgCiz(); const f=$("pgPoz").querySelector("[data-pgyv]"); if(f) f.focus(); });
-  { const v=el.querySelector("[data-pgyvaz]"); if(v) v.onclick=()=>{ PGE=null; pgCiz(); }; }
-  { const b=el.querySelector("[data-pgyok]"); if(b) b.onclick=()=>{ const t=T(b.dataset.pgyok), v=el.querySelector("[data-pgyv]").value.trim(), r=noBul(el.querySelector("[data-pgyk]").value); if(!v||!r.ix.length){ PGU="Yeni değer ve en az bir poz numarası yazınız."; pgCiz(); return; } if(r.yok.length){ PGU="Bulunamayan poz: "+r.yok.join(", "); pgCiz(); return; } r.ix.forEach(j=>t.yaz(S.poz[j],v)); PGE=null; PGU=""; yenile(); }; }
+  el.querySelectorAll("[data-pgy]").forEach(b=>b.onclick=()=>pgDuzelt(T(b.dataset.pgy),null,"y"));
 }
-hesapla=(function(f){ return function(){ const r=f.apply(this,arguments); try{ if(!PGE) pgCiz(); }catch(e){ console.warn("pgCiz",e); } return r; }; })(hesapla);
+/* SOUM-261222-DXP-SAYIM (22.12.2026, Melih): Değer x Poz Eşleme'deki düzeltme (sebep + açıklama) aynı anda Sayım'a yazılır; Sayım'da ayrıca onay/düzeltme istenmez.
+   Sayım hücresi mavi, açıklama hücre başlığında. Birleşik poz satırının («F01-F02») yalnız bir kısmı değiştiyse satır bölünür. Sayım'da dolu olan ortak sütunların DxP satırları
+   tamamlanınca Claude sayımı kendiliğinden düzeltildi/onaylandı olur (TKD.sayimDxp). Yalnız onay Sayım değerini değiştirmez. Düzeltme kaydı S.pgOnay._duz. */
+const PG_SY={seri:"seri",ug:"ug",uw:"uw",rw:"db",sg:"sg",tl:"tl",cam:"cam",panjur:"pj",esik:"pmr"};
+const pgNoBul=s=>{ const ix=[], yok=[]; String(s||"").split(/[,;\s]+/).filter(Boolean).forEach(n=>{ const i=S.poz.findIndex((p,j)=>pgNo(j)===n); if(i<0) yok.push(n); else if(!ix.includes(i)) ix.push(i); }); return {ix,yok}; };
+function pgSyYaz(k,ix,v,not){ const kol=PG_SY[k], uy=[]; if(!kol||!(S.sayim||[]).length) return {n:0,uy}; const nk=x=>nrmTxt(String(x)).replace(/\s+/g,""), bul=v=>{ const a=nk(v); return S.poz.findIndex(p=>[p.no,p.kod,p.kodPdf].some(x=>x!=null&&x!==""&&(nk(x)===a||nk(String(x).split(/\s+-\s+/)[0])===a))); };
+  let n=0; const koy=o=>{ o[kol]=v; o.dxp=Object.assign({},o.dxp,{[kol]:{v,t:not}}); n++; }, Y=[];
+  S.sayim.forEach(r=>{ Y.push(r); if(!r||!String(r.poz||"").trim()) return; const J=syPozlar(r.poz,bul), D=J.filter(j=>ix.includes(j)); if(!D.length) return; if(D.length===J.length){ koy(r); return; }
+    const t=String(r.poz).trim().split("-"), ad=[]; let b=0; J.forEach(j=>{ for(let e=t.length;e>b;e--){ const q=t.slice(b,e).join("-"); if(bul(q)===j){ ad.push(q); b=e; return; } } });
+    const a=+String(r.adet||"").replace(",",".")||0, F=J.map(j=>+S.poz[j].F||0), P=F.reduce((x,y)=>x+y,0)===a?F:a%J.length===0?J.map(()=>a/J.length):null;
+    if(ad.length!==J.length||b!==t.length||!P){ uy.push("Sayım satırı «"+r.poz+"» birleşik; adedi pozlara bölünemediği için değiştirilmedi."); return; }
+    const al=ic=>{ const o=Object.assign({},r), s=J.map((j,q)=>q).filter(q=>ix.includes(J[q])===ic); o.poz=s.map(q=>ad[q]).join("-"); if(a) o.adet=String(s.reduce((x,q)=>x+P[q],0)); return o; };
+    const o1=al(true), o2=al(false); koy(o1); Y.splice(Y.length-1,1,o1,o2); });
+  S.sayim=Y; return {n,uy}; }
+function pgUygula(t,ix,v,tur,ac,tip,kap){ const O=S.pgOnay||(S.pgOnay={}), once=pgGrup(t), eski=[...new Set(ix.map(i=>(once.find(g=>g.ix.includes(i))||{}).v||"(boş)"))].join(" / "), at=new Date().toISOString(), kisi=pgKisi();
+  ix.forEach(j=>t.yaz(S.poz[j],v)); const son=pgGrup(t), yeni=(son.find(g=>g.ix.includes(ix[0]))||{v}).v, on={kisi,at,duz:1,eski,yeni,tur,ac};
+  son.forEach(g=>{ const h=g.ix.some(i=>ix.includes(i)), e=once.find(x=>x.v===g.v); if(h){ O[g.vK]=on; if(tip!=="v"||kap) O[g.kK]=on; } else if(e&&O[e.kK]&&!O[g.kK]) O[g.kK]=O[e.kK]; });
+  const y=pgSyYaz(t.k,ix,yeni,"Değer x Poz Eşleme'de düzeltildi · "+eski+" → "+(yeni||"(boş)")+" · "+tur+": "+ac+" · "+kisi);
+  (O._duz=O._duz||[]).push({k:t.k,ad:t.ad,poz:ix.map(pgNo).join(", "),eski,yeni,tur,ac,kisi,at,sy:y.n});
+  PGU=y.uy.join(" "); claudeSayimYenile(); pgCiz(); pgSyBitir(); }
+/* DxP'nin kapsadığı ve Sayım'da dolu olan her bilgi türü onaylı/düzeltilmiş mi */
+function pgSyTamam(){ const O=S.pgOnay||{}, L=PG_TUR.filter(t=>PG_SY[t.k]&&t.k!=="cam"&&(S.sayim||[]).some(r=>r&&String(r[PG_SY[t.k]]||"").trim())).map(pgGrup).filter(G=>G.some(g=>g.v!=="")); return !!L.length&&L.every(G=>G.every(g=>O[g.vK]&&O[g.kK])); }
+async function pgSyBitir(){ try{ if(!window.TKD||!TKD.sayimDxp) return; const m=await TKD.sayimDxp(pgSyTamam(),((S.pgOnay||{})._duz||[]).filter(d=>d.sy&&!d.db)); if(m){ PGU="Sayım durumu kaydedilemedi: "+m; pgCiz(); } }catch(e){ PGU="Sayım durumu kaydedilemedi: "+(e.message||e); pgCiz(); } }
+function pgDuzelt(t,g,tip){ if(!window.TKD||!TKD.sebep) return; if(TKD.syMod()){ PGU="Sayım'da «Satır ekle/çıkar» açık; önce Kaydet ya da Vazgeç."; pgCiz(); return; }
+  const st='style="width:100%;padding:7px;border:1px solid #cfd8e2;border-radius:8px;box-sizing:border-box"', lb=x=>'<label style="display:block;margin:10px 0 4px;font-weight:600">'+x+'</label>', kO=g&&!!(S.pgOnay||{})[g.kK], nos=g?g.ix.map(pgNo).join(", "):"";
+  TKD.sebep((tip==="y"?"Yeni değer — ":"Düzelt — ")+t.ad,g?'<div>Değer: <b>'+esc(g.v||"(boş)")+'</b> · pozlar: '+esc(nos)+'</div>':"",{
+    ikinci:(ek,bt)=>{ ek.innerHTML=(tip!=="k"?lb("Yeni değer")+'<input data-yeni '+st+'>':"")+(tip!=="v"?lb("Poz numaraları (virgülle; eklenen pozlar bu değeri alır)")+'<input data-pz '+st+'>':""); const y=ek.querySelector("[data-yeni]"), z=ek.querySelector("[data-pz]"); if(y&&g) y.value=g.v; if(z&&g) z.value=nos; bt.textContent="Düzeltmeyi kaydet"; setTimeout(()=>(y||z).focus(),0); },
+    tamam:async(tur,ac,ek)=>{ const y=ek.querySelector("[data-yeni]"), z=ek.querySelector("[data-pz]"), v=y?y.value.trim():g.v, b=z?pgNoBul(z.value):{ix:g.ix,yok:[]}; if(b.yok.length) return "Bulunamayan poz: "+b.yok.join(", "); if(tip==="v"&&v===g.v) return "Yeni değer eskisiyle aynı.";
+      if(tip==="y"&&(!v||!b.ix.length)) return "Yeni değer ve en az bir poz numarası yazınız."; let ix=b.ix; if(tip==="k"){ const cik=g.ix.filter(j=>!ix.includes(j)); if(cik.length) return "Kapsamdan çıkarılacak pozlara ("+cik.map(pgNo).join(", ")+") başka değer verilmeli: «+ Yeni değer» kullanınız."; ix=ix.filter(j=>!g.ix.includes(j)); if(!ix.length) return "Yeni poz eklenmedi."; }
+      pgUygula(t,ix,v,tur,ac,tip,kO); return null; }}); }
+hesapla=(function(f){ return function(){ const r=f.apply(this,arguments); try{ pgCiz(); }catch(e){ console.warn("pgCiz",e); } return r; }; })(hesapla);
 
 /* SOUM-261218-TICARI-TEKNIK (18.12.2026, Melih «proje bilgileri / teklif bilgileri ayrımı bir şey ifade etmiyor; ticari ve teknik olarak ayır»; «5a», «6a»):
    Proje kartında projenin geneline ilişkin bilgiler iki bölümde: Ticari bilgiler (proje, müşteri, koşullar, teklif tarihi, Par/hazırlayan, dil/bölge, sınıf/iskonto,
@@ -3913,6 +3939,13 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
     var lk=document.querySelector("#tkdv-bg [data-link]"); if(lk) lk.onclick=function(e){ e.preventDefault(); linkAc(d.link); }; syBar(); }
   async function syOnayla(){ var x=R.sayim; if(!x) return; var r=await sb().rpc("tk_deger_onay",{p_id:x.id,p_kisi:kisi()}); if(r.error){ alert(r.error.message); return; } x.durum="onaylandi"; syBar(); }
   async function syYaz(tur,ac){ var x=R.sayim, j=claudeSayimJson(); var r=await sb().rpc("tk_deger_duzelt",{p_id:x.id,p_yeni:j,p_tur:tur,p_aciklama:ac,p_kisi:kisi()}); if(r.error) return r.error.message; x.durum="duzeltildi"; x.deger=j; return null; }
+  /* SOUM-261222-DXP-SAYIM: tam = DxP tamamlandı, L = Sayım'a yazılıp henüz kaydedilmemiş düzeltmeler; hata metni ya da null döner */
+  var DXS=Promise.resolve(); function sayimDxp(tam,L){ DXS=DXS.then(function(){ return dxpYaz(tam,L.filter(function(d){ return !d.db; })); },function(){ return dxpYaz(tam,L); }); return DXS; }
+  async function dxpYaz(tam,L){ syBar(); var x=R.sayim; if(!x||gonderildi()||(x.durum==="bekliyor"?!tam:!L.length)) return null;
+    if(!x.i_at){ var a=await sb().rpc("tk_deger_i",{p_id:x.id,p_kisi:kisi()}); if(a.error) return a.error.message; x.i_at=new Date().toISOString(); }
+    if(L.length&&claudeSayimJson()!==x.deger){ var ac=L.map(function(d){ return d.ac; }).filter(function(t,i,A){ return A.indexOf(t)===i; }).join("; "); var m=await syYaz(L[L.length-1].tur,syAc(ac,"Değer x Poz Eşleme: "+L.map(function(d){ return d.ad+" "+d.eski+" → "+d.yeni; }).join(", "))); if(m) return m; L.forEach(function(d){ d.db=1; }); }
+    else if(x.durum==="bekliyor"){ var r=await sb().rpc("tk_deger_onay",{p_id:x.id,p_kisi:kisi()}); if(r.error) return r.error.message; x.durum="onaylandi"; }
+    syBar(); return null; }
   function syDuzelt(i,k){ var x=R.sayim; if(!x) return; if(!x.i_at){ iYok(); return; } var row=claudeSayimSatir(i);
     var K=Object.keys(SYAD); Object.keys(row).forEach(function(c){ if(K.indexOf(c)<0) K.push(c); });
     sebepPencere("Düzelt — Sayım satır "+(i+1)+(k?" · "+syAdi(k):""),'<div>Satır: '+Object.keys(row).filter(function(c){ return String(row[c]||"").trim(); }).map(function(c){ return esc(syAdi(c))+' <b>'+esc(row[c])+'</b>'; }).join(' · ')+'</div>',
@@ -3931,8 +3964,8 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
   function syModVazgec(){ try{ if(typeof claudeSayimKoy==="function") claudeSayimKoy(JSON.parse(SYM.eski||"[]")); }catch(e){} SYM={mod:false}; syBar(); }
   function syKilit(kutu,x){ var tb=kutu.querySelector("tbody"); if(!tb) return; var cl=x?(x.durum==="onaylandi"?"tkd-onay":x.durum==="duzeltildi"?"tkd-duz":"tkd-bek"):"", say=x?claudeSayimSayi():0;
     tb.querySelectorAll("input[data-sy]").forEach(function(inp){ var i=+inp.dataset.sy, ac=!x||(SYM.mod&&i>=SYM.n);
-      inp.classList.remove("tkd-bek","tkd-onay","tkd-duz"); if(x&&i<say) inp.classList.add(cl);
-      if(!ac){ if(!inp.readOnly){ inp.readOnly=true; inp.__tkdK=1; } inp.style.background="#f4f7fa"; inp.title=x?(syLbl(x)+" — sağ tık: ⓘ · Onayla · Düzelt"):""; }
+      inp.classList.remove("tkd-bek","tkd-onay","tkd-duz"); var dx=typeof claudeSayimDxp==="function"?claudeSayimDxp(i,inp.dataset.syk):""; if(dx) inp.classList.add("tkd-duz"); else if(x&&i<say) inp.classList.add(cl); /* SOUM-261222-DXP-SAYIM */
+      if(!ac){ if(!inp.readOnly){ inp.readOnly=true; inp.__tkdK=1; } inp.style.background="#f4f7fa"; inp.title=x?(syLbl(x)+" — sağ tık: ⓘ · Onayla · Düzelt"):""; } if(dx) inp.title=dx;
       else if(inp.__tkdK){ inp.readOnly=false; inp.__tkdK=0; inp.style.background=""; inp.title=""; } });
     [].forEach.call(tb.rows,function(tr,i){ var c=tr.cells[0]; if(!c) return; var b=c.querySelector("[data-sysil]"), ist=x&&SYM.mod&&i<say;
       if(ist&&!b){ c.insertAdjacentHTML("beforeend",'<button type="button" data-sysil title="Satırı sil" style="margin-left:3px;border:0;border-radius:3px;background:#b00020;color:#fff;cursor:pointer;font-size:10px;padding:0 4px">✕</button>'); }
@@ -3979,7 +4012,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
       +'</tbody></table></div>';
     k.querySelectorAll(".tbd-p").forEach(function(w){ var td=w.closest("td"); if(!td) return; var x=ID[w.dataset.id]; td.title=x?"Claude değeri · "+durAd(x)+" — sağ tık: ⓘ · Onayla · Düzelt":""; td.addEventListener("contextmenu",function(e){ gMenu(e,w); }); }); } /* SOUM-261215-SAGTIK */
   var cs=document.createElement("style"); cs.textContent=".tkp-t{border-collapse:collapse;font-size:12px;width:100%}.tkp-t th{background:#eef2f6;color:#16324f;text-align:left;padding:5px 7px;border-bottom:1px solid #d3d9e0;white-space:nowrap}.tkp-t td{padding:4px 7px;border-bottom:1px solid #edf0f3;vertical-align:top;position:relative;min-width:70px}.tkp-t td .v{padding-right:2px;margin-bottom:3px}.tkp-t .tbd-p{position:static;display:flex;gap:2px}.tkp-t td{cursor:context-menu}.tkp-t td.bek{box-shadow:inset 3px 0 0 #e0a100}.tkp-t td.onay{box-shadow:inset 3px 0 0 #2e7d54}.tkp-t td.duz{box-shadow:inset 3px 0 0 #1f6fb5}.tkp-t td.bek .v{color:#8a5a00}.tkp-t td.onay .v{color:#1f6b43}.tkp-t td.duz .v{color:#1f6fb5;font-weight:600}.tkp-t .tbd-p button:disabled{opacity:.45}"; document.head.appendChild(cs);
-  window.TKD={ menu:menu, /* SOUM-261222-DXP-SAGTIK */
+  window.TKD={ menu:menu, sebep:sebepPencere, sayimDxp:sayimDxp, syMod:function(){ return !!SYM.mod; }, /* SOUM-261222-DXP-SAGTIK */
     kayitIzni:function(){ if(SYM.mod){ try{ durum("Sayım: «Satır ekle/çıkar» açık; önce Kaydet ya da Vazgeç.","hata"); }catch(e){} return false; } var b=Object.keys(ID).map(function(k){ return ID[k]; }).filter(function(x){ return x.durum==="bekliyor"; }).map(function(x){ return (x.etiket||x.alan)+(x.poz?" (poz "+x.poz+")":""); }); if(!b.length) return true;
       var m=b.length+" teklif bilgisi henüz onaylanmadı ya da düzeltilmedi ("+b.slice(0,6).join(", ")+(b.length>6?"…":"")+"). Her birinde önce ⓘ, sonra Onayla ya da Düzelt.";
       try{ durum(m,"hata"); }catch(e){ var dd=document.getElementById("durum"); if(dd){ dd.className="durum hata"; dd.textContent=m; } }
