@@ -1255,6 +1255,19 @@ function uwGeo(p){ if(S.uf58==="90f"&&uw58Mi(p)) p=Object.create(p,{seri:{value:
   const nA=2+kdSay(p), nB=2+kySay(p), Ag=Math.max(0,A-nA*G.df)*Math.max(0,B-nB*G.df); return {giy:false,A,B,Ag,Aw,Af:Aw-Ag,lg:2*((A-2*(G.df-G.bi))+(B-2*(G.df-G.bi))),uf:G.uf,psi:psiG(p,G)/* SOUM-261218-MKB61-PSI */,df:G.df,bi:G.bi,nA,nB}; }
 function uwHes(p){ const g=uwGeo(p); return Object.assign(g,{ug:p.ug,u:g.uf!=null&&p.ug!=null&&g.psi!=null?(g.Ag*p.ug+g.Af*g.uf+g.lg*g.psi)/g.Aw:null}); }
 function uwDeger(p){ if(S.uwMod==="hes"){ const u=uwHes(p).u; if(u!=null) return Math.round(u*100)/100; } return p.uw; } /* SOUM-UW-HUCRE (16.11.2026, Melike Başaran): "Uw" seçiliyken Uw hücresi hesaplanan Uw'yi gösterir; Excel/PDF teklifi ve uygunluk bu değeri kullanır */
+/* SOUM-261222-UW-UYARI (22.12.2026, Melih «b»): Excel / PDF / proje mailinden önce, çıktıya yazılacak Uw istenen Uw'yi aşıyorsa pozlar listelenir ve devam edilip edilmeyeceği sorulur (engellemez). İstenen Uw sırası: Sayım satırı → DPGF → Proje Notu Uw (pencere / kapı ayrı okunur). */
+const uwKapi=p=>{ try{ if(kapiMi(p)) return true; }catch(_e){} return /\bzts\b|kapi/.test(nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")))||/\bZTS\b/.test((p.kodlar||[]).join(" "))||/Bal\.?\s*Door/i.test(p.seri||"")||/^K\d/i.test(String(p.kod||"").trim()); };
+function uwIsteCoz(t){ const o={gen:null,pen:null,kap:null}; t=String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").replace(/\([^)]*\)/g," ").replace(/\b(?!uw)[a-z]{1,3}[-.]?\d{1,3}\b(?![.,]\d)/g," ");
+  t.split(/[\/;\n·]|,(?!\d)|\s+ve\s+/).forEach(b=>{ if(/\b(ug|ujn|sfw|sfg|sw|g)\b/.test(b)&&!/\buw\b/.test(b)) return; const n=(b.match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>+x.replace(",",".")).filter(x=>x>=0.4&&x<=6); if(!n.length) return; const v=Math.max(...n), k=/kapi|porte(?!-fen)|door/.test(b)?"kap":/pencere|fenet|window/.test(b)?"pen":"gen"; if(o[k]==null) o[k]=v; });
+  return o; }
+function uwAsan(){ if(!S.poz||!S.poz.length) return []; const G=uwIsteCoz(($("pn_uw")||{}).value), nk=x=>nrmTxt(String(x)).replace(/\s+/g,""), SY={};
+  const bul=v=>{ const k=nk(v); return S.poz.findIndex(p=>[p.no,p.kod,p.kodPdf].some(x=>x!=null&&x!==""&&nk(x)===k)); };
+  (S.sayim||[]).forEach(r=>{ if(!r||!String(r.poz||"").trim()) return; const a=sySay(r.uw); if(a!=null) syPozlar(r.poz,bul).forEach(j=>{ SY[j]=a; }); });
+  const L=[]; S.poz.forEach((p,i)=>{ const u=uwDeger(p); if(u==null||u===""||isNaN(+u)) return; const kp=uwKapi(p), d=p.dp&&p.dp.uw, ist=SY[i]!=null?SY[i]:d!=null&&d!==""&&!isNaN(+d)?+d:kp?(G.kap!=null?G.kap:G.gen):(G.pen!=null?G.pen:G.gen);
+    if(ist==null||+u<=ist+0.0051) return; const h=S.uwMod==="hes"?null:uwHes(p).u; L.push("Poz "+p.no+" ("+(p.kod||"")+", "+(kp?"kapı":"pencere")+"): Uw "+frN(+u,2)+" · istenen "+frN(ist,2)+(h!=null?" · hesaplanan "+frN(h,2):"")); }); return L; }
+function uwUyariSor(){ let L=[]; try{ L=uwAsan(); }catch(e){ console.warn("Uw uyarısı",e); return true; } if(!L.length) return true;
+  const ok=confirm("Çıktıdaki Uw ("+(S.uwMod==="hes"?"Uw hesaplanan":"Uw Standart")+") istenen değeri aşıyor:\n\n"+L.slice(0,15).join("\n")+(L.length>15?"\n… ve "+(L.length-15)+" poz daha":"")+"\n\nYine de devam edilsin mi?");
+  if(!ok) durum("İşlem durduruldu: "+L.length+" pozda Uw istenen değeri aşıyor.<br>"+L.map(esc).join("<br>"),"uyari"); return ok; }
 /* SOUM-261216-MKB59-BINA (16.12.2026, Melike Başaran): 3 · Pozlar'da bina ayrı sütun değil; aynı binadaki pozlar sol üstte bina adı başlığıyla gruplanır (yalnız görünüm; poz sırası, Excel ve PDF değişmez). «Bina sütununu düzenle» ile sütun açılır. */
 const pzBina=p=>{ const b=String(p.bina||'').trim(), g=String(p.binaG||'').trim(); return EN()?(g&&p.binaGk===p.bina?g:b):g; };
 function pzGrup(satir,n){ const G=new Map(); S.poz.forEach((p,i)=>{ const b=pzBina(p); if(!G.has(b)) G.set(b,[]); G.get(b).push(i); }); if(G.size===1&&G.has('')) return S.poz.map(satir).join('');
@@ -2838,6 +2851,7 @@ document.addEventListener('keydown',e=>{ if(e.key!=='F4'||e.altKey||e.ctrlKey||e
 /* CAM-LAM-TEMPER (14.12.2026, Melih/EU): aynı cam katında lamine + temper olan pozda Formu kaydet / Excel / PDF engellenir */
 (function(){ const L=()=>(window.camLamTemper&&S.poz||[]).filter(p=>camLamTemper(p.camPdf)||camLamTemper(p.camFr)).map(p=>p.no);
   ["btnExcel","btnPdf","btnExcelDe","btnPdfDe","btnKaydet"].forEach(id=>{ const b=$(id); if(!b||typeof b.onclick!=="function") return; const f=b.onclick; b.onclick=function(){ const n=L(); if(n.length){ durum("Poz "+n.map(esc).join(", ")+": "+CAM_LAM_TEMPER_MSG,"hata"); return; } return f.apply(this,arguments); }; }); })();
+(function(){ ["btnExcel","btnPdf","btnExcelDe","btnPdfDe"].forEach(id=>{ const b=$(id); if(!b||typeof b.onclick!=="function") return; const f=b.onclick; b.onclick=function(){ if(!uwUyariSor()) return; return f.apply(this,arguments); }; }); })(); /* SOUM-261222-UW-UYARI */
 /* SOUM-261130-MKB19 (30.11.2026, Melike Başaran; ONAY-MKB-OTO): müşteriye gönderilmiş (Tamamlanan) formlar revizyon açılmadan kaydedilemez ve "Formu kaydet" gizli;
    "Etüt Tutanak PDF'i oluştur" yalnız müşteriye gönderilen formlarda; kayıttan sonra düğme yanında ✓ (form değişince kalkar). */
 /* SOUM-261222-MKB63 (22.12.2026, Melike Başaran; Melih «1a», «3a»): 1) revizyonu açılmış eski teklife kayıt kapalı (RPC soum_revizyon_satiri + DB trg_soum_revizyon_kilit); 2) onaylar korunur, Proje bilgilerini kaydet bekleyen onayda da çalışır, 3) sütunda kaynak bir kez açılır, 4) Sayım ekstra malzemesi Pozlar'a işlenir, 5) revizede ekstra malzeme birim fiyatı korunur, 6) kaynak dosya hesapsız açılır (edge tk-kaynak), 7) 58f çizilen pozda Uw 58f / 90f sorulur */
@@ -3375,6 +3389,7 @@ async function projeMail(o){ o=o&&o.oto?o:{}; try{ await odYukle(); }catch(e){ d
   if(!o.oto&&!not.length&&!G.length&&!confirm("Müşteriye bildirilecek not yok. Yalnız PDF ile gönderilsin mi?")) return;
   const kim=blok==="YD1"?"Mustafa Nas":"Melike Başaran", ilk=await ilkTeklifMi(); /* SOUM-261130-MKB19 */ /* SOUM-261221-MKB62-ILK */ if(!o.oto&&!confirm("Proje maili "+kim+"'a gönderilecek (cc Orhan Bulut): notlar"+(G.length?" + "+G.length+" görsel":"")+" + teklif PDF'i. Gönderilsin mi?")) return;
   if(!S.poz.length){ alert("Önce Pencad raporunu okutunuz ya da kayıtlı formu açınız; poz yokken teklif PDF'i oluşturulamaz."); return; } /* SOUM-PROJE-MAIL-FIX */
+  if(!uwUyariSor()) return false; /* SOUM-261222-UW-UYARI */
   const Y={yakala:1}; pdfYap(Y); if(!Y.html){ alert("Teklif PDF'i hazırlanamadı; sayfanın üstündeki kırmızı uyarıya bakınız."); return; }
   durum("Proje maili hazırlanıyor (PDF oluşturuluyor)…");
   try{ const pdf=await cgvEkle(await pdfBlob(Y)); /* SOUM-261130-MKB19-CGV */
