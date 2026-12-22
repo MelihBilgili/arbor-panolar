@@ -2038,7 +2038,7 @@ $("inKlasor").onchange=e=>{ S.dosya=[]; const fs=[...e.target.files].filter(f=>!
 function pnEksik(){ try{ notDoldur(); }catch(e){} const a=$("pnAlan"), k=a&&a.closest(".kart"); if(!k) return [];
   if(!k.dataset.pnz){ k.dataset.pnz=1; k.addEventListener("input",e=>{ if(e.target&&e.target.style) e.target.style.outline=""; }); }
   return [...k.querySelectorAll("input,textarea")].filter(e=>e.offsetParent!==null&&!String(e.value||"").trim()); }
-function pnKapi(f){ return function(){ if(protoEksik()) return; if(S.poz.length){ const L=pnEksik(); if(L.length){ L.forEach(e=>e.style.outline="2px solid #b00020");
+function pnKapi(f){ return function(){ { const y=ydId(); if(y&&S.odS[y]==null){ const t=this, a=arguments, g=pnKapi(f); return odYukle().then(()=>g.apply(t,a),e=>durum("Müşteri sınıfı okunamadı, ödeme şartı belirlenemedi; yeniden deneyiniz: "+esc((e&&e.message)||e),"hata")); } } /* SOUM-261222-ODEME */ if(protoEksik()) return; if(S.poz.length){ const L=pnEksik(); if(L.length){ L.forEach(e=>e.style.outline="2px solid #b00020");
   const ad=L.map(e=>{ const l=document.querySelector('label[for="'+e.id+'"]'); return l?l.textContent.trim():e.id; });
   durum("İndirmeden önce Proje Notu'ndaki tüm alanlar doldurulmalı (uygulanmıyorsa \"-\" yazınız). Boş: "+ad.map(esc).join(", "),"hata");
   alert("İndirmeden önce Proje Notu'ndaki tüm alanlar doldurulmalı (uygulanmıyorsa \"-\" yazınız).\n\nBoş alanlar: "+ad.join(", "));
@@ -2680,9 +2680,17 @@ function dipMetin(){ const T=dipSec(), cap=x=>x.charAt(0).toUpperCase()+x.slice(
 function karolajNot(en){ const y=S.ydSec||S.yd; if(en||!y) return []; const kk=nrmTxt(y.kemer_karolaj||""), fr=String(y.blok||"").toUpperCase()==="YD1"||/^fr/i.test(String(y.ulke||"").trim());
   if(!fr||!/karolaj|hepsi/.test(kk)) return [];
   return [{t:"NOTES SPÉCIFIQUES À L'OFFRE",b:[{t:"Vitrages à petits bois",m:["Nous rappelons que les vitrages à petits bois de notre offre comportent des croisillons rapportés uniquement sur les faces intérieure et extérieure du vitrage. Aucun petit bois n'est intégré dans le double vitrage, ni au niveau de l'intercalaire ni par une autre baguette de séparation. Cette précision vise à éviter toute ambiguïté."]}]}]; }
+/* SOUM-261222-ODEME (22.12.2026, Melih): Ödeme şartı müşteri sınıfına bağlı. 1. ve 2. sınıf (YD satırındaki Müşteri Önem Sınıfı «1.…» / «2.…», rpc soum_musteri_sinif) → müşterinin ödeme şartlarına uyulur, teklif metni DEĞİŞMEZ.
+   Diğer bütün müşteriler → üretimden önce %50, sevkiyattan önce %40, montajdan önce %5, teslimattan sonra %5 (PDF + Excel, FR/EN/DE). Sınıf okunmadan Excel/PDF/mail üretilmez. */
+const OD_FR={t:"Conditions de paiement",m:["50 % avant le lancement de la fabrication","40 % avant l'expédition","5 % avant la pose","5 % après la livraison"]},
+  OD_EN=["50% before the start of production","40% before shipment","5% before installation","5% after delivery"];
+S.odS={};
+function odYukle(){ const y=ydId(); if(!y||S.odS[y]!=null) return Promise.resolve(true); return Promise.resolve(SB.rpc("soum_musteri_sinif",{p_yd:+y})).then(r=>{ if(r.error) throw r.error; S.odS[y]=+r.data||0; return true; }); }
+function odDiger(){ const y=ydId(); if(y&&S.odS[y]!=null) return S.odS[y]===0; const e=$("f_sinif"); return !e||(e.value!=="1"&&e.value!=="2"); }
+function odGrup(G,en){ if(!odDiger()) return G; return G.map((g,i)=>i?g:{t:g.t,b:en?g.b.map(b=>b.t==="Payment"?{t:b.t,m:OD_EN.concat(b.m.filter(t=>/^Late payments/.test(t)))}:b):g.b.reduce((a,b)=>a.concat(b.t==="Plans de fabrication"?[b,OD_FR]:[b]),[])}); }
 function sartGruplar(){ const en=EN(), SR=en?window.SOUM_SART_EN:window.SOUM_SART, vrVar=S.poz.some(p=>p.ozl.panjur), K=GBP()?kur():1;
   const kasa=en?pE(3250*K,0):"3 250 €", ur=String(($("f_uretim")||{}).value||"").trim()||"10";
-  return karolajNot(en).concat(SR.gruplar.map(g=>({t:g.t,b:g.b.filter(b=>!b.vr||vrVar).map(b=>{ let m=b.m.map(t=>t.replace("{KASA}",kasa).replace("{URETIM}",ur));
+  return karolajNot(en).concat(odGrup(SR.gruplar,en).map(g=>({t:g.t,b:g.b.filter(b=>!b.vr||vrVar).map(b=>{ let m=b.m.map(t=>t.replace("{KASA}",kasa).replace("{URETIM}",ur));
     if(!en&&m.some(t=>/^Compris :/.test(t))) return {t:b.t,m:m.filter(t=>!/^(Non c|C)ompris :/.test(t)).concat(dipMetin())}; /* SOUM-DIPNOT */
     /* SOUM-INDIRIM: insertion opsiyon, hariçlerde kalır */ if(!en&&H&&H.pror) m=m.map(t=>t.replace(" proratas,","")); if(!en&&H&&H.opIns) m=m.map(t=>t.replace(" heures d'insertion,","")); /* SOUM-ETUT */
     if(b.kapsam&&SR.kapsam){ const Kp=SR.kapsam, Td=en?dipSec():null, d=en?DIP_SIRA.filter(i=>Td[i]&&DIP[i][1]!==-1).map(i=>DIP_EN[i]):Kp.dahil_sabit.slice(), h=en?DIP_SIRA.filter(i=>!Td[i]&&DIP[i][1]!==-1).map(i=>DIP_EN[i]):Kp.haric_sabit.slice(); /* SOUM-261221-MKB62-DIP */ /* SOUM-EN-KAPSAM2: denizlik/pervaz/söve seçime göre; menfez yuvası Pencad'den; iç denizlik tahtası denizlik "İç" değilse hariç */
@@ -3335,7 +3343,7 @@ const agacOpDosya=()=>String((S.agacOp&&S.agacOp.ad)||"").replace(/\.pdf$/i,"").
 function agacAyni(){ const sy={}; S.poz.forEach(p=>{ const x=String(p.agac||"").trim(); if(x) sy[x]=(sy[x]||0)+(+p.F||1); }); const ana=Object.keys(sy).sort((x,y)=>sy[y]-sy[x])[0]||""; return !!ana&&!!S.agacOp&&agacFr(ana)===agacFr(S.agacOp.agac); }
 /* SOUM-261218-MKB61-KISIT (18.12.2026, Melike Başaran): birim fiyata eklenen kanat kısıtlayıcının Notes adının sonuna pozdaki adedi — FR «(1-u)», EN «(1-p)» (Pozlar ekstra malzeme × çarpanı) */
 function kisitAdet(e,p,en){ if(!kisitMi(e)) return ""; const i=S.poz.indexOf(p), n=i>=0?ekAg(e,i):0; return n>0?" ("+n+(en?"-p)":"-u)"):""; }
-async function projeMail(o){ o=o&&o.oto?o:{}; const blok=String((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase();
+async function projeMail(o){ o=o&&o.oto?o:{}; try{ await odYukle(); }catch(e){ durum("Müşteri sınıfı okunamadı, ödeme şartı belirlenemedi; mail gönderilmedi: "+esc((e&&e.message)||e),"hata"); return null; } /* SOUM-261222-ODEME */ const blok=String((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase();
   if(!/^YD[12]$/.test(blok)){ alert("Proje YD1/YD2 Teklif Bekleniyor listesinden seçilmemiş; mail alıcısı belirlenemiyor.\n\nYeni teklifte \"Proje klasörü seç\" ile listeden projeyi seçiniz."); return; }
   const not=String(($("pn_notlar")||{}).value||"").split(/\n+/).map(x=>x.trim()).filter(Boolean), G=(S.notGorsel&&S.notGorsel.notlar)||[];
   if(!o.oto&&!not.length&&!G.length&&!confirm("Müşteriye bildirilecek not yok. Yalnız PDF ile gönderilsin mi?")) return;
@@ -3534,7 +3542,7 @@ function ttVekilCiz(){ const inl=$("kfInline"); if(!inl) return; try{ srCiz(); }
     ttPnYaz(id,false); }); }
 document.addEventListener("click",()=>{ if(S.ttAcik){ S.ttAcik=null; try{ ttVekilCiz(); }catch(e){} } }); /* SOUM-261221-TTVK-TEKSATIR: dışarı tıklayınca liste kapanır */
 kfAc=(function(f){ return function(){ ttGeri(); const r=f.apply(this,arguments); try{ ttYerlestir(); }catch(e){ console.warn("tt",e); } return r; }; })(kfAc);
-hesapla=(function(f){ return function(){ const r=f.apply(this,arguments); try{ ttVekilCiz(); }catch(e){} return r; }; })(hesapla);
+hesapla=(function(f){ return function(){ const r=f.apply(this,arguments); try{ ttVekilCiz(); }catch(e){} try{ odYukle().catch(()=>{}); }catch(e){} return r; }; })(hesapla);
 try{ ttYerlestir(); }catch(e){}
 ["input","change"].forEach(ev=>$("projeKart").addEventListener(ev,e=>{ if(e.isTrusted&&e.target&&e.target.closest&&e.target.closest("[data-ttrow],[data-ttvk]")) try{ kaydetTik(false); }catch(_e){} }));
 
