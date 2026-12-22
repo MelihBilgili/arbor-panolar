@@ -1177,6 +1177,7 @@ function adresYaz(ad,kaynak){ const e=document.querySelector('[data-kf="pn_padre
 async function adresDoldur(){ const id=ydId(); if(!id) return; const v=await varsAl(); if(!v||ydId()!==id||v.claude) return; /* Claude değeri varsa onu SOUM-261211-DEGER-DUGME yazar (onaylı) */
   if(v.adres){ adresYaz(v.adres,"projenin önceki teklif bilgileri"); return; } const r=adresBul(v.dosyalar,v.proje,v.musteri); if(r) adresYaz(r.ad,r.dosya); }
 async function adresYerel(){ const D=S.dosya.filter(x=>x.f&&/\.pdf$/i.test(x.f.name)&&!PC_ROL.includes(x.rol)&&x.f.size<8e6).slice(0,5), L=[], y=S.ydSec||S.yd||{}; for(const d of D){ try{ const R=await pdfAc(d.f); L.push({ad:d.f.name.split("/").pop(),metin:R.pages.slice(0,3).map(p=>p.items.map(i=>i.s).join(" ")).join(" ")}); }catch(e){} } return L.length?adresBul(L,y.proje,y.musteri):null; }
+/* SOUM-261222-PDFMUS (22.12.2026, Melih): indirilen/maille giden dosya adlarında müşteri her zaman formda seçili firmadan (parantez içi atılır); Pencad rapor başlığı yalnız firma boşsa — başka müşterinin adı dosya adına geçmesin */ function dosyaMus(){ const f=String($("f_firma").value||"").trim(); return f.replace(/\s*\([^)]*\)/g,"").trim()||f||(S.baslik&&S.baslik[0])||""; }
 async function baslikDoldur(){
   const b=S.baslik||[]; const musPdf=b[0]||"", projPdf=b[1]||"";
   const ref=(S.rapor.pages[0].items.find(i=>/^\d{4,6}$/.test(i.s)&&i.x>450&&i.y<175)||{}).s||"";
@@ -1894,7 +1895,7 @@ async function excelYap(){ if(xlYasakMi()) return; /* SOUM-XL-YETKI */ if(revEks
   [uwS,swS].forEach(sh=>{ sh.getColumn(1).width=20; for(let k=2;k<=18;k++) sh.getColumn(k).width=11; }); uwS.getColumn(16).hidden=true; uwS.getColumn(6).hidden=true; swS.getColumn(6).hidden=true; swS.getColumn(17).hidden=true; swS.getColumn(18).hidden=true; /* SOUM-PERF-PDF3: × Adet sütunları Excel'de gizli */
   const buf=await hucreyeResim(await wb.xlsx.writeBuffer(),HC);
   const yy=tar.toISOString().slice(2,10).replace(/-/g,"");
-  const ad=("Excel_"+(S.baslik[1]||$("f_proje").value)+"_"+(S.baslik[0]||$("f_firma").value)+"_"+yy+(DIL()==="en"?(window.SOUM_DE?"_DE":"_EN"):"")).replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_")+".xlsx";
+  const ad=("Excel_"+(S.baslik[1]||$("f_proje").value)+"_"+dosyaMus()+"_"+yy+(DIL()==="en"?(window.SOUM_DE?"_DE":"_EN"):"")).replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_")+".xlsx";
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})); a.download=ad; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000);
   window._SON_EXCEL={ad,buf};
   if(!window.SOUM_DE) arsivKaydet(ad,buf,tar); /* SOUM-ARSIV */ /* SOUM-261209-MKB55-DE: Almanca kopya arşive ayrıca yazılmaz (aynı teklif) */
@@ -2605,7 +2606,7 @@ function pdfYap(Y){ Y=Y&&Y.yakala?Y:null; /* SOUM-PROJE-MAIL: Y.yakala → HTML 
   const tar=$("f_tarih").value?new Date($("f_tarih").value+"T12:00:00"):new Date();
   const yy=tar.toISOString().slice(2,10).replace(/-/g,"");
   const adP=s=>!en?String(s||""):String(s||"").split(/\s+/).filter(Boolean).map(w=>/[a-zçğıöşü]/.test(w)?w:w.charAt(0)+w.slice(1).toLowerCase()).join("") /* SOUM-261130-MKB18: İngilizce dosya adı Offer_Strout'sPlace_AlexanderJames_261130 — boşluksuz, büyük harfli kelimeler baş harfi büyük */;
-  const ad=((DIL()==="en"?(window.SOUM_DE?"Angebot_":"Offer_"):"Soum_")+adP((S.baslik&&S.baslik[1])||$("f_proje").value)+"_"+adP((S.baslik&&S.baslik[0])||$("f_firma").value)+"_"+yy) /* SOUM-261123-MKB5 (23.11.2026, Melike Başaran): İngilizce PDF (indirilen ve mailde giden) adı Offer_Proje_Şirket_Tarih */.replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_");
+  const ad=((DIL()==="en"?(window.SOUM_DE?"Angebot_":"Offer_"):"Soum_")+adP((S.baslik&&S.baslik[1])||$("f_proje").value)+"_"+adP(dosyaMus())+"_"+yy) /* SOUM-261123-MKB5 (23.11.2026, Melike Başaran): İngilizce PDF (indirilen ve mailde giden) adı Offer_Proje_Şirket_Tarih */.replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_");
   const satir=S.poz.map(p=>'<tr class="poz'+(p.ops?' ops':'')+'">'/* SOUM-261211-MKB56-OPS */+PK.map(k=>'<td'+(PC[k[0]]?' class="'+PC[k[0]]+'"':(EQK(k[0])?' class="eq"':''))+'>'+PV[k[0]](p)+'</td>').join("")+'</tr>').join("");
   const top=[[h.sat[0][0],h.HT]].concat(h.sat.slice(1).map(x=>[x[0],x[1],x[3],x[4]]));
   const blok=top.map(x=>'<tr><td class="pr b">'+eu(x[1])+'</td><td class="lb">'+(x[3]&&(x[2]==="proto"||x[2]==="temoin")?'<div class="proto">'+(im=>'<div class="pimgs">'+im.map(y=>'<img class="pimg" style="height:'+(im.length<=2?70:Math.max(28,Math.round(150/im.length)))+'px" src="'+y.p.img.url+'">').join("")+'</div>')((x[3].L||[x[3]]).filter(y=>y.p.img))/* SOUM-261202-MKB43: prototip görselleri çoğaldıkça küçülür, tek satırda kalır; hücre uzamaz (Melike Başaran, VILLEJUIF MLE) */+'<div>'+tt(x[3].fr||"PV Prototype + Transport + Pose",x[3].en||"Mock-up + transport + installation")+'<br>'+esc((x[3].L||[x[3]]).map(y=>refAd(y.p)).join(" + "))+tt(" ("+(x[3].n||1)+"-u)"," ("+(x[3].n||1)+" u)")+'</div></div>':esc(x[0]))+'</td></tr>').join("")
@@ -2714,7 +2715,7 @@ function perfPdf(tur){
   const dip=uw?tt("Valeur Uw déclarée selon EN ISO 10077-1 · Df/Bini/Uf : caractéristiques de la gamme · Ψg : ","Declared Uw value according to EN ISO 10077-1 · Df/Bini/Uf: window range data · Ψg: ")+(S.psi!=null?"Warm Edge":tt("gamme","window range"))
     :tt("Sff = 0 (apport solaire du cadre négligé) · Sfg, Tlg : caractéristiques du vitrage","Sff = 0 (solar gain through the frame neglected) · Sfg, Tlg: glazing data");
   const tar=$("f_tarih").value?new Date($("f_tarih").value+"T12:00:00"):new Date(), yy=tar.toISOString().slice(2,10).replace(/-/g,"");
-  const ad=((uw?"Uw_":"Sfw-Tlw_")+((S.baslik&&S.baslik[1])||$("f_proje").value)+"_"+((S.baslik&&S.baslik[0])||$("f_firma").value)+"_"+yy+(EN()?"_EN":"")).replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_");
+  const ad=((uw?"Uw_":"Sfw-Tlw_")+((S.baslik&&S.baslik[1])||$("f_proje").value)+"_"+dosyaMus()+"_"+yy+(EN()?"_EN":"")).replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g,"_");
   const html='<!doctype html><html lang="'+DIL()+'"><head><meta charset="utf-8"><title>'+esc(ad)+'</title><style>'
   +'@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
   +'.antet{display:flex;align-items:center;justify-content:space-between;background:#086324;border-bottom:5px solid #7AC142;color:#fff;padding:6px 10px}.antet img{height:52px}.antet .t{text-align:right;font-family:Calibri,Arial;font-size:10px;line-height:1.35}.antet .t b{font-size:13px}'
