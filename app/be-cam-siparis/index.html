@@ -283,7 +283,11 @@ function modelYukle(){ if(CFP) return CFP;
   return CFP; }
 function isle(w,x,adet,m2){ const d=w.document, $w=id=>d.getElementById(id), n=v=>v==null||v===""?null:+v;
   w._OZEL_AD=String(x.kombinasyon||"");
-  const q=w.eval("CAMF").catRow({kombinasyon:x.kombinasyon,ug:n(x.ug),tl:n(x.tl),sf:n(x.sf)});
+  /* CAM-SIPARIS-DEGERSIZ (22.12.2026, CTP maili): listede Ug/Tlg/Sfg/Rw değeri olmayan cam da fiyatlanır — Ug addan («Ug=1,1») okunur, yoksa ve diğer değerlerde model tahmini kullanılır.
+     catRow dört değer de boşken null döner; ug:1 yalnız yapıyı ayrıştırmak içindir, hesaba girmez. Değersiz cam modelin fiyatlayamadığı türdense (w._OZEL: nervürlü, jaluzili …) eskisi gibi Pencad maliyetiyle kıyaslanır. */
+  const bos=[x.ug,x.tl,x.sf,x.rw_ctr].every(v=>n(v)==null);
+  if(n(x.ug)==null){ const gu=/,\s*Ug\s*=\s*(\d+(?:[.,]\d+)?)/i.exec(String(x.kombinasyon||"")); if(gu) x={...x,ug:+gu[1].replace(",",".")}; }
+  const q=w.eval("CAMF").catRow({kombinasyon:x.kombinasyon,ug:n(x.ug)==null?1:n(x.ug),tl:n(x.tl),sf:n(x.sf)});
   if(!q) return false;
   const sel=(id,v)=>{ const e=$w(id); if(!e) return; v=String(v); if(![...e.options].some(o=>o.value===v)){ const o=d.createElement("option"); o.value=v; o.textContent=v; e.appendChild(o); } e.value=v; };
   const chk=(id,v)=>{ const e=$w(id); if(e) e.checked=!!v; };
@@ -298,7 +302,7 @@ function isle(w,x,adet,m2){ const d=w.document, $w=id=>d.getElementById(id), n=v
   $w("pencad").value=""; $w("ref").value="";
   w.__KENDI=true; w.__KENDI_V={ug:n(x.ug),tl:n(x.tl),sf:n(x.sf),rw:n(x.rw_ctr)}; w.__KENDI_PL={npo:q.npo||0,npx:q.npx||0};
   { const pn=String(x.kombinasyon||"").split("|||")[0].split("/").filter((t,i)=>i%2===0), si=pn.findIndex(t=>/satin|kumlu|buzlu/i.test(t)); w.__KENDI_SATI=si>=0?si:null; }
-  w.calc(); return true; }
+  w.calc(); if(bos&&w._OZEL) return false; return true; }
 
 function camBul(){ const v=String($("cam").value||"").trim(); return LST.find(x=>x._et===v)||null; }
 async function camSec(){ const x=camBul(); if(x===SEC) return; SEC=x; PEN=null; MOD=null;
