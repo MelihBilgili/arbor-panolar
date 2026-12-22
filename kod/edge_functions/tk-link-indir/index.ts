@@ -320,7 +320,8 @@ async function listele(url0: string): Promise<Liste> {
 async function hataYaz(srv: any, url: string, birak: number | null, hata: string) {
   try {
     const host = new URL(sarmalAc(url)).host;
-    const { data: v } = await srv.from("tk_link_hata").select("id,adet").eq("url", url).maybeSingle();
+    const { data: v } = await srv.from("tk_link_hata").select("id,adet,cozuldu_at").eq("url", url).maybeSingle();
+    if (v?.cozuldu_at && /dropbox\.com\/(t|transfer)\//i.test(url)) return; // DBX-ELLE-KAPALI: Chrome ile indirilip kapatılmış, tarama yeniden açmasın
     if (v) await srv.from("tk_link_hata").update({ adet: (v.adet || 1) + 1, son_at: new Date().toISOString(), hata, cozuldu_at: null }).eq("id", v.id);
     else await srv.from("tk_link_hata").insert({ url, host, birak_id: birak, hata });
   } catch (_) { /* */ }
