@@ -2617,6 +2617,8 @@ function kontrolYetki(){ return true; } /* SOUM-261127-MKB14 */ /* SOUM-261127-M
    AYO «Yönetim onayı ver» ile onaylayınca önizleme + gönderim onayı → proje maili → «Teklif Müşteriye Gönderilmeyi Bekliyor». */
 /* SOUM-261130-MKB21 (30.11.2026, Melike Başaran; ONAY-MKB-OTO): yönetim onayı AYO yerine MK Mehmet Konak. */ const YONETIM_KOD="MK", YONETIM_AD="Mehmet Konak";
 function ayoMi(){ const k=xlKisi(); return !!(k&&String(k.kod||"").toUpperCase()===YONETIM_KOD); }
+/* YONETIM-REV-BIR (23.12.2026, Melih «YD Satış'ta revize olmadıkça revize sayılmasın»): MK onayı YD revizyonu (00255-01) başına bir kez; aynı revizyonda yeniden kaydedilen teklif tekrar onaya düşmez. Sorgu hata verirse onay istenir. */
+async function yonetimGerek(r){ const y=(r&&r.yd_satir_id)||ydId(); if(!y) return false; try{ const x=await SB.rpc("soum_yonetim_gerek",{p_yd:+y}); return x.error?true:!!x.data; }catch(e){ return true; } }
 async function kontrolEdildi(r,yon){ if(!r) return; if(yon&&!ayoMi()){ alert("Yönetim onayını yalnız "+YONETIM_AD+" verebilir."); return; }
   if(yon){ if(!confirm("#"+formNo(r)+" "+(r.proje||"")+"\n\nYönetim onayı verilecek; teklif PDF'i önizlenip onaylarsanız teklif satış görevlisinin mail taslağına düşecek ve kayıt «Teklif Müşteriye Gönderilmeyi Bekliyor» başlığına geçecek. Devam edilsin mi?")) return;
     if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */ if(iskKilitli()){ durum("Yönetim onayı beklendiği için ilerletilmedi. Neden: "+esc(iskNeden()),"hata"); return; }
@@ -2627,7 +2629,7 @@ async function kontrolEdildi(r,yon){ if(!r) return; if(yon&&!ayoMi()){ alert("Y�
   if(!(await formAc(r))) return; await new Promise(z=>setTimeout(z,400)); try{ await S.iskKP; }catch(_e){} /* SOUM-261210-MKB55 */
   if(iskKilitli()){ durum("Yönetim onayı beklendiği için mail gönderilmedi; kayıt Kontrol Bekleyen'de kaldı. Neden: "+esc(iskNeden()),"hata"); return; }
   { const E=pnEksik(); if(E.length){ E.forEach(e=>e.style.outline="2px solid #b00020"); durum("Proje bilgilerinde zorunlu alanlar eksik; mail gönderilmedi, kayıt Kontrol Bekleyen'de kaldı.","hata"); return; } }
-  { const bl=String((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase(); if(bl==="YD1"&&(r.revize||$("f_revize").value==="1"||(S.kaynak&&S.kaynak.revize))){ /* SOUM-261130-MKB19-YONETIM */
+  { const bl=String((S.ydSec&&S.ydSec.blok)||(S.yd&&S.yd.blok)||"").toUpperCase(); if(bl==="YD1"&&await yonetimGerek(r)){ /* SOUM-261130-MKB19-YONETIM */
     const x=await SB.rpc("soum_durum_ata",{p_id:+r.id,p_durum:"yonetim",p_kisi:dzKisi(r)}); /* SOUM-261202-MKB38 */ if(x.error){ alert("Durum kaydedilemedi: "+x.error.message); return; }
     let mb=""; try{ const k=xlKisi(), q=await SB.functions.invoke("soum-proje-mail",{body:{mod:"yonetim",rev_not:revNotMail()/* SOUM-261223-MKB64-REVNOT */,blok:bl,proje:$("f_proje").value,firma:$("f_firma").value,ref:$("f_ref").value,form_no:String(formNo(r)||r.id),gonderen:k?(k.kod+" — "+k.ad):""}}); mb=!q.error&&q.data&&q.data.ok?" "+YONETIM_AD+"'a bildirim maili gönderildi.":" ("+YONETIM_AD+" bildirim maili gönderilemedi.)"; }catch(e){ mb=" ("+YONETIM_AD+" bildirim maili gönderilemedi.)"; }
     if(S.kaynak) S.kaynak.durum="yonetim"; durum("YD1 revizyon teklifi kontrol edildi; kayıt «Yönetim Onayı Bekliyor» başlığına alındı."+mb,"ok"); arsivYukle(); return; } }
