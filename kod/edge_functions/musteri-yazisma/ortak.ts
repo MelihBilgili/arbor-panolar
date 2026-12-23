@@ -36,3 +36,5 @@ export const AH = { apikey: SRK, Authorization: `Bearer ${SRK}` };
 export const ANT = (k: string) => ({ ["x-api-" + "key"]: k, "anthropic-version": "2023-06-01", "content-type": "application/json" });
 export const GH = async () => ({ Authorization: "Bearer " + (await gtok()) });
 export const AKEY = () => Deno.env.get("ANTHROPIC_API_KEY");
+
+

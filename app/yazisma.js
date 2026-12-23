@@ -380,7 +380,7 @@
       b.disabled=true; m.style.color="#5a6b7d";
       /* YAZISMA-DIL-CEVIR (23.12.2026, Melih): dış alıcılı mailde yazışma dilinde olmayan ibareler metin kutusunda çevrilir ama mail gitmez; ikinci Gönder'de gider. Metin değişmediyse yeniden denetlenmez */
       var YT=/\[\[\s*CEVAP GEREKL/i, dilG=dil(), konuE=q("input[data-konu]"), imza0=function(){ return dilG+"|"+konuE.value+"|"+ed.innerHTML; };
-      if(!YT.test(ed.textContent||"")&&to.concat(cc).some(function(a){ return !icAdres(a); })&&CUR.cvOk!==imza0()){ m.textContent="Yazışma dili denetleniyor ("+(DILAD[dilG]||dilG)+")…";
+      if(!YT.test(ed.textContent||"")&&(tkGonder||to.concat(cc).some(function(a){ return !icAdres(a); }))&&CUR.cvOk!==imza0())/* YAZISMA-IC-DENEME (23.12.2026): teklif maili yalnız iç adrese gitse de (deneme) çevrilir */{ m.textContent="Yazışma dili denetleniyor ("+(DILAD[dilG]||dilG)+")…";
         var once=ed.innerHTML, onceK=konuE.value, im0=imza0(); ed.contentEditable="false";
         try{ if(!window.ARB_CEVIRI||!ARB_CEVIRI.musteri) throw new Error("çeviri yüklenmedi; sayfayı yenileyiniz"); var cv=await ARB_CEVIRI.musteri(ed,dilG,[onceK]); ed.contentEditable="true";
           if(cv.n){ konuE.value=cv.ek[0]; CUR.cvOk=imza0(); b.disabled=false; m.style.color="#a35a00";

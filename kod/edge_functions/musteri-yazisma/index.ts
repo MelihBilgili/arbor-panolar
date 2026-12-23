@@ -1,7 +1,7 @@
 import { AKEY, AH, ANT, GH, URL, SRK, TEN, CID, SEC, CORS, j, H, db, kimlik, gtok, g } from "./ortak.ts";
 async function kutular(): Promise<Record<string, string>> {
   const k = await db(`kisiler?kod=in.(MN,MKB)&aktif=is.true&select=kod,email`);
-  const m: Record<string, string> = {}; for (const x of k || []) m[x.kod === "MN" ? "YD1" : "YD2"] = String(x.email).toLowerCase(); return m;
+  const m: Record<string, string> = {}; for (const x of k || []) m[x.kod === "MN" ? "YD1" : "YD2"] = String(x.email).toLowerCase(); m.ORTAK = "info@arborfenetres.fr"; /* YAZISMA-INFO-FR (18.12.2026, Melih): info@arborfenetres.fr ortak kutu; Prodes izni gelince kendiliğinden devreye girer */ return m;
 }
 const adr = (a: any) => String(a?.emailAddress?.address || "").toLowerCase();
 const b64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -133,9 +133,25 @@ async function teklifHazirla(b: any, row: any, E: any[]) {
   }
   return t;
 }
+/* YAZISMA-IC-DENEME (23.12.2026, Melih/AYO): teklif maili yalnız Arbor adreslerine gittiyse müşteriye gönderilmiş sayılmaz; satır, arşiv ve taslak değişmez */
+const IC = /@(arbor\.com\.tr|arborfenetres\.fr|arborwindows\.co\.uk|woodenwindowscompany\.co\.uk|holzfenstertueren\.de)$/i;
+const icDeneme = (b: any) => [...(b.to || []), ...(b.cc || [])].filter(Boolean).every((x: string) => IC.test(String(x).trim()));
 async function teklifIsle(row: any, t: any, b: any, kim: string, mailId: string) {
   const kod = String(b.kisi || kim || "").split(/\s|—/)[0].trim();
   return await db(`rpc/yd_teklif_gonderildi`, { method: "POST", body: JSON.stringify({ p_satir: row.id, p_teklif: t.id, p_gonderim: new Date().toISOString(), p_kisi: kod, p_mail: mailId }) });
+}
+/* TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): teklif maili, aynı metin için okunup «Anladım» denmiş müşteri gereksinim değerlendirmesi olmadan gitmez (edge teklif-degerlendir) */
+const ENT2: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
+async function mailHash(html: string) {
+  const t = String(html || "").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/g, (m) => ENT2[m] || m).replace(/[ \t\u00a0]+/g, " ").replace(/\s*\n\s*/g, "\n").trim().replace(/\s+/g, " ").trim();
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function degOnay(yd: number, tid: number, html: string) {
+  const h = await mailHash(html), son = new Date(Date.now() - 3 * 3600e3).toISOString();
+  const r = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&anladim_at=gte.${son}&kullanildi_at=is.null&order=id.desc&limit=1&select=id`))?.[0];
+  return r ? r.id : null;
 }
 async function gonder(b: any, kim: string) {
   const yd = +b.yd; const row = (await db(`satis_yd_akis?id=eq.${yd}&select=id,blok,proje,musteri,ilgili_mail,ulke,proje_no`))?.[0]; if (!row) throw new Error("YD satırı yok");
@@ -146,7 +162,7 @@ async function gonder(b: any, kim: string) {
   if (!to.length) throw new Error("Alıcı yok");
   const E = (b.ekler || []).filter((e: any) => !e.b64);
   let TK: any = null;
-  if (b.teklif_id) TK = await teklifHazirla(b, row, E);
+  if (b.teklif_id) { const on = await degOnay(yd, +b.teklif_id, String(b.html || "")); if (!on) throw new Error("Teklif maili için önce müşteri gereksinim değerlendirmesini okuyup «Anladım»a basınız (metin değiştiyse değerlendirme yenilenir)."); b._onay = on; TK = await teklifHazirla(b, row, E); }
   else if (E.some((e: any) => /\.pdf$/i.test(e.ad || "") && TEKLIF_AD.test(e.ad || ""))) throw new Error("Teklif gönderiyorsanız «Teklif» alanından arşivdeki teklifi seçiniz; müşteriye teklif yalnız arşivden seçilerek gönderilir.");
   const im = b.imza === false ? null : await imza(kutu, dilBul(row, b.dil)).catch(() => null);
   const govde = String(b.html || "") + (im ? im.html : "");
@@ -166,16 +182,16 @@ async function gonder(b: any, kim: string) {
     const message = { subject: konu, toRecipients: to, ccRecipients: cc, body: { contentType: "HTML", content: govde }, attachments: A };
     if (b.yanit_graph_id) await g(`/users/${kutu}/messages/${b.yanit_graph_id}/replyAll`, { method: "POST", body: JSON.stringify({ message }) });
     else await g(`/users/${kutu}/sendMail`, { method: "POST", body: JSON.stringify({ message, saveToSentItems: true }) });
-    const ti = TK ? await teklifIsle(row, TK, b, kim, `form#${yd}#${Date.now()}`).catch((e: any) => ({ hata: String(e) })) : null;
+    const ti = TK && !icDeneme(b) ? await teklifIsle(row, TK, b, kim, `form#${yd}#${Date.now()}`).catch((e: any) => ({ hata: String(e) })) : null;
     return { ok: true, konu, teklif: ti, not: "Gönderildi; zincire birkaç dakika içinde eklenir." };
   }
   if (im) for (const x of im.ekler) await g(`/users/${kutu}/messages/${msg.id}/attachments`, { method: "POST", body: JSON.stringify(x) });
   for (const e of E) { const n = await ekleDepo(kutu, msg.id, e); ekler.push({ ad: e.ad, boyut: n, bucket: e.bucket, yol: e.yol, parca: +e.parca || 0, ...(e.cid ? { cid: e.cid } : {}) }); }
   const m2 = await g(`/users/${kutu}/messages/${msg.id}?$select=internetMessageId,conversationId`);
   await g(`/users/${kutu}/messages/${msg.id}/send`, { method: "POST", body: "{}" });
-  await db(`tk_yazisma?on_conflict=internet_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ yd_satir_id: yd, yon: "giden", kutu, internet_id: m2.internetMessageId, conversation_id: m2.conversationId, kimden: kutu, kime: (b.to || []), cc: (b.cc || []), konu, govde_html: govde.replace(/cid:arblogo|cid:arbbanner/g, "").replace(/src="cid:(g\d+@arbor)"/g, 'data-cid="$1"'), onizleme: String(b.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 240), ekler, tarih: new Date().toISOString(), kaynak: "form", gonderen_kisi: b.kisi || kim, eslesme: "form", mail_turu: ["ilk", "rev", "takip", "yazisma"].includes(b.tur) ? b.tur : null }) }); /* YAZISMA-TUR */
-  const ti = TK ? await teklifIsle(row, TK, b, kim, m2.internetMessageId || `form#${yd}`).catch((e: any) => ({ hata: String(e) })) : null;
-  return { ok: true, konu, teklif: ti };
+  await db(`tk_yazisma?on_conflict=internet_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ yd_satir_id: yd, yon: "giden", kutu, internet_id: m2.internetMessageId, conversation_id: m2.conversationId, kimden: kutu, kime: (b.to || []), cc: (b.cc || []), konu, govde_html: govde.replace(/cid:arblogo|cid:arbbanner/g, "").replace(/src="cid:(g\d+@arbor)"/g, 'data-cid="$1"'), onizleme: String(b.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 240), ekler, tarih: new Date().toISOString(), kaynak: "form", gonderen_kisi: b.kisi || kim, eslesme: "form", mail_turu: TK && icDeneme(b) ? "yazisma" : ["ilk", "rev", "takip", "yazisma"].includes(b.tur) ? b.tur : null }) }); /* YAZISMA-TUR */
+  const ti = TK && !icDeneme(b) ? await teklifIsle(row, TK, b, kim, m2.internetMessageId || `form#${yd}`).catch((e: any) => ({ hata: String(e) })) : null;
+  return { ok: true, konu, teklif: ti, ...(TK && icDeneme(b) ? { not: "Yalnız Arbor adresine gitti (deneme): teklif gönderilmiş sayılmadı, taslak duruyor." } : {}) };
 }
 /* YAZISMA-AD-ESLES (14.12.2026, Melih): proje adı ile eşleştirme — konu (yoksa önizlemenin başı) içinde projenin anlamlı kelimelerinin hepsi geçmeli */
 const STOP = new Set(["lot", "lots", "les", "des", "the", "and", "for", "bat", "batiment", "logements", "logement", "project", "projet", "projekt", "phase", "tranche", "rue", "avenue", "site", "zac", "ilot", "ilots", "sur", "sous", "aux", "und", "der", "die", "das", "saint", "new", "devis", "offre", "quote", "angebot", "teklif"]);
@@ -237,9 +253,9 @@ const satirlar = async () => (await db(`satis_yd_akis?select=id,blok,proje,ilgil
 async function esitle() {
   const K0 = await kutular(); const out: any = {};
   const S = await satirlar();
-  const ST = await db(`tk_yazisma_esitle?select=kutu,guncelleme`) || [];
+  const ST = await db(`tk_yazisma_esitle?select=kutu,guncelleme,son_hata`) || [];
   const zam = (k: string) => new Date((ST.find((x: any) => x.kutu === k) || {}).guncelleme || 0).getTime();
-  const K = Object.entries(K0).sort((a, b) => zam(a[1]) - zam(b[1])).slice(0, 1); /* YAZISMA-ESITLE-SIRA: çalışma başına en eski güncellenen tek kutu (WORKER_RESOURCE_LIMIT) */
+  const K = Object.entries(K0).filter(([bl, k]) => { const s0 = ST.find((x: any) => x.kutu === k); return !(bl === "ORTAK" && s0 && /403|AccessDenied/.test(String(s0.son_hata || "")) && Date.now() - new Date(s0.guncelleme).getTime() < 6 * 36e5); }) /* YAZISMA-INFO-FR: izin yokken 6 saatte bir dener */.sort((a, b) => zam(a[1]) - zam(b[1])).slice(0, 1); /* YAZISMA-ESITLE-SIRA: çalışma başına en eski güncellenen tek kutu (WORKER_RESOURCE_LIMIT) */
   for (const [blok, kutu] of K) {
     let n = 0;
     await db(`tk_yazisma_esitle?on_conflict=kutu`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ kutu, guncelleme: new Date().toISOString() }) }).catch(() => {}); /* çökse de sıra diğer kutuya geçsin */
@@ -354,12 +370,13 @@ Deno.serve(async (req) => {
     if (!hazir) return j({ hazir: false, hata: "Microsoft 365 uygulama kaydı bekleniyor (bilgi işlem)." }, 503);
     if (b.islem === "test") { const K = await kutular(), o: any = { token: false, kutu: {} }; try { await gtok(); o.token = true; } catch (e) { o.token_hata = String(e).slice(0, 300); return j(o); }
       for (const [bl, k] of Object.entries(K)) { try { const f = await g(`/users/${k}/mailFolders/inbox?$select=totalItemCount`); o.kutu[bl] = { kutu: k, ok: true, adet: f.totalItemCount }; } catch (e) { o.kutu[bl] = { kutu: k, ok: false, hata: String(e).slice(0, 200) }; } }
+      for (const [bl, k] of Object.entries(K)) { try { await g(`/users/${k}/calendar/events?$top=1&$select=id`); if (o.kutu[bl]) o.kutu[bl].takvim = true; } catch (e) { if (o.kutu[bl]) o.kutu[bl].takvim = String(e).slice(0, 120); } } /* YAZISMA-INFO-FR: toplantı dökümü için takvim izni */
       try { await g(`/users/int@arbor.com.tr/mailFolders/inbox?$select=totalItemCount`); o.kapsam_disi = "ERİŞİLEBİLİYOR (kapsam kısıtı yok!)"; } catch (e) { o.kapsam_disi = "engelli (doğru): " + String(e).slice(0, 80); }
       return j(o); } /* MUSTERI-YAZISMA-TEST: kimlik + kutu erişimi + kapsam kısıtı denetimi, yazma yok */
     if (b.islem === "imza") { const row = (await db(`satis_yd_akis?id=eq.${+b.yd}&select=id,blok,ulke`))?.[0]; if (!row) return j({ error: "yd" }, 400); const kutu = (await kutular())[row.blok]; const d = dilBul(row, b.dil); const im = await imza(kutu, d); return j({ dil: d, html: im ? im.html.replace("cid:arblogo", "data:image/jpeg;base64," + im.ekler[0].contentBytes).replace("cid:arbbanner", "data:image/png;base64," + im.ekler[1].contentBytes) : "" }); }
     if (b.islem === "dosyalar") return j({ ok: true, dosyalar: await dosyalar(+b.yd) });
     if (b.islem === "bekleyen_mail") { if (kim !== "sistem") return j({ error: "yetkisiz" }, 401); return j({ ok: true, sonuc: await bekleyenMail() }); }
-    if (b.islem === "gonder") return j(await gonder(b, kim));
+    if (b.islem === "gonder") { const o: any = await gonder(b, kim); if (b._onay && o && o.ok) await db(`yazisma_teklif_degerlendirme?id=eq.${b._onay}`, { method: "PATCH", body: JSON.stringify({ kullanildi_at: new Date().toISOString() }) }).catch(() => {}); return j(o); } /* TEKLIF-GEREKSINIM-DEGERLENDIRME */
     if (b.islem === "esitle") { const s0 = await esitle(); const sn = await siniflandir(8).catch(() => 0); return j({ ok: true, sonuc: s0, siniflandirilan: sn }); }
     if (b.islem === "gecmis") { if (kim !== "sistem" && kim !== "int@arbor.com.tr") return j({ error: "yetkisiz" }, 401); return j({ ok: true, sonuc: await gecmis() }); }
     if (b.islem === "ara" || b.islem === "elle_kaydet") { if (kim !== "sistem" && kim !== "int@arbor.com.tr") return j({ error: "yetkisiz" }, 401); return j({ ok: true, sonuc: b.islem === "ara" ? await ara(b) : await elleKaydet(b) }); }
@@ -368,4 +385,5 @@ Deno.serve(async (req) => {
     return j({ error: "islem?" }, 400);
   } catch (e) { return j({ error: String(e) }, 500); }
 });
+
 
