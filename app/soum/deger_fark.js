@@ -26,15 +26,17 @@ function farkVar(id,c,f){ const {S,ttOrj,KF_VY,ESIKTIP,TT_VK,PG_TUR,nrmTxt}=fark
   if(id==="pn_uw"||id==="pn_ug"){ const x=kume(say(c)), y=kume(say(f)); return x?x!==y:nrmTxt(c)!==nrmTxt(f); }
   return nrmTxt(c)!==nrmTxt(f); }
 function farkPoz(){ return (farkCtx().S.poz||[]).length; }
+/* elle yazılan «hayır» gibi değer, listedeki seçeneğe («Hayır») eşlenir; yoksa montaj kuralı çalışmaz */
+function farkSecenek(h,v){ v=String(v==null?"":v).trim(); if(!h||h.tagName!=="SELECT") return v; const n=farkCtx().nrmTxt, o=[...h.options].find(x=>x.value&&n(x.value)===n(v)); return o?o.value:v; }
 function farkUygula(id,v){ const {S,ttOrj,KF_VY,ESIKTIP,TT_VK,PG_TUR,nrmTxt}=farkCtx(); const h=pnGir(id); if(!h) return "Alan formda bulunamadı."; v=String(v||"").trim();
   try{ const t=PG_TUR.find(z=>z.pn===id), e=(S.pgOnay||{})._ek; if(t&&e&&e[t.k]) delete e[t.k]; }catch(_e){} /* Değer x Poz'da elle dağıtılmış eski değer kalmasın */
   if(TT_VK[id]&&id!=="pn_proto"){ const O=ttOrj(id); let son=null; O.forEach(x=>{ if(x.checked){ x.checked=false; son=x; } }); delete S.ttEsle[id]; if(son) son.dispatchEvent(new Event("change",{bubbles:true})); }
-  if(h.tagName==="SELECT"&&![...h.options].some(o=>o.value===v)) h.add(new Option(v,v));
+  v=farkSecenek(h,v); if(h.tagName==="SELECT"&&![...h.options].some(o=>o.value===v)) h.add(new Option(v,v));
   h.__vars=false; h.__tkdDolu=1; h.value=v; h.dispatchEvent(new Event("input",{bubbles:true})); h.dispatchEvent(new Event("change",{bubbles:true}));
   if(id==="pn_montbiz"||id==="pn_pose"){ const m=(pnDeg("pn_montbiz")==="Hayır"||pnDeg("pn_pose")==="Montaj dahil değil")?"0":"1", e=$("f_mont"); if(e.value!==m){ e.value=m; e.dispatchEvent(new Event("change",{bubbles:true})); } (S.kfSon=S.kfSon||{}).f_mont=m; try{ prorOto(); camOpKilit(); }catch(_e){} }
   if(id==="pn_prorata"){ const x=/^(yok|-)/i.test(v)?0:parseFloat(v.replace("%","").replace(",",".")); if(!isNaN(x)&&parseFloat(String($("f_pror").value).replace(",","."))!==x){ $("f_pror").value=String(x); $("f_pror").dataset.elle=1; $("f_pror").dispatchEvent(new Event("change",{bubbles:true})); } }
   try{ ttVekilCiz(); }catch(_e){} try{ hesapla(); }catch(_e){} return ""; }
-window.farkVar=farkVar; window.farkPoz=farkPoz;
+window.farkVar=farkVar; window.farkPoz=farkPoz; window.farkSecenek=farkSecenek; window.farkUygula=farkUygula;
 window.arbFark=function(T){ var PJAY=T.PJAY, gonderildi=T.gonderildi, esc=T.esc, durKim=T.durKim, sb=T.sb, kisi=T.kisi, boya=T.boya, pozCiz=T.pozCiz, sebepPencere=T.sebepPencere;
   /* TK-DEGER-FARK: müşteri değeri ≠ formdaki değer → kırmızı alan + iki değer yan yana; seçim yapılmadan form kaydedilmez.
      «Müşteri değerini uygula» formu değiştirir (bekleyen değer onaylanır); «Formdaki kalsın» sebep ister, tk_deger_duzelt ile kaydolur ve OBL'ye bildirilir. */

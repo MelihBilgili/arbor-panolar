@@ -4224,7 +4224,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,900); }); else setTimeout(basla,900);
 })();
 </script>
-<script src="deger_fark.js?v=261223a"></script><!-- TK-DEGER-FARK -->
+<script src="deger_fark.js?v=261223b"></script><!-- TK-DEGER-FARK -->
 <script>/* SOUM-261211-DEGER-DUGME (11.12.2026, Melih): her teklif bilgisi kutusunda ⓘ · Onayla · Düzelt (TK-YENI-ISLEYIS).
    Değerler tk_proje_deger (kim=claude) — rpc tk_teklif_deger_liste / tk_deger_i / tk_deger_onay / tk_deger_duzelt / tk_kayit_bildir.
    Claude değeri olan alan salt-okunur; ⓘ açılmadan Onayla/Düzelt kapalı; Düzelt önce sebep türü + açıklama ister (tk_sebep_hata), sonra yeni değer.
@@ -4363,8 +4363,9 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
       if(asama===1){ var r=await sb().rpc("tk_sebep_hata",{p_aciklama:ac.value,p_yeni:"",p_eski:x.deger}); if(r.error){ h.textContent=r.error.message; return; } if(r.data){ h.textContent=r.data; return; }
         asama=2; tur.disabled=true; ac.readOnly=true; yw.style.display=""; bt.textContent="Düzeltmeyi kaydet"; yn.focus(); return; }
       if(syMi) yn.value=claudeSayimJson();
+      if(el&&el.tagName==="SELECT"&&window.farkSecenek) yn.value=farkSecenek(el,yn.value); /* TK-DEGER-FARK: «hayır» → «Hayır» */
       var r2=await sb().rpc("tk_deger_duzelt",{p_id:x.id,p_yeni:yn.value,p_tur:tur.value,p_aciklama:ac.value,p_kisi:kisi()}); if(r2.error){ h.textContent=r2.error.message; return; }
-      x.durum=r2.data==="onaylandi"?"onaylandi":"duzeltildi"; x.onay_kim=kisi(); x.onay_at=new Date().toISOString(); x.deger=yn.value; if(el){ el.__tkdAc=1; kilit(el,true); el.value=yn.value; el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); }
+      x.durum=r2.data==="onaylandi"?"onaylandi":"duzeltildi"; x.onay_kim=kisi(); x.onay_at=new Date().toISOString(); x.deger=yn.value; if(el){ el.__tkdAc=1; kilit(el,true); el.value=yn.value; el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); if(/^pn_(montbiz|pose|prorata)$/.test(x.alan)&&window.farkUygula) farkUygula(x.alan,yn.value); }
       o.remove(); boya(); pozCiz(); };
   }
   function grup(div,ekle){ if(div.__tbd) return; var w=document.createElement("span"); w.className="tbd";
