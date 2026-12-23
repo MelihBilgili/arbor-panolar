@@ -507,15 +507,18 @@ function saCariBagla(tgt){
     e.preventDefault(); saCariMenu(e.clientX,e.clientY,Number(tr.dataset.sira),tr.dataset.proje||"");
   });
 }
+/* SELARB-PROJE-PENCERE (23.12.2026, Melih): sağ tık → Projeler formundaki proje penceresi (yeni sekme) */
+function saProjeAc(sira,proje){ const g=(ST.g||[]).find(x=>Number(x.sira)===Number(sira)), ad=String((g&&g.proje)||proje||"").trim(); if(!ad) return;
+  window.open(window.ARB_PROJE?ARB_PROJE.url(ad):"../projeler/?proje="+encodeURIComponent(ad),"_blank","noopener"); }
 function saCariMenuKapat(){ const m=document.getElementById("sa-cmenu"); if(m) m.remove(); }
 function saCariMenu(x,y,sira,proje){
   saCariMenuKapat();
   const m=document.createElement("div"); m.id="sa-cmenu";
   m.style.cssText=`position:fixed;left:${x}px;top:${y}px;z-index:9999;background:#fff;border:1px solid #c9d3de;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);font-size:12.5px;min-width:170px;padding:4px 0`;
-  m.innerHTML=`<div class="sa-cm-it" data-t="ga" style="font-weight:700">Güncel alacak belirle</div><div class="sa-cm-it" data-t="ys" style="font-weight:700">Yapılmamış situ belirle</div><div class="sa-cm-it" data-t="cari">Cari hesap</div><div class="sa-cm-it" data-t="sel">Selectron faturaları</div>`;   /* SELARB-ALACAK-KAYNAK */
+  m.innerHTML=`<div class="sa-cm-it" data-t="ga" style="font-weight:700">Güncel alacak belirle</div><div class="sa-cm-it" data-t="ys" style="font-weight:700">Yapılmamış situ belirle</div><div class="sa-cm-it" data-t="cari">Cari hesap</div><div class="sa-cm-it" data-t="sel">Selectron faturaları</div><div class="sa-cm-it" data-t="prj">Proje penceresi</div>`;   /* SELARB-ALACAK-KAYNAK */
   m.querySelectorAll(".sa-cm-it").forEach(it=>{ it.style.cssText="padding:6px 14px;cursor:pointer;white-space:nowrap";
     it.onmouseenter=()=>it.style.background="#eef3f8"; it.onmouseleave=()=>it.style.background="";
-    it.onclick=()=>{ saCariMenuKapat(); if(it.dataset.t==="ga") saGaAc(sira,proje); else if(it.dataset.t==="ys") saYsAc(sira,proje); else saCariAc(it.dataset.t,sira,proje); }; });
+    it.onclick=()=>{ saCariMenuKapat(); if(it.dataset.t==="prj") saProjeAc(sira,proje); else if(it.dataset.t==="ga") saGaAc(sira,proje); else if(it.dataset.t==="ys") saYsAc(sira,proje); else saCariAc(it.dataset.t,sira,proje); }; });
   document.body.appendChild(m);
   const r=m.getBoundingClientRect(); if(r.right>innerWidth) m.style.left=(innerWidth-r.width-6)+"px"; if(r.bottom>innerHeight) m.style.top=(innerHeight-r.height-6)+"px";
   setTimeout(()=>{ const k=ev=>{ if(!m.contains(ev.target)){ saCariMenuKapat(); document.removeEventListener("mousedown",k,true); } }; document.addEventListener("mousedown",k,true); },0);
