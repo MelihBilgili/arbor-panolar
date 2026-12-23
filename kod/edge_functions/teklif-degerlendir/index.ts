@@ -77,8 +77,9 @@ async function kaynaklar(yd: number, tid: number) {
   let tx2 = "", ad2 = "";
   if (t.pdf_yolu && /_Pose_/.test(t.pdf_yolu)) {
     const sp = t.pdf_yolu.replace("_Pose_", "_SansPose_"), x = await oku(sp);
-    if (x) { const mb = (await db(`tk_proje_deger?yd_satir_id=in.(${IN})&aktif=is.true&alan=eq.pn_montbiz&select=deger&order=id.desc&limit=1`).catch(() => []))?.[0]?.deger;
-      if (/^\s*hayır/i.test(String(mb || ""))) t.pdf_yolu = sp; /* yalnız okuma; kayda yazılmaz */
+    if (x) { const md = (await db(`tk_proje_deger?yd_satir_id=in.(${IN})&aktif=is.true&alan=eq.pn_montbiz&select=id,deger,durum&order=id.desc&limit=1`).catch(() => []))?.[0]; let mb = md?.deger; /* TK-DEGER-FARK: «Formdaki kalsın» / Düzelt ile değişen değer esas */
+      if (md?.durum === "duzeltildi") mb = (await db(`tk_duzeltme?deger_id=eq.${md.id}&select=insan_deger&order=id.desc&limit=1`).catch(() => []))?.[0]?.insan_deger ?? mb;
+      if (/^\s*hayır/i.test(String(mb || ""))) { t.pdf_yolu = sp; t.sansPose = sp; } /* kayda hazirla() yazar */
       else { tx2 = x; ad2 = sp.split("/").pop()!.replace(/^\d+_/, ""); } }
   }
   if (t.pdf_yolu) { pdfAd = String(t.pdf_yolu).split("/").pop()!.replace(/^\d+_/, ""); tx = await oku(t.pdf_yolu); }
@@ -114,6 +115,7 @@ async function hazirla(id: number) {
   const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts || ts.durum !== "bekliyor") return { atla: true };
   try {
     const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id);
+    if (K.teklif?.sansPose) await db(`soum_teklif?id=eq.${ts.soum_teklif_id}`, { method: "PATCH", body: JSON.stringify({ pdf_yolu: K.teklif.sansPose }) }); /* TASLAK-FIYAT-PDF: montajı biz yapmıyorsak maile montajsız PDF eklenir (Melih «a», 23.12.2026) */
     const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi gönderecek. Müşterinin gereksinim ve sorularını çıkar ve her birinin bu TEKLİF ile karşılanıp karşılanmadığını değerlendir (mail metni henüz yok; yalnız giden eski maillerle cevaplanmış sorular «mail» ile karşılanmış sayılır).
 ${KURAL}
 - ${KISA}
