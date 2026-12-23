@@ -3078,7 +3078,8 @@ async function loadFormlar(){
     {ad:"Toplantı Tutanakları", who:"Herkes",          url:"tutanak/",     sik:"Süresiz"},
     /* CAM-FORM-CIK (12.10.2026): Cam Fiyatlandırma (app/cam/) Formlar listesinden çıkarıldı; sayfa yayında kalır (Cam Konfigürasyon fiyat modeli ve sağ tık alternatifleri onu kullanır) */
     /* CAM-KONFIG (08.10.2026): hedef performanstan cam konfigürasyon önerisi (cam_konfig) — Herkes = Personel'de kodu olan herkes */
-    {ad:"Cam Konfigürasyon",   who:"Herkes",            url:"cam-konfig/",  sik:"Süresiz"}
+    {ad:"Cam Konfigürasyon",   who:"Herkes",            url:"cam-konfig/",  sik:"Süresiz"},
+    {ad:"Gayrimenkul (paylaşım)", who:"OB",tam:"Osman Bey", url:"gayrimenkul/", sik:"Süresiz"} /* GM-PAYLASIM: form_erisim'e EKLENMEZ; şifre G.Menkul › Paylaşım'dan */
   ]; /* FORMLAR-SIRA-261204b */
   /* FORM-ERISIM (KOD-GIRIS 23.09.2026): Kullanıcı sütunu = form_erisim tablosu — form-giris edge fonksiyonunun
      yetki kaynağıyla aynı (kişi kodu → forma giriş + otomatik rol; herkes = Personel'deki tüm kişiler; MB her forma). */
@@ -3428,7 +3429,7 @@ async function loadGmenkul(tgt){
     tr.gmt td.gmc{cursor:default}tr.gmt.var td.gmc{cursor:pointer}
     .gmtap,.gmtyuk{border:0;background:transparent;cursor:pointer;font-size:13px;padding:0 4px}.gmtyuk{color:#7a8896}
     </style>
-    <div class="gmbar"><button class="btn" id="gm-xls">⬇ Excel'e Aktar</button>
+    <div class="gmbar"><button class="btn" id="gm-xls">⬇ Excel'e Aktar</button><button class="btn" id="gm-pay" style="background:#16324f">Paylaşım</button>
       <span class="hint" style="margin:0">${aktif.length} kayıt${cik.length?` · ${cik.length} çıkarılmış`:""} · ilk blokta satıra tek tık tapuyu indirir, çift tık düzenler; diğer bloklarda tek tık düzenler · ✕ çıkarır</span>
       <span class="hint" id="gm-tmsg" style="margin:0"></span><input type="file" id="gm-tapu-f" accept="application/pdf" multiple aria-label="Tapu PDF yükle" style="display:none"></div>
     <div class="stamp">${esc(meta.son_guncelleme||"")}</div>
@@ -3476,7 +3477,11 @@ async function loadGmenkul(tgt){
       if(bitti) return; bitti=true;
       const yeni=inp.value;
       if(kaydet && yeni!==eski){
-        const h=(row.hucreler||[]).slice(); while(h.length<=i) h.push("");   /* 11. hücre = Çıkarma Sebebi */
+        /* GM-PAYLASIM: OB aynı satırı değiştirmiş olabilir — önce güncel satır okunur */
+        const gz=await sb.from("pano_ozel").select("hucreler").eq("id",id).single();
+        if(gz.error){ alert("Kaydedilemedi: "+gz.error.message); td.innerHTML=govde(row,i); return; }
+        if(String((gz.data.hucreler||[])[i]||"")!==eski){ alert("Bu hücre siz düzenlerken değişmiş; liste yenilendi."); loadGmenkul(tgt); return; }
+        const h=(gz.data.hucreler||[]).slice(); while(h.length<=i) h.push("");   /* 11. hücre = Çıkarma Sebebi */
         h[i]=yeni;
         const {error}=await sb.from("pano_ozel").update({hucreler:h}).eq("id",id);
         if(error) alert("Kaydedilemedi: "+error.message); else row.hucreler=h;
@@ -3502,6 +3507,21 @@ async function loadGmenkul(tgt){
     const {error}=await sb.from("pano_ozel").update({cikarildi:false}).eq("id",Number(b.dataset.id));
     if(error){ alert("Olmadı: "+error.message); return; } loadGmenkul(tgt);
   });
+  /* GM-PAYLASIM (23.12.2026, Melih): pano yalnız OB (Osman Bey) ile app/gayrimenkul/ sayfasından paylaşılır; şifreyi burada Melih üretir/kapatır (rpc gm_paylasim_yonet, yalnız int@). Şifre yalnız üretildiğinde görünür. */
+  const pb=document.getElementById("gm-pay"); if(pb) pb.onclick=async()=>{
+    const v=document.getElementById("gm-payk"); if(v){ v.remove(); return; }
+    const k=document.createElement("div"); k.id="gm-payk"; k.style.cssText="border:1px solid #dde3ea;border-radius:8px;background:#fff;padding:10px;margin:4px 2px 8px;max-width:480px;line-height:1.6";
+    pb.closest(".gmbar").after(k);
+    const link=new URL("gayrimenkul/",location.href.split(/[?#]/)[0]).href;
+    const ciz=async(islem)=>{ const {data,error}=await sb.rpc("gm_paylasim_yonet",{p_islem:islem});
+      if(error){ k.textContent="Hata: "+error.message; return; }
+      const acik=data.aktif||data.sifre;
+      k.innerHTML=`<div>OB (Osman Bey) · erişim ${acik?"açık":"kapalı"}${data.son_giris?" · son giriş "+esc(new Date(data.son_giris).toLocaleString("tr-TR")):""}${data.kilitli?" · yanlış deneme nedeniyle 15 dk kilitli":""}</div><div>Link: ${esc(link)}</div>`
+        +(data.sifre?`<div>Şifre: <span style="font-family:monospace;font-size:15px;user-select:all">${esc(data.sifre)}</span></div><div class="hint">Şifre bir daha gösterilmez; şimdi kopyalayın.</div>`:"")
+        +`<div style="display:flex;gap:8px;margin-top:6px"><button class="btn" data-p="sifre">${acik?"Yeni şifre üret":"Erişimi aç, şifre üret"}</button>${acik?`<button class="btn" data-p="kapat" style="background:#b40000">Erişimi kapat</button>`:""}</div>`;
+      k.querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{ if(acik&&!confirm(x.dataset.p==="kapat"?"OB'nin erişimi hemen kapansın mı?":"Eski şifre geçersiz olacak. Devam edilsin mi?")) return; ciz(x.dataset.p); }); };
+    k.textContent="Yükleniyor…"; ciz("durum");
+  };
   /* Excel'e Aktar — Excel'in açtığı HTML tablo (.xls), Türkçe için BOM'lu UTF-8 */
   const xb=document.getElementById("gm-xls");
   /* GM-XLSX2: sayfa adındaki ' → ’ ve otomatik filtre kaldırıldı (Excel "kurtarma" uyarısı veriyordu) */
