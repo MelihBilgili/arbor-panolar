@@ -118,7 +118,7 @@
   #pozlar input.eag.elle{background:#fff3c4!important;border-color:#e0a83a!important}
   #pozlar input.eag:focus{border-color:#2e7d54!important}
 </style>
-<link rel="stylesheet" href="duzen.css?v=261223c"><!-- SOUM-261217-DUZEN -->
+<link rel="stylesheet" href="duzen.css?v=261223d"><!-- SOUM-261217-DUZEN -->
 <script src="../cam_kural.js?v=261214"></script><!-- CAM-LAM-TEMPER -->
 </head>
 <body class="prjsiz">
@@ -1291,7 +1291,7 @@ async function baslikDoldur(){
 }
 
 /* ---------------- poz tablosu ---------------- */
-const KOL=[["no","No",1]/* SOUM-261126-MKB10-NO: Pencad'den okunur, elle düzeltilebilir */,["img","Kanat",0],["facade","Facade",1],["bina","Bina (EN)",1],["b3","Ek sütun",1]/* SOUM-261126-MKB9-B3 */,/* SOUM-261119-DOGRAMAYOK (19.11.2026, Melike Başaran): Doğrama tipi sütunu kaldırıldı; pfTip Pencad/DPGF'den otomatik */["kod","Poz adı",1],["L","L",1],["H","H",1],["S","Alan (m²)",0],["F","Adet",0],["seri","Seri",0],["camFr","Cam Kombinasyonu (İç)",1],["pan","Panel / Izgara",1]/* SOUM-261124-MKB7 */,["rc","Cam güvenlik sınıfı",1],
+const KOL=[["no","No",1]/* SOUM-261126-MKB10-NO: Pencad'den okunur, elle düzeltilebilir */,["img","Çizim",0],["facade","Facade",1],["bina","Bina (EN)",1],["b3","Ek sütun",1]/* SOUM-261126-MKB9-B3 */,/* SOUM-261119-DOGRAMAYOK (19.11.2026, Melike Başaran): Doğrama tipi sütunu kaldırıldı; pfTip Pencad/DPGF'den otomatik */["kod","Poz adı",1],["L","L",1],["H","H",1],["S","Alan (m²)",0],["F","Adet",0],["seri","Seri",0],["camFr","Cam Kombinasyonu (İç)",1],["pan","Panel / Izgara",1]/* SOUM-261124-MKB7 */,["rc","Cam güvenlik sınıfı",1],
   ["ug","Ug",1],["rw","Rw+Ctr (dB)",1],["uw","Uw",1],["sg","Sfg",1],["tl","Tlg %",1],["brut","Brüt €",0],["Q","Birim fiyat",0],["R","Toplam fiyat",0],["notlar","Açıklamalar",1],["ekf","Ekstra",1],["pkasa","Poz kasa profil",0],["pkanat","Poz kanat profil",0] /* SOUM-261130-MKB22-KASAKANAT: «Toplam profil» yerine */,["revnot","Revize notu",1],["ops","Opsiyon",0]/* SOUM-261211-MKB56-OPS */]; /* SOUM-BASLIK-TR (17.11.2026, Melike Başaran): DPGF sütunu kaldırıldı; başlıklar Türkçe */ /* SOUM-EKFIYAT / SOUM-POZ-REVNOT (16.11.2026, Melike Başaran) */
 /* SOUM-BASLIK-GIZ (16.11.2026, Melike Başaran): Pozlar'da Facade ve Bina başlıkları düzenlenebilir, PDF/Excel bu adı kullanır; "PDF'te gizle" tiki sütunu PDF ve Excel'den çıkarır (Formu kaydet ile saklanır) */
 const BAS=()=>S.bas||(S.bas={});
@@ -1394,7 +1394,7 @@ function pzSebep(x){ const i=+x.closest("tr").dataset.i, p=S.poz[i], k=x.dataset
 /* SOUM-261127-MKB13 (27.11.2026, Melike Başaran): 3 · Pozlar'da Sayım'daki gibi Excel benzeri başlık filtreleri — her sütunda (Tümü) / değerler / (Boş); seçilen filtre sarı.
    Yalnız görünümü süzer (veri, toplamlar, Excel/PDF değişmez). Filtre sütun başlığına göre saklanır; tablo yeniden çizilince korunur. */
 S.pzF={};
-function pzDeger(td){ if(!td) return ""; const cb=td.querySelector('input[type=checkbox][data-tk]'); if(cb) return cb.checked?"✓":""; const f=td.querySelector("textarea,select,input:not([type=checkbox])"); let v=f?(f.tagName==="SELECT"?((f.options[f.selectedIndex]||{}).text||""):f.value):td.textContent; return String(v||"").replace(/\s+/g," ").trim().slice(0,80); }
+function pzDeger(td){ if(!td) return ""; if(td.querySelector("img.ciz")){ const k=td.parentElement.querySelector("[data-kn]"); return k?k.value+" kanat":""; } /* SOUM-261223-NO-KANAT: Çizim sütunu kanat sayısına göre süzülür */ const cb=td.querySelector('input[type=checkbox][data-tk]'); if(cb) return cb.checked?"✓":""; const f=td.querySelector("textarea,select,input:not([type=checkbox])"); let v=f?(f.tagName==="SELECT"?((f.options[f.selectedIndex]||{}).text||""):f.value):td.textContent; return String(v||"").replace(/\s+/g," ").trim().slice(0,80); }
 function pozFiltre(el){ const tb=el.querySelector("table>tbody"), hr=el.querySelector("table>thead>tr"); if(!tb||!hr) return; const ad=c=>(hr.cells[c]?hr.cells[c].textContent.replace(/\s+/g," ").trim():"")||("#"+c);
   tb.querySelectorAll("tr[data-i]").forEach(tr=>{ let g=true; for(let c=0;c<tr.cells.length&&g;c++){ const f=S.pzF[ad(c)]; if(!f) continue; const v=pzDeger(tr.cells[c]); g=f==="\u0001"?!v:v===f; } tr.style.display=g?"":"none"; }); }
 function pozFiltreKur(el){ const tb=el.querySelector("table>tbody"), hr=el.querySelector("table>thead>tr"); if(!tb||!hr||hr.parentNode.querySelector("tr[data-pzf]")) return; const n=hr.cells.length, ad=c=>(hr.cells[c].textContent.replace(/\s+/g," ").trim())||("#"+c);
@@ -1411,7 +1411,8 @@ function bulDegistir(){ const b=prompt("Notes'ta aranacak metin:"); if(b==null||
   pozCiz(); hesapla(); alert(n?pz+" pozda "+n+" yer değiştirildi.":"«"+b+"» bulunamadı."); }
 function hucre(p,k,i){
   const v=p[k[0]];
-  if(k[0]==="img") return '<td>'+(p.img?'<img class="ciz" src="'+p.img.url+'">':'–')+(p.gs?'<div class="mini">'+esc(gsAd(p))+'</div>':'')+'<div class="mini" style="white-space:nowrap">Kanat <input data-kn="1" value="'+(p.kanat!=null?p.kanat:(p.iki?2:1))+'" inputmode="numeric" style="width:4ch'+(p.kanatElle?';background:#fff3c4':'')+'" title="Elle düzeltilebilir; kanat sayısına bağlı ekstralar (kısıtlayıcı, kapı stoperi, kapı kapatıcı) buna göre'+fsIpucu("kanat",pgNo(i))+'"></div></td>'; /* SOUM-261113-GORSEL */ /* SOUM-KANAT-ELLE */
+  if(k[0]==="img") return '<td>'+(p.img?'<img class="ciz" src="'+p.img.url+'">':'–')+'</td>'; /* SOUM-261113-GORSEL */
+  if(k[0]==="no") return '<td class="pzno"><input data-k="no" value="'+esc(v==null?"":typeof v==="number"?frN(v,0):v)+'" class="n">'+(p.gs?'<div class="mini" style="max-width:115px;margin:3px auto 0;line-height:1.25;white-space:normal">'+esc(gsAd(p))+'</div>':'')+'<div class="mini" style="white-space:nowrap;margin-top:3px">Kanat <input data-kn="1" value="'+(p.kanat!=null?p.kanat:(p.iki?2:1))+'" inputmode="numeric" style="width:4ch'+(p.kanatElle?';background:#fff3c4':'')+'" title="Elle düzeltilebilir; kanat sayısına bağlı ekstralar (kısıtlayıcı, kapı stoperi, kapı kapatıcı) buna göre'+fsIpucu("kanat",pgNo(i))+'"></div>'+'</td>'; /* SOUM-261223-NO-KANAT (Melih): açılım, kanat/sabit bilgisi ve kanat sayısı No kutusunun altında */ /* SOUM-KANAT-ELLE */
   if(k[0]==="notlar") return '<td class="l"><textarea data-k="notlar" rows="5">'+esc(notMetin(p))+'</textarea><div data-aykp="'+i+'">'+aykPozHtml(p)+'</div></td>'; /* SOUM-261223-AYKIRI */
   if(k[0]==="pan") return '<td class="l"><textarea data-k="pan" rows="3">'+esc(panMetin(p))+'</textarea>'+(p.dolgu&&(p.dolgu.panel||p.dolgu.gril)?'<div class="mini">'+esc([p.dolgu.panel,p.dolgu.gril].filter(Boolean).join(" · "))+'</div>':'')+'</td>'; /* SOUM-261124-MKB7 */
   if(k[0]==="camFr") return '<td class="l"><textarea data-k="camFr" rows="3" readonly data-sb="1" title="'+esc(pzIpucu("camFr",i))+'">'+esc(PG_TUR.find(z=>z.k==="cam").al(p))+'</textarea><div class="mini">'+esc(p.camPdf)+(p.cam&&p.cam.stok_kodu?' · '+esc(p.cam.stok_kodu):'')+'</div></td>';
