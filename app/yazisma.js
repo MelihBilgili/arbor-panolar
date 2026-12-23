@@ -8,7 +8,7 @@
    CEVIRI (17.12.2026, Melih): her mailde «🌐 Türkçe», eklerde 🌐, zincir başlığında «Tümünü Türkçeye çevir» ve «Dosya çevir» (app/ceviri.js).
    YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): Teklif Bekleniyor satırının teklifi «Teklif Müşteriye Gönderilmeyi Bekliyor» (soum_teklif.durum=gonderilecek) olunca DB tetikleyicisi yazisma_taslak'a taslak açar; pencere açılınca taslak yüklenir (İlk teklif/Revizyon, teklif seçili, teklif PDF'i ekte), kullanıcı düzeltip «💾 Taslağı kaydet» ya da Gönder; satır Teklif Bekleniyor'dan çıkınca taslak kapanır. Formda No altında «📝 Taslak» ve üstte bant.
    TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): taslakta Claude'un cevaplı mail metni (edge teklif-degerlendir hazirla) ve müşteri gereksinim/soru karşılama değerlendirmesi; teklif maili (İlk teklif/Revizyon) Gönder'de gönderilecek metinle değerlendirme yenilenir, kullanıcı sonuna kadar okuyup «Anladım» demeden gitmez ([[CEVAP GEREKLİ]] yer tutucusu kalmışsa da gitmez).
-   MUSTERI-DIL-OTO (23.12.2026, Melih): Gönder'de dış alıcılı mailin Türkçe kısımları müşteri diline çevrilir (edge ceviri islem:musteri); teklif mailinde çevrilmiş metin «Anladım» penceresinde, diğer maillerde önizleme penceresinde gösterilir. Sarı [[CEVAP GEREKLİ]] zemini temizlenir. Çevrilemezse Türkçe metin gitmez.
+   YAZISMA-DIL-CEVIR (23.12.2026, Melih; MUSTERI-DIL-OTO'nun yerine): dış alıcılı mailde yazışma dilinde olmayan ibareler Gönder'de metin kutusunda ve konuda yazışma diline çevrilir (edge ceviri islem:musteri), mail GİTMEZ; uyarı çıkar, ikinci Gönder'de gider. Sarı zemin temizlenir; denetlenemezse mail gitmez.
    YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) üstte bant + satırda «✉ Cevap bekliyor (n gün)».
    YAZISMA-EKRAN-261215 (15.12.2026, Melih — «Proje Yazışmaları Ekranı – İyileştirme Önerileri»):
      1 tam ekran, büyük metin alanı, zincir okla açılır/kapanır (YAZISMA-ZINCIR-AC, localStorage yz_zincir)
@@ -35,14 +35,10 @@
   /* TEKLIF-GEREKSINIM-DEGERLENDIRME: değerlendirme penceresi; zorunlu=true iken sonuna kadar okunup (eksik varsa onay kutusu) «Anladım» ile kapanır */
   var DURUM_G={karsilanmadi:["Karşılanmadı","#b40000","#fde8e8",0],kismen:["Kısmen","#a35a00","#fff1dc",1],belirsiz:["Belirsiz","#5a5a00","#fbf7d5",2],karsilandi:["Karşılandı","#1f6b43","#e7f5ec",3]};
   /* MUSTERI-DIL-OTO */
-  var DILAD={fr:"Fransızca",en:"İngilizce",de:"Almanca"};
+  var DILAD={fr:"Fransızca",en:"İngilizce",de:"Almanca",tr:"Türkçe"};
   function icAdres(a){ return /@(arbor\.com\.tr|arborfenetres\.fr|arborwindows\.co\.uk|woodenwindowscompany\.co\.uk|holzfenstertueren\.de)$/i.test(a); }
   function trVar(t){ t=String(t||""); return /[ğĞşŞıİ]/.test(t)||/ (ve|ile|için|olarak|teklif|teklifte|teklifimiz|adet|bir|merhaba|kasa|dahil|verildi|yapıldı|yok|değil|istenen|uygun) /.test(" "+t.toLowerCase().replace(/[^\p{L}]+/gu," ")+" "); }
   function sariTemizle(k){ k.querySelectorAll("[style*='background']").forEach(function(e){ if(/255,\s*245,\s*157|#fff59d/i.test(e.style.background+" "+e.style.backgroundColor)){ e.style.background=""; e.style.backgroundColor=""; if(!e.getAttribute("style")) e.removeAttribute("style"); } }); }
-  function metinKutu(o){ return '<details open style="border:1px solid #9cc3e6;background:#f4f9fe;border-radius:8px;padding:6px 10px;margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;color:#16324f">🌐 '+esc(o.dil)+' metin — '+o.n+' bölüm Türkçeden çevrildi; müşteriye bu metin gider</summary><div style="margin-top:6px"><b>Konu:</b> '+esc(o.konu)+'</div><div style="margin-top:6px;background:#fff;border-radius:6px;padding:6px 10px">'+o.html+'</div></details>'; }
-  function metinGoster(o){ return new Promise(function(res){ var ov=document.createElement("div"); ov.id="yz-cvr"; ov.style.cssText="position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:30002;display:flex;align-items:center;justify-content:center"; var bt="font:inherit;border-radius:8px;padding:6px 14px;cursor:pointer;border:1px solid #9fb4c9;background:#fff;color:#16324f";
-    ov.innerHTML='<div style="background:#fff;border-radius:10px;width:min(860px,96vw);max-height:90vh;display:flex;flex-direction:column;font:13px \'Segoe UI\',system-ui,sans-serif;padding:12px 14px"><div style="overflow:auto;flex:1">'+metinKutu(o)+'</div><div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px"><button type="button" data-r="" style="'+bt+'">Geri dön</button><button type="button" data-r="tr" style="'+bt+'">Yazdığım gibi gönder</button><button type="button" data-r="cv" style="'+bt+';background:#2e7d54;color:#fff;border:0;font-weight:600">'+esc(o.dil)+' gönder</button></div></div>';
-    document.body.appendChild(ov); ov.querySelectorAll("[data-r]").forEach(function(x){ x.onclick=function(){ ov.remove(); res(x.getAttribute("data-r")); }; }); }); }
   function degGoster(sonuc,o){ o=o||{}; return new Promise(function(res){ var L=((sonuc&&sonuc.maddeler)||[]).slice().sort(function(a,b){ return ((DURUM_G[a.durum]||[0,0,0,2])[3])-((DURUM_G[b.durum]||[0,0,0,2])[3]); });
     var say={}; L.forEach(function(m){ say[m.durum]=(say[m.durum]||0)+1; }); var eksik=L.filter(function(m){ return m.durum!=="karsilandi"; }).length;
     var ov=document.createElement("div"); ov.id="yz-deg"; ov.style.cssText="position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:30002;display:flex;align-items:center;justify-content:center";
@@ -54,7 +50,6 @@
       +'<div style="background:#16324f;color:#fff;padding:10px 14px;border-radius:10px 10px 0 0;display:flex;align-items:center;gap:10px"><b>Müşteri gereksinimleri ve soruları — teklif ve mail metniyle karşılanma değerlendirmesi</b><span style="flex:1"></span>'+(o.zorunlu?'':'<button type="button" data-x style="border:0;background:none;color:#fff;font-size:18px;cursor:pointer">✕</button>')+'</div>'
       +'<div data-ic style="overflow:auto;padding:10px 14px;flex:1">'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+["karsilanmadi","kismen","belirsiz","karsilandi"].map(function(k){ var d=DURUM_G[k]; return '<span style="background:'+d[2]+';color:'+d[1]+';border-radius:8px;padding:2px 8px;font-weight:700">'+d[0]+': '+(say[k]||0)+'</span>'; }).join("")+'</div>'
-      +(o.metin?metinKutu(o.metin):'')
       +(sonuc&&sonuc.ozet?'<div style="background:#f3f6fa;border-radius:8px;padding:6px 10px;margin-bottom:6px"><b>Özet:</b> '+esc(sonuc.ozet)+'</div>':'')
       +(sonuc&&sonuc.pdf===false?'<div style="color:#b40000;margin-bottom:6px">Teklif PDF metni okunamadı; değerlendirme yalnız teklif özet bilgileriyle yapıldı.</div>':'')
       +(L.length?'':'<div style="color:#5a6b7d">Kaynaklarda müşteri gereksinimi ya da sorusu bulunamadı.</div>')
@@ -356,21 +351,23 @@
       var TKRE=/(soum|offre|offer|devis|quotation|quote|teklif|angebot)/i, adlar=ekler.map(function(e){ return e.ad; }).concat(fs.map(function(f){ return f.name; }));
       if(!tkGonder&&adlar.some(function(a){ return /\.pdf$/i.test(a)&&TKRE.test(a); })){ m.textContent="Teklif gönderiyorsanız Mail türünü «İlk teklif» ya da «Revizyon» seçip arşivdeki teklifi seçiniz."; return; }
       b.disabled=true; m.style.color="#5a6b7d";
+      /* YAZISMA-DIL-CEVIR (23.12.2026, Melih): dış alıcılı mailde yazışma dilinde olmayan ibareler metin kutusunda çevrilir ama mail gitmez; ikinci Gönder'de gider. Metin değişmediyse yeniden denetlenmez */
+      var YT=/\[\[\s*CEVAP GEREKL/i, dilG=dil(), konuE=q("input[data-konu]"), imza0=function(){ return dilG+"|"+konuE.value+"|"+ed.innerHTML; };
+      if(!YT.test(ed.textContent||"")&&to.concat(cc).some(function(a){ return !icAdres(a); })&&CUR.cvOk!==imza0()){ m.textContent="Yazışma dili denetleniyor ("+(DILAD[dilG]||dilG)+")…";
+        var once=ed.innerHTML, onceK=konuE.value, im0=imza0(); ed.contentEditable="false";
+        try{ if(!window.ARB_CEVIRI||!ARB_CEVIRI.musteri) throw new Error("çeviri yüklenmedi; sayfayı yenileyiniz"); var cv=await ARB_CEVIRI.musteri(ed,dilG,[onceK]); ed.contentEditable="true";
+          if(cv.n){ konuE.value=cv.ek[0]; CUR.cvOk=imza0(); b.disabled=false; m.style.color="#a35a00";
+            m.innerHTML='<span data-cvuy style="display:inline-block;background:#fff1dc;border:1px solid #e8b96a;border-radius:8px;padding:6px 10px;font-weight:600">🌐 Yazışma diline ait olmayan ibareler yazışma diline ('+(DILAD[dilG]||dilG)+') çevrildi. Gönderilmesi için tekrar Gönder\'e basınız. <button type="button" class="yt" data-cvgeri title="Yazdığınız dilde göndermek için Dil alanından o dili seçiniz">↩ Yazdığım metne dön</button></span>';
+            m.querySelector("[data-cvgeri]").onclick=function(){ ed.innerHTML=once; konuE.value=onceK; CUR.cvOk=null; m.textContent=""; }; return; }
+          CUR.cvOk=imza0(); }
+        catch(e){ console.warn(e); ed.contentEditable="true"; if(CUR.cvHata!==im0||trVar((ed.innerText||"")+" "+onceK)&&dilG!=="tr"){ CUR.cvHata=im0; b.disabled=false; m.style.color="#b40000"; m.textContent="Yazışma dili denetlenemedi ("+String(e.message||e)+"); mail gönderilmedi. Tekrar Gönder'e basınız."; return; } } }
       var kl=ed.cloneNode(true);
       try{ for(var i=0;i<fs.length;i++) ekler.push(await depoYukle(fs[i],CUR.yd,m));
         var GI=kl.querySelectorAll("img[data-g]");
         for(var gi=0;gi<GI.length;gi++){ var im=GI[gi], gg=CUR.gorsel[im.getAttribute("data-g")]; if(!gg){ im.remove(); continue; } var ge=await depoYukle(gg.file,CUR.yd,m); ge.cid="g"+im.getAttribute("data-g")+"@arbor"; if(!ekler.some(function(x){ return x.cid===ge.cid; })) ekler.push(ge);
           im.removeAttribute("data-g"); im.setAttribute("src","cid:"+ge.cid); im.setAttribute("alt","Görsel"); im.setAttribute("style","max-width:100%;height:auto"); } /* YAZISMA-GORSEL */
       }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
-      /* MUSTERI-DIL-OTO (23.12.2026, Melih): dış alıcılı mailde Türkçe kısımlar müşteri diline çevrilir; metin kutusundaki yazı değişmez */
-      var konuG=q("input[data-konu]").value, dilG=dil(), cvM=null;
-      if(!/\[\[\s*CEVAP GEREKL/i.test(kl.textContent||"")){ sariTemizle(kl);
-        if(DILAD[dilG]&&to.concat(cc).some(function(a){ return !icAdres(a); })){ m.textContent="Metin denetleniyor; Türkçe kısım varsa çevriliyor ("+DILAD[dilG]+")…";
-          try{ if(!window.ARB_CEVIRI||!ARB_CEVIRI.musteri) throw new Error("çeviri yüklenmedi; sayfayı yenileyiniz"); var k2=kl.cloneNode(true), cv=await ARB_CEVIRI.musteri(k2,dilG,[konuG]);
-            if(cv.n){ cvM={dil:DILAD[dilG],n:cv.n,konu:cv.ek[0],html:k2.innerHTML};
-              if(!tkGonder){ var sec=await metinGoster(cvM); if(!sec){ b.disabled=false; m.textContent="Gönderilmedi."; return; } if(sec==="tr") cvM=null; }
-              if(cvM){ kl=k2; konuG=cv.ek[0]; } } }
-          catch(e){ console.warn(e); if(trVar((kl.innerText||kl.textContent||"")+" "+konuG)){ b.disabled=false; m.style.color="#b40000"; m.textContent="Metinde Türkçe kısım var ve çevrilemedi ("+String(e.message||e)+"); mail gönderilmedi. Tekrar Gönder'e basınız."; return; } } } }
+      if(!YT.test(kl.textContent||"")) sariTemizle(kl); var konuG=q("input[data-konu]").value;
       var html='<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+kl.innerHTML+'</div>';
       /* TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): teklif maili gönderilecek metinle değerlendirilir; okunup «Anladım» denmeden gitmez */
       if(tkGonder){ if(/\[\[\s*CEVAP GEREKL/i.test(kl.innerText||kl.textContent||"")){ b.disabled=false; m.style.color="#b40000"; m.textContent="Metinde «[[CEVAP GEREKLİ …]]» yer tutucusu kaldı; cevabı yazınız ya da o kısmı siliniz."; return; }
@@ -378,7 +375,7 @@
         var dg=await degFn({islem:"kontrol",yd:CUR.yd,teklif_id:tkGonder,html:html,taslak_id:CUR.taslak?CUR.taslak.id:undefined}).catch(function(e){ return {error:String(e)}; });
         if(!dg||dg.error||!dg.id){ b.disabled=false; m.style.color="#b40000"; m.textContent="Değerlendirme yapılamadı: "+((dg&&dg.error)||"bilinmeyen hata")+" — tekrar Gönder'e basınız."; return; }
         m.textContent="Değerlendirmeyi okuyunuz.";
-        var anl=await degGoster(dg.sonuc,{zorunlu:true,metin:cvM}); if(!anl){ b.disabled=false; m.style.color="#5a6b7d"; m.textContent="Gönderilmedi; metni düzeltip yeniden Gönder'e basabilirsiniz."; return; }
+        var anl=await degGoster(dg.sonuc,{zorunlu:true}); if(!anl){ b.disabled=false; m.style.color="#5a6b7d"; m.textContent="Gönderilmedi; metni düzeltip yeniden Gönder'e basabilirsiniz."; return; }
         var ao=await degFn({islem:"anladim",id:dg.id,kisi:kisi()}).catch(function(){ return {}; }); if(!ao||!ao.ok){ b.disabled=false; m.style.color="#b40000"; m.textContent="«Anladım» kaydedilemedi; tekrar deneyiniz."; return; } }
       m.textContent="Gönderiliyor…";
       var r=await fn({islem:"gonder",yd:CUR.yd,to:to,cc:cc,konu:konuG,html:html,ekler:ekler,yanit_graph_id:CUR.yanit||undefined,kisi:kisi(),imza:q("[data-imza]").checked,dil:q("[data-dil]").value||undefined,teklif_id:tkGonder||undefined,tur:tur}).catch(function(e){ return {error:String(e)}; });
