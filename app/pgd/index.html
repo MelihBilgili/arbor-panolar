@@ -227,6 +227,7 @@ async function listele(){
   const {data,error}=await sb.from("pgd_hazirlik").select("id,yd_satir_id,soum_teklif_id,blok,proje,musteri,ulke,dil,yd_durum,durum,eksik,isil_kirilma,hazirlama_at,hazirlama_hata,updated_at,updated_by").order("id",{ascending:false});
   if(error){ $("msg").className="msg err"; $("msg").textContent="Liste alınamadı: "+error.message; return; }
   L=data||[]; ciz();
+  try{ const r=await sb.rpc("pgd_not_liste"); NOTD={}; (r.data||[]).forEach(x=>NOTD[x.id]=x.durum); ciz(); }catch(e){} /* PGD-ARBOR-NOT */
 }
 function ciz(){
   const q=($("f-ara").value||"").toLocaleLowerCase("tr"), fd=$("f-dur").value;
@@ -235,7 +236,7 @@ function ciz(){
   $("liste").innerHTML=R.map(p=>{
     const u=p.eksik&&p.eksik.ust; const kay=p.soum_teklif_id?("Teklif #"+p.soum_teklif_id):(u&&u.kaynak?u.kaynak:"");
     const hz=p.hazirlama_hata?'<span class="kir">'+esc(p.hazirlama_hata)+'</span>':(u?'<b>'+u.urun+'</b> ürün · '+u.poz+' poz':'<span class="gri">Bekliyor</span>');
-    return '<tr data-id="'+p.id+'"><td>'+esc(p.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(p.yd_satir_id):'#'+p.yd_satir_id)+'</td><td class="ad">'+esc(p.proje)+'</td><td>'+esc(p.musteri)+'</td><td>'+esc(p.yd_durum)+'</td><td>'+esc(kay)+'</td><td>'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span></td>'
+    return '<tr data-id="'+p.id+'"><td>'+esc(p.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(p.yd_satir_id):'#'+p.yd_satir_id)+'</td><td class="ad">'+esc(p.proje)+'</td><td>'+esc(p.musteri)+'</td><td>'+esc(p.yd_durum)+'</td><td>'+esc(kay)+'</td><td>'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span>'+(NOTD[p.id]==="okunmadi"?'<div class="kir" title="Arbor İçin Notlar / aykırılık notları okunmadı">📌 Notlar okunmadı</div>':'')+'</td>'
       +'<td class="bt"><button data-ac="'+p.id+'">Aç</button> <button data-xl="'+p.id+'"'+(u?'':' disabled')+'>⬇ Excel</button>'+(isilN(p)?' <button data-ik="'+p.id+'" title="Isıl kırılma checklist — Güney cephesi">🌡 '+isilN(p)+'</button>':'')+'</td></tr>';
   }).join("")||'<tr><td colspan="8">Kayıt yok.</td></tr>';
 }
@@ -273,6 +274,7 @@ function pdCiz(){
     +'<button class="b" id="pd-ik"'+(S.length?'':' disabled')+' title="Güney, Güney-Doğu ve Güney-Batı cephesine bakan pozlar için Thermal Safety checklist (CEPHE sütunundan, otomatik)">🌡 Isıl kırılma (Güney)'+(isilN(p)?': '+isilN(p)+' form':'')+'</button>'+(S.length?'<label class="b" title="Etüt\'ün ERP PGD Excel çıktısı (PGD Türkçe - Master › Excel Aktar): pozlar reper/poz no ile Soum tiplerine eşlenir, sıra Etüt\'ünkü olur; yeni part PGD\'si de oluşturulabilir">⇪ Etüt PGD Excel aktar<input type="file" id="pd-etx" accept=".xls,.xlsx" hidden></label><button class="b" id="pd-sir" title="Bina → kat (zeminden yukarı) → daire → müşteri poz no; POZ NO yeniden numaralanır">⇅ Bina/kat sırala</button>':'')+'<span class="msg" id="pd-msg"></span></div>'
     +(p.hazirlama_hata?'<div class="msg err">Hazırlama hatası: '+esc(p.hazirlama_hata)+'</div>':'')
     +(S.length?'<div class="hint">'+S.length+' ürün satırı'+(u.montaj_teklif?' · Teklifteki montaj: <b>'+esc(u.montaj_teklif)+'</b> (poz bazında teyit edilmeli)':'')+'</div>':'<div class="hint">PGD satırı yok. Teklif Hazırlama formundaki teklif bağlıysa otomatik hazırlanır; eski tekliflerde Soum Excel dosyasını yükleyin.</div>')
+    +'<div id="pd-anot"></div>' /* PGD-ARBOR-NOT */
     +(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
     +(uy.length?'<details class="eks"><summary>Teyit edilecekler ('+uy.length+')</summary>'+uy.map(x=>'<div>'+esc(x.poz)+' — '+esc(x.alan)+': '+esc(x.not)+'</div>').join("")+'</details>':'')
     +'<div class="eks" id="pd-ynot" style="background:#f6f2fb;border-color:#d9cdea"></div>' /* YAZISMA-URETIM-NOTU: yazışma notları PGD eki olarak */
@@ -286,7 +288,8 @@ function pdCiz(){
       +'</tbody></table></div>':'')
     +'</div>';
   { const yk=()=>{ const el=$("pd-ynot"); if(!el) return; if(window.ARB_YNOT) ARB_YNOT.panel(el,p.proje,{yazisma:false}); else setTimeout(yk,400); }; yk(); } /* YAZISMA-URETIM-NOTU */
-  $("pd-dur").onchange=async e=>{ await yaz({durum:e.target.value}); };
+  notCiz();
+  $("pd-dur").onchange=async e=>{ const v=e.target.value; if(!(await notTamam(p,v==="Hazır"||v==="Üretime Gönderildi"))){ e.target.value=CUR.durum; return; } await yaz({durum:v}); if(CUR.durum!==v) e.target.value=CUR.durum; };
   $("pd-tek").onclick=teklifSec; if(p.soum_teklif_id) $("pd-yen").onclick=yeniden;
   $("pd-xls").onchange=e=>{ const f=e.target.files[0]; if(f) soumYukle(f); e.target.value=""; };
   if(S.length){
@@ -309,6 +312,18 @@ function pdCiz(){
 function duz(n,c,v,topl){ const d=CUR.duzeltme=CUR.duzeltme||{}; const r=(CUR.satirlar||[]).find(x=>x["POZ NO"]===n); if(!r) return;
   d[n]=d[n]||{}; if(String(r[c]==null?"":r[c])===String(v)) delete d[n][c]; else d[n][c]=v; if(!Object.keys(d[n]).length) delete d[n];
   if(!topl){ clearTimeout(kayTm); kayTm=setTimeout(kaydet,600); } }
+/* PGD-ARBOR-NOT (23.12.2026, Melih): kazanılan teklifin «Arbor İçin Notlar»ı ve aykırılık notları PGD ile birlikte Etüt'e gelir. «Okudum» denmeden Hazır yapılamaz (DB: pgd_not_kilit), Excel inmez. */
+let NOT={}, NOTD={};
+async function notAl(p,y){ if(!p) return null; if(NOT[p.id]&&!y&&NOT[p.id].durum!=="bekliyor") return NOT[p.id]; const {data,error}=await sb.rpc("pgd_not_al",{p_id:p.id}); if(error){ console.warn(error); return {durum:"hata",hata:error.message}; } NOTD[p.id]=data.durum; return NOT[p.id]=data; }
+function notHtml(n){ const li=a=>'<ul style="margin:3px 0 6px 18px;padding:0">'+a.join("")+'</ul>', A=n.arbor||[], G=n.gorsel||[], Y=n.aykirilik||[];
+  return (A.length||G.length?'<b>Arbor İçin Notlar</b>'+li(A.map(t=>'<li>'+esc(t)+'</li>').concat(G.map(g=>'<li>'+esc(g.n||"Görsel")+'<br><a href="'+esc(g.url)+'" target="_blank" rel="noopener"><img src="'+esc(g.url)+'" style="max-width:420px;max-height:260px;border:1px solid #ccc"></a></li>'))):'')
+    +(Y.length?'<b>Aykırılık notları</b> — müşterinin istediği ile teklifte sunulan arasındaki farklar'+li(Y.map(y=>'<li><b>'+(y.kapsam==="poz"?'Poz '+esc((y.pozlar||[]).join(", ")):'Projenin tamamı')+(y.konu?' · '+esc(y.konu):'')+':</b> '+esc(y.tr||y.metin)+(y.durum==="bekliyor"?' <i>(teklifte onaylanmamış)</i>':'')+'</li>')):''); }
+async function notCiz(){ const p=CUR, n=await notAl(p), el=$("pd-anot"); if(!el||CUR!==p||!n) return; if(n.durum==="yok"){ el.innerHTML=""; return; } const ok=n.durum==="okundu", bos=!(n.arbor||[]).length&&!(n.gorsel||[]).length&&!(n.aykirilik||[]).length;
+  if(ok&&bos){ el.innerHTML=""; return; }
+  el.innerHTML='<div class="eks" style="border:2px solid '+(ok?'#2e7d54':'#c0392b')+';background:'+(ok?'#f1f9f3':'#fff4f2')+'"><div style="font-weight:700;color:'+(ok?'#1f6b43':'#b40000')+'">'+(n.durum==="bekliyor"?'⏳ Teklifteki Arbor notları alınıyor…':ok?'✓ Teklifteki notlar okundu — '+esc(n.okundu_kim||"")+(n.okundu_at?' · '+new Date(n.okundu_at).toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):''):n.durum==="hata"?'Teklifteki notlar alınamadı; Teklif Hazırlama formundan kontrol ediniz, sonra «Okudum»a basınız.':'⚠ Teklifteki notları okuyunuz; «Okudum» denmeden PGD Hazır yapılamaz ve Excel inmez')+'</div>'+notHtml(n)+(n.durum==="okunmadi"||n.durum==="hata"?'<button class="b g" id="pd-okudum">Okudum</button>':'')+'</div>';
+  if(n.durum==="bekliyor") setTimeout(()=>{ if(CUR===p) notCiz(); },8000);
+  const b=$("pd-okudum"); if(b) b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc("pgd_not_okundu",{p_id:p.id,p_kisi:KISI.kod||window.ARB_EM}); if(error){ b.disabled=false; alert(error.message); return; } await notAl(p,1); notCiz(); ciz(); }; }
+async function notTamam(p,gerek){ if(!gerek) return true; const n=await notAl(p,1); if(n.durum==="yok"||n.durum==="okundu") return true; alert(n.durum==="bekliyor"?"Teklifteki Arbor notları henüz alınamadı; birkaç dakika sonra yeniden deneyiniz.":"Önce projeyi açıp «Arbor İçin Notlar / Aykırılık notları»nı okuyunuz ve «Okudum»a basınız."); const el=$("pd-anot"); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); return false; }
 async function kaydet(){ await yaz({duzeltme:CUR.duzeltme||{}}); }
 async function yaz(o){ o.updated_at=new Date().toISOString(); o.updated_by=KISI.kod||window.ARB_EM;
   const {error}=await sb.from("pgd_hazirlik").update(o).eq("id",CUR.id);
@@ -473,6 +488,7 @@ async function soumYukle(f){
 /* PGD Excel (ExcelJS): örnek PGD düzeni — başlık satırı, ürün başına bir satır, ŞEMA sütununda Pencad poz görseli, TOTAL */
 async function excel(p){
   const S=satirlar(p); if(!S.length){ alert("PGD satırı yok."); return; }
+  if(!(await notTamam(p,true))) return; /* PGD-ARBOR-NOT */
   const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet("Sheet");
   ws.addRow(COLS); const h=ws.getRow(1); h.height=42;
   h.eachCell(c=>{ c.font={bold:true,size:9}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFD9D9D9"}}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true};
@@ -485,6 +501,9 @@ async function excel(p){
     const id=img[r["ŞEMA"]]; if(id!=null) ws.addImage(id,{tl:{col:0.1,row:i+1+0.05},ext:{width:140,height:190},editAs:"oneCell"}); });
   const t=ws.addRow([]); t.getCell(COLS.indexOf("MİKTAR")+1).value="TOTAL : "+S.length; t.getCell(COLS.indexOf("MİKTAR")+1).font={bold:true,size:9};
   ws.views=[{state:"frozen",xSplit:2,ySplit:1}];
+  { const n=await notAl(p); if(n&&((n.arbor||[]).length||(n.gorsel||[]).length||(n.aykirilik||[]).length)){ const wa=wb.addWorksheet("Arbor Notları"), sat=(a,b)=>{ const r=wa.addRow([a,b]); r.eachCell(c=>{ c.font={size:10}; c.alignment={vertical:"top",wrapText:true}; }); return r; }; /* PGD-ARBOR-NOT */
+    wa.getColumn(1).width=34; wa.getColumn(2).width=120; wa.addRow(["ARBOR İÇİN NOTLAR — "+(p.proje||"")]).font={bold:true,size:11}; (n.arbor||[]).forEach(t=>sat("Not",t)); (n.gorsel||[]).forEach(g=>{ const r=sat("Görsel",""); r.getCell(2).value={text:g.n||"Görseli aç",hyperlink:g.url}; });
+    wa.addRow([]); wa.addRow(["AYKIRILIK NOTLARI (müşterinin istediği / teklifte sunulan)"]).font={bold:true,size:11}; (n.aykirilik||[]).forEach(y=>sat(y.kapsam==="poz"?"Poz "+(y.pozlar||[]).join(", "):"Projenin tamamı",(y.konu?y.konu+": ":"")+(y.tr||y.metin||""))); } }
   /* YAZISMA-URETIM-NOTU (14.12.2026, Melih): yazışma notları PGD eki — ayrı sayfa */
   try{ if(window.ARB_YNOT){ const N=await ARB_YNOT.notlar(p.proje); const wn=wb.addWorksheet("Yazışma Notları");
     wn.addRow(["YAZIŞMA NOTLARI — "+(p.proje||"")+" ("+(N.mail_sayisi||0)+" mailden, satış yazışmalarından üretimi ilgilendiren notlar)"]).font={bold:true,size:11};
