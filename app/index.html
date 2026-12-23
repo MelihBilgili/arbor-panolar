@@ -3407,13 +3407,19 @@ async function loadGmenkul(tgt){
   /* GM-SEBEP: Çıkarılanlar bloğunda en sağa fazladan "Çıkarma Sebebi" sütunu (hucreler[10]).
      Ana tabloda gösterilmez — orada anlamı yok. */
   /* GM-TAPU (22.12.2026, Melih): ilk blokta satıra tek tık = tapu PDF'ini indir, çift tık = hücre düzenle; tapusu olmayan satırda ＋ ile yüklenir. Dosyalar özel `gm-tapu` kovasında, yol pano_ozel.tapu_yol */
+  const TKPAY=typeof URL_API!=="undefined" /* paylaşım sayfası */, TKBEN=TKPAY?"OB":"MB", TKH={yok:"Kayıt bulunamadı.",gecersiz:"Geçersiz not.",yetki:"Yalnız kendi notunuzu değiştirebilirsiniz.",oturum:"Oturum süresi doldu.",ag:"Bağlantı kurulamadı."};
+  const tkYaz=async o=>{ let w; if(TKPAY) w=await api("takip",{id:o.id,ne:o.islem,nid:o.nid,not:o.not}); else { const {data,error}=await sb.rpc("gm_takip_mb",{p_id:o.id,p_islem:o.islem,p_not_id:o.nid||null,p_not:o.not||null}); w=error?{hata:error.message}:data; } return w.hata?{hata:TKH[w.hata]||w.hata}:w; };
+  /* GM-TAKIP (23.12.2026, Melih): YD Satış'taki takip notu düzeni (Görevli yok): Takip Tarihi · Takip Notları; nota tıkla = yeni not, 🕘 = geçmiş (kendi notunu düzelt/sil; MB hepsini). Pano ve paylaşım sayfasında aynı kod; yazma gm_takip_yaz */
+  const tkT=t=>{ const m=String(t||"").match(/^(\d{4})-(\d\d)-(\d\d)/); return m?m[3]+"."+m[2]+"."+m[1].slice(2):"—"; };
+  const tkIc=rw=>{ const l=rw.takip||[], x=l[0];
+    return `<td class="gmtk" data-id="${rw.id}">${x?tkT(x.t):"—"}</td><td class="gmtk" data-id="${rw.id}"><div class="w"><button class="gmtkn" data-id="${rw.id}" title="${x?esc(l.map(y=>tkT(y.t)+" · "+y.e+": "+y.n).join("\n")):"Not eklemek için tıklayın"}">${x?esc(x.e+": "+x.n):""}</button>${x?`<button class="gmtkh" data-id="${rw.id}" title="Takip geçmişi: görüntüle / düzenle">🕘</button>`:""}</div></td>`; };
   const tabloHtml=(list,silinmis,tapu)=>{
     if(!list.length) return '<div class="hint">Kayıt yok.</div>';
     const hh=silinmis?heads.concat(["Çıkarma Sebebi"]):heads;
-    const hs=hh.map((h,i)=>`<th${colNum[i]?' class="pob-num"':''}>${esc(h)}</th>`).join("")+"<th></th>";
+    const hs=hh.map((h,i)=>`<th${colNum[i]?' class="pob-num"':''}>${esc(h)}</th>`).join("")+'<th class="gmtk">Takip Tarihi</th><th class="gmtk">Takip Notları</th><th></th>';
     const rs=list.map(rw=>`<tr${tapu?` class="gmt${rw.tapu_yol?" var":""}"`:""}>`
       +(tapu?`<td style="text-align:center">${rw.tapu_yol?`<button class="gmtap" data-id="${rw.id}" title="Tapuyu indir">📄</button>`:`<button class="gmtyuk" data-id="${rw.id}" title="Tapu yok · PDF yükle">＋</button>`}</td>`:"")
-      +hh.map((h,i)=>`<td class="gmc${colNum[i]?" pob-num":""}" data-id="${rw.id}" data-i="${i}" title="${tapu?(rw.tapu_yol?"Tek tık: tapuyu indir · çift tık: düzenle":"Tapu yok · çift tık: düzenle"):"Düzenlemek için tıkla"}">${govde(rw,i)}</td>`).join("")
+      +hh.map((h,i)=>`<td class="gmc${colNum[i]?" pob-num":""}" data-id="${rw.id}" data-i="${i}" title="${tapu?(rw.tapu_yol?"Tek tık: tapuyu indir · çift tık: düzenle":"Tapu yok · çift tık: düzenle"):"Düzenlemek için tıkla"}">${govde(rw,i)}</td>`).join("")+tkIc(rw)
       +`<td><button class="${silinmis?"gmback":"gmdel"}" data-id="${rw.id}" title="${silinmis?"Geri al":"Çıkar"}">${silinmis?"↩":"✕"}</button></td></tr>`).join("");
     return `<div class="scroll"><table class="pob pobgm"><thead><tr>${tapu?"<th>Tapu</th>":""}${hs}</tr></thead><tbody>${rs}</tbody></table></div>`;
   };
@@ -3428,6 +3434,10 @@ async function loadGmenkul(tgt){
     .gmdel{color:#b40000}.gmback{color:#0a6b3f}
     tr.gmt td.gmc{cursor:default}tr.gmt.var td.gmc{cursor:pointer}
     .gmtap,.gmtyuk{border:0;background:transparent;cursor:pointer;font-size:13px;padding:0 4px}.gmtyuk{color:#7a8896}
+    td.gmtk,th.gmtk{background:#eaf5ee}td.gmtk .w{display:flex;gap:4px;align-items:center;width:230px}
+    .gmtkn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;min-height:16px;padding:0 4px;border:0;background:transparent;font:inherit;color:inherit;text-align:left}.gmtkn:hover{background:rgba(22,50,79,.06)}.gmtkn:empty::before{content:'+ not';color:#5f6e7c}
+    .gmtkh{flex:none;border:1px solid #cdd6df;background:#fff;color:#16324f;font-size:10.5px;cursor:pointer;padding:0 4px;height:20px}
+    td.gmtk textarea,.gmtg textarea{width:100%;font:inherit;padding:3px 5px;border:1px solid #86a6c6;border-radius:4px;min-height:44px}
     </style>
     <div class="gmbar"><button class="btn" id="gm-xls">⬇ Excel'e Aktar</button><button class="btn" id="gm-pay" style="background:#16324f">Paylaşım</button>
       <span class="hint" style="margin:0">${aktif.length} kayıt${cik.length?` · ${cik.length} çıkarılmış`:""} · ilk blokta satıra tek tık tapuyu indirir, çift tık düzenler; diğer bloklarda tek tık düzenler · ✕ çıkarır</span>
@@ -3497,6 +3507,32 @@ async function loadGmenkul(tgt){
     td.onclick=()=>{ if(td.querySelector("input")) return; clearTimeout(zt); zt=setTimeout(()=>tIndir(Number(td.dataset.id)),280); };
     td.ondblclick=()=>{ clearTimeout(zt); duz(); };
   });
+  /* GM-TAKIP olayları */
+  const tkYenile=row=>{ const c=body.querySelectorAll(`td.gmtk[data-id="${row.id}"]`), t=document.createElement("template"); t.innerHTML=`<table><tr>${tkIc(row)}</tr></table>`;
+    const y=t.content.querySelectorAll("td"); c.forEach((x,k)=>x.replaceWith(y[k])); tkBagla([...y]); };
+  const tkEkle=id=>{ const row=all.find(x=>x.id===id), td=body.querySelectorAll(`td.gmtk[data-id="${id}"]`)[1]; if(!row||!td||td.querySelector("textarea")) return;
+    td.innerHTML='<textarea aria-label="Takip notu" placeholder="Not yazın…"></textarea>'; const ta=td.querySelector("textarea"); ta.focus(); let bitti=false;
+    const son=async kaydet=>{ if(bitti) return; bitti=true; const n=ta.value.trim();
+      if(kaydet&&n){ ta.disabled=true; const w=await tkYaz({id,islem:"ekle",not:n}); if(w.hata){ alert("Not kaydedilemedi: "+w.hata); ta.disabled=false; bitti=false; return; } row.takip=w.takip; }
+      tkYenile(row); };
+    ta.onblur=()=>son(true); ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); son(true); } if(e.key==="Escape"){ e.preventDefault(); son(false); } }; };
+  const tkGecmis=id=>{ const row=all.find(x=>x.id===id); if(!row) return; let duz=null;
+    const ov=document.createElement("div"); ov.className="gmtg"; ov.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:9999";
+    const B=(a,ad,nid,r)=>`<button data-a="${a}" data-n="${esc(nid||"")}" style="border:1px solid #cdd6df;background:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;cursor:pointer;margin-left:3px;color:${r||"#16324f"}">${ad}</button>`;
+    const T='style="vertical-align:top;padding:6px;white-space:nowrap"';
+    const ciz=m=>{ ov.innerHTML=`<div role="dialog" aria-label="Takip geçmişi" style="background:#fff;border-radius:10px;padding:16px 18px;width:min(700px,94vw);max-height:84vh;overflow:auto;font-size:13px"><div style="font-size:14.5px;color:#16324f;margin-bottom:8px">Takip geçmişi — ${esc([(row.hucreler||[])[1],(row.hucreler||[])[4]].filter(Boolean).join(" · "))}</div>
+      <table style="width:100%"><thead><tr><th>Tarih</th><th>Yazan</th><th>Not</th><th></th></tr></thead><tbody>${(row.takip||[]).map(x=>`<tr><td ${T}>${tkT(x.t)}</td><td ${T}>${esc(x.e)}</td><td style="vertical-align:top;padding:6px;white-space:pre-wrap;word-break:break-word;width:100%">${x.id===duz?`<textarea aria-label="Notu düzelt">${esc(x.n)}</textarea>`:esc(x.n)+(x.u?` <span style="color:#5f6e7c;font-size:11px">(düzeltildi ${tkT(x.u)})</span>`:"")}</td><td ${T}>${x.id===duz?B("kaydet","Kaydet",x.id)+B("vazgec","Vazgeç"):(TKBEN==="MB"||x.e===TKBEN?B("duzelt","Düzelt",x.id)+B("sil","Sil",x.id,"#b42318"):"")}</td></tr>`).join("")||'<tr><td colspan="4">Not yok</td></tr>'}</tbody></table>
+      <div role="alert" style="color:#b42318;min-height:16px;margin-top:8px">${esc(m||"")}</div><div style="text-align:right">${B("kapat","Kapat")}</div></div>`; const ta=ov.querySelector("textarea"); if(ta) ta.focus(); };
+    const kapat=()=>{ ov.remove(); document.removeEventListener("keydown",esk); }, esk=e=>{ if(e.key==="Escape") kapat(); };
+    ov.onclick=async e=>{ if(e.target===ov) return kapat(); const b=e.target.closest("button[data-a]"); if(!b) return; const a=b.dataset.a, nid=b.dataset.n;
+      if(a==="kapat") return kapat(); if(a==="vazgec"){ duz=null; return ciz(); } if(a==="duzelt"){ duz=nid; return ciz(); }
+      const v=a==="kaydet"?ov.querySelector("textarea").value.trim():""; if(a==="kaydet"&&!v){ ov.querySelector("[role=alert]").textContent="Boş not kaydedilemez. Kaldırmak için Sil'i kullanın."; return; }
+      if(a==="sil"&&!confirm("Bu takip notu silinsin mi?")) return; b.disabled=true;
+      const w=await tkYaz({id,islem:a==="sil"?"sil":"duzelt",nid,not:v}); if(w.hata){ b.disabled=false; ov.querySelector("[role=alert]").textContent="Olmadı: "+w.hata; return; }
+      row.takip=w.takip; duz=null; tkYenile(row); ciz(); };
+    document.addEventListener("keydown",esk); ciz(); document.body.appendChild(ov); };
+  const tkBagla=els=>els.forEach(el=>{ el.querySelectorAll(".gmtkn").forEach(b=>b.onclick=()=>tkEkle(Number(b.dataset.id))); el.querySelectorAll(".gmtkh").forEach(b=>b.onclick=()=>tkGecmis(Number(b.dataset.id))); });
+  tkBagla([body]);
   /* ✕ çıkar · ↩ geri al */
   body.querySelectorAll(".gmdel").forEach(b=>b.onclick=async()=>{
     if(!confirm("Bu satır Çıkarılanlar bloğuna taşınsın mı? (silinmez)")) return;
