@@ -1,0 +1,237 @@
+// TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): teklif maili gönderilmeden önce
+// müşterinin gereksinimleri ve soruları teklif + mail metniyle tamamen karşılanıyor mu, eksikler neler.
+// TASLAK-FIYAT-PDF (23.12.2026, Melih «a»): taslaktaki fiyat ekteki PDF'in toplamından; PDF yoksa yer tutucu.
+// islem: hazirla (taslak_id; arka planda: cevaplı mail önerisi + değerlendirme → yazisma_taslak)
+//        kontrol (yd, teklif_id, html, taslak_id?; gönderilecek metinle değerlendirme → yazisma_teklif_degerlendirme)
+//        anladim (id, kisi; kullanıcı okudu → musteri-yazisma gonder bunu şart koşar)
+// Kaynaklar: projenin bütün revizyon satırları — tk_yazisma mailleri, tk_musteri_dosya metin/özet, tk_musteri_gereksinim,
+// tk_proje_deger (alıntılı), tk_revizyon_not, YD notları; teklif = soum_teklif PDF metni (soum-teklif kovası).
+import { AKEY, ANT, URL, AH, CORS, j, db, kimlik } from "./ortak.ts";
+
+const MODEL = "claude-sonnet-5-5";
+const ENT: Record<string, string> = { "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&apos;": "'" };
+export function duz(h: string) {
+  return String(h || "").replace(/<style[\s\S]*?<\/style>/gi, " ").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|li|tr|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ")
+    .replace(/&(nbsp|amp|lt|gt|quot|#39|apos);/g, (m) => ENT[m] || m).replace(/[ \t\u00a0]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+}
+async function hash(html: string) {
+  const t = duz(html).replace(/\s+/g, " ").trim();
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+const kes = (s: string, n: number) => (s.length > n ? s.slice(0, n) + " …[kesildi]" : s);
+function alintiAt(t: string) { const k = t.search(/\n\s*(De ?:|From ?:|Von ?:|Gönderen ?:|Kimden ?:|-----\s*Original|Le .{4,80} a écrit|On .{4,100} wrote|Am .{4,80} schrieb)/i); return k > 30 ? t.slice(0, k) : t; }
+async function pdfMetin(u8: Uint8Array): Promise<string> {
+  try { const { extractText, getDocumentProxy } = await import("npm:unpdf@0.12.1"); const pdf = await getDocumentProxy(u8); const { text } = await extractText(pdf, { mergePages: true }); return String(Array.isArray(text) ? text.join("\n") : text || ""); } catch (_e) { return ""; }
+}
+
+async function satirlar(yd: number): Promise<number[]> {
+  let L: any[] = [];
+  try { L = await db(`rpc/yd_proje_satirlari`, { method: "POST", body: JSON.stringify({ p_yd: yd }) }) || []; } catch (_e) { /* */ }
+  const ids = L.map((x: any) => +(x && x.yd_proje_satirlari != null ? x.yd_proje_satirlari : x)).filter((x: number) => x > 0);
+  if (!ids.includes(yd)) ids.push(yd); return ids;
+}
+
+async function kaynaklar(yd: number, tid: number) {
+  const ids = await satirlar(yd), IN = ids.join(",");
+  const row = (await db(`satis_yd_akis?id=eq.${yd}&select=id,blok,proje,musteri,ulke,proje_no,durum,adet,urun_tipi_serisi,talebe_iliskin_notlar,teklif_birimi_notlari,son_takip_notlari,istenen_tarih,ilgili_ad,ilgili_mail`).catch(() => db(`satis_yd_akis?id=eq.${yd}&select=*`)))?.[0] || {};
+  const B: string[] = [];
+  B.push(`## PROJE\n${row.proje} — müşteri ${row.musteri} — ülke ${row.ulke || "?"} — proje no ${row.proje_no || ""}\nTalebe ilişkin notlar: ${row.talebe_iliskin_notlar || "-"}\nTeklif birimi notları: ${row.teklif_birimi_notlari || "-"}\nTakip notları: ${row.son_takip_notlari || "-"}\nMüşterinin istediği teklif tarihi: ${row.istenen_tarih || "-"}`);
+  // mailler (eskiden yeniye); gelenler tam, gidenler kısa
+  const M = await db(`tk_yazisma?yd_satir_id=in.(${IN})&select=id,yon,kimden,kime,konu,govde_html,onizleme,tarih,ekler,mail_turu&order=tarih.asc&limit=200`) || [];
+  let mt = "", toplam = 0;
+  for (const m of M.slice().reverse()) { // en yeni önce bütçe
+    const g = alintiAt(duz(m.govde_html || m.onizleme || ""));
+    const ek = (m.ekler || []).map((e: any) => e.ad).filter(Boolean).join(", ");
+    const p = `### ${m.yon === "gelen" ? "MÜŞTERİDEN/DIŞARIDAN GELEN" : "ARBOR'DAN GİDEN"} mail #${m.id} · ${String(m.tarih).slice(0, 10)} · ${m.kimden}${m.mail_turu ? " · " + m.mail_turu : ""}\nKonu: ${m.konu || ""}${ek ? "\nEkler: " + ek : ""}\n${kes(g, m.yon === "gelen" ? 4000 : 1500)}\n`;
+    if (toplam + p.length > 50000) break; toplam += p.length; mt = p + "\n" + mt;
+  }
+  B.push(`## YAZIŞMALAR (eskiden yeniye)\n${mt || "(kayıtlı yazışma yok)"}`);
+  const D = await db(`tk_musteri_dosya?satir_id=in.(${IN})&select=dosya_adi,sinif,metin,ozet&order=created_at.asc&limit=200`) || [];
+  let dt = "", dtop = 0;
+  for (const d of D) { if (d.sinif === "teklif" || d.sinif === "foto") continue; const x = d.metin || d.ozet; if (!x) continue;
+    const p = `### Dosya: ${d.dosya_adi} (${d.sinif || ""})\n${kes(String(x), 12000)}\n`; if (dtop + p.length > 40000) break; dtop += p.length; dt += p; }
+  if (dt) B.push(`## MÜŞTERİ DOSYALARI (metin/özet)\n${dt}`);
+  const G = await db(`tk_musteri_gereksinim?yd_satir_id=in.(${IN})&aktif=is.true&select=tur,konu,istek,dosya,sayfa,alinti&order=id.asc&limit=300`).catch(() => []) || [];
+  if (G.length) B.push(`## MÜŞTERİ DOSYALARINDAN ÇIKARILMIŞ GEREKSİNİMLER\n` + G.map((g: any, i: number) => `${i + 1}. [${g.tur}] ${g.konu || ""}: ${g.istek} (kaynak: ${g.dosya || ""}${g.sayfa ? " s." + g.sayfa : ""}${g.alinti ? ` — «${kes(g.alinti, 250)}»` : ""})`).join("\n"));
+  const V = await db(`tk_proje_deger?yd_satir_id=in.(${IN})&aktif=is.true&select=etiket,alan,poz,deger,dosya,sayfa,alinti&order=id.asc&limit=400`).catch(() => []) || [];
+  if (V.length) { let vt = ""; for (const v of V) { const p = `- ${v.etiket || v.alan}${v.poz ? " (poz " + v.poz + ")" : ""}: ${v.deger}${v.dosya ? ` — kaynak ${v.dosya}${v.sayfa ? " s." + v.sayfa : ""}` : ""}${v.alinti ? ` «${kes(String(v.alinti), 200)}»` : ""}\n`; if (vt.length + p.length > 30000) break; vt += p; }
+    B.push(`## MÜŞTERİ BELGELERİNDEN ALINAN TEKLİF DEĞERLERİ (alıntılı)\n${vt}`); }
+  const R = await db(`tk_revizyon_not?yd_satir_id=eq.${yd}&aktif=is.true&select=konu,notu,etki,kaynak_tur,kaynak_tarih,alinti&order=sira.asc`).catch(() => []) || [];
+  if (R.length) B.push(`## REVİZYON NOTLARI (müşterinin revizyon istekleri)\n` + R.map((r: any, i: number) => `${i + 1}. ${r.konu}: ${r.notu} → etkisi: ${r.etki || "-"} (${r.kaynak_tur} ${r.kaynak_tarih || ""}${r.alinti ? ` «${kes(r.alinti, 200)}»` : ""})`).join("\n"));
+  // teklif
+  const t = (await db(`soum_teklif?id=eq.${tid}&select=id,ref,proje,firma,dil,tarih,revize,net_montaj_haric,para_birimi,iskonto,pdf_yolu,poz_adet,urun_adet,m2,agac`))?.[0];
+  if (!t) throw new Error("Teklif #" + tid + " yok");
+  /* TASLAK-FIYAT-PDF (23.12.2026, Melih «a»): mailde fiyat yalnız eklenecek PDF'in toplamından. Montajı biz yapmıyorsak ve montajsız (SansPose) PDF varsa ekte o gider */
+  let tx = "", pdfAd = "";
+  const oku = async (y: string) => { const r = await fetch(`${URL}/storage/v1/object/soum-teklif/${y}`, { headers: AH }); if (!r.ok) { await r.body?.cancel(); return ""; } return await pdfMetin(new Uint8Array(await r.arrayBuffer())); };
+  let tx2 = "", ad2 = "";
+  if (t.pdf_yolu && /_Pose_/.test(t.pdf_yolu)) {
+    const sp = t.pdf_yolu.replace("_Pose_", "_SansPose_"), x = await oku(sp);
+    if (x) { const mb = (await db(`tk_proje_deger?yd_satir_id=in.(${IN})&aktif=is.true&alan=eq.pn_montbiz&select=deger&order=id.desc&limit=1`).catch(() => []))?.[0]?.deger;
+      if (/^\s*hayır/i.test(String(mb || ""))) { await db(`soum_teklif?id=eq.${t.id}`, { method: "PATCH", body: JSON.stringify({ pdf_yolu: sp }) }); t.pdf_yolu = sp; }
+      else { tx2 = x; ad2 = sp.split("/").pop()!.replace(/^\d+_/, ""); } }
+  }
+  if (t.pdf_yolu) { pdfAd = String(t.pdf_yolu).split("/").pop()!.replace(/^\d+_/, ""); tx = await oku(t.pdf_yolu); }
+  const T = `## ARBOR TEKLİFİ #${t.id} (ref ${t.ref || ""}, ${t.tarih || ""}${t.revize ? ", revize" : ""}) — ${t.poz_adet || "?"} poz, ${t.urun_adet || "?"} ürün, ${t.m2 || "?"} m², ağaç ${t.agac || "?"}, para birimi ${t.para_birimi || "EUR"}${tx ? `\nEklenecek PDF: ${pdfAd}` : ""}\n${tx ? kes(tx, 50000) : "(Teklif PDF metni okunamadı; yalnız yukarıdaki özet bilgiler var.)"}${tx2 ? `\n\n### MONTAJSIZ (hors pose) PDF: ${ad2}\n${kes(tx2, 12000)}` : ""}`;
+  return { row, teklif: t, metin: B.join("\n\n"), teklifMetin: T, pdfVar: !!tx };
+}
+
+const MADDE_SEMA = `{"no":1,"tur":"gereksinim"|"soru","konu":"<Türkçe 2-5 kelime>","istek":"<müşterinin isteği/sorusu, Türkçe, tek cümle>","kaynak":"<mail #id tarih | dosya adı s.N | revizyon notu>","alinti":"<kaynaktaki cümle aynen, orijinal dilde, ≤200 karakter>","durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","nasil":"teklif"|"mail"|"teklif+mail"|"yok","aciklama":"<Türkçe: teklifte/mailde nerede karşılandı ya da tam olarak ne eksik/farklı>"}`;
+const KURAL = `Değerlendirme kuralları:
+- Müşterinin teklif için istediği HER özellik ve gereksinimi (ürün/seri, ağaç, cam ve performans değerleri Uw/Ug/Rw/dB/Sw/TL, renk/yüzey, aksesuar, kepenk/panjur, ölçü/adet/poz kapsamı, montaj, termin/teslim süresi, istenen belge/sertifika/numune/prototip, fiyat biçimi/para birimi/lot ayrımı, teklif geçerliliği vb.) ve Arbor'a sorduğu HER soruyu listele. Sonradan Arbor'un giden mailiyle zaten cevaplanmış sorular «karsilandi» (nasil: "mail", kaynak giden mail) sayılır.
+- Her maddeyi YALNIZ teklif metni ve gönderilecek mail metni üzerinden değerlendir: karsilandi (tamamen), kismen (bir kısmı ya da farklı değerle), karsilanmadi (teklifte/mailde yok ya da aykırı), belirsiz (teklif metninden anlaşılamıyor). Varsayım yapma; teklifte açıkça yoksa karşılanmış sayma.
+- Müşteri değeriyle teklif değeri farklıysa (ör. istenen Uw 1,3, teklif 1,4) «kismen» ya da «karsilanmadi» yaz ve iki değeri açıklamada belirt.
+- Önemsiz nezaket cümlelerini madde yapma. Aynı isteği tekrar etme.`;
+
+async function claude(p: string, max = 12000) {
+  const KEY = AKEY(); if (!KEY) throw new Error("ANTHROPIC_API_KEY yok");
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: ANT(KEY), body: JSON.stringify({ model: MODEL, max_tokens: max, system: "Yanıtın yalnız istenen biçimde tek bir geçerli JSON nesnesidir; öncesinde ya da sonrasında metin, açıklama veya kod çiti yazma.", messages: [{ role: "user", content: p }] }) });
+  const o = await r.json(); if (!r.ok) throw new Error("claude: " + JSON.stringify(o).slice(0, 300));
+  const t = (o.content || []).map((c: any) => c.text || "").join(""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b < a) throw new Error(`claude JSON vermedi (stop=${o.stop_reason}, ${t.length} kr): ${t.slice(0, 200)}`);
+  try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { throw new Error(`claude JSON bozuk (stop=${o.stop_reason}): ${String(e).slice(0, 120)}`); }
+}
+function sayim(L: any[]) { return (L || []).filter((m: any) => m.durum !== "karsilandi").length; }
+const DIL: Record<string, string> = { fr: "Fransızca", en: "İngilizce", de: "Almanca", tr: "Türkçe" };
+function dilBul(row: any) { const u = String(row.ulke || "").toUpperCase(); if (/^(DE|AT|CH)$/.test(u) || /almanya|avusturya|isviçre|germany|deutschland/i.test(row.ulke || "")) return "de"; if (u === "FR" || /fransa|france/i.test(row.ulke || "") || row.blok === "YD1") return "fr"; if (u === "TR" || /türkiye|turkey/i.test(row.ulke || "")) return "tr"; return "en"; }
+
+function birlestir(L: any[], G: any[], Y: any[]) { const M = new Map<number, any>(); for (const m of L || []) M.set(+m.no, { ...m });
+  for (const g of G || []) { const m = M.get(+g.no); if (m) Object.assign(m, { durum: g.durum || m.durum, nasil: g.nasil || m.nasil, aciklama: g.aciklama || m.aciklama }); }
+  let n = Math.max(0, ...[...M.keys()]); for (const y of Y || []) M.set(++n, { ...y, no: n }); return [...M.values()]; }
+const KISA = "Her açıklama en çok 25 kelime, alıntı en çok 150 karakter olsun.";
+// HAZIRLA iki adımda (edge süre sınırı ~140 sn): 1) değerlendirme (teklife göre) 2) cevaplı mail + mailin karşıladığı maddeler
+async function hazirla(id: number) {
+  const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts || ts.durum !== "bekliyor") return { atla: true };
+  try {
+    const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id);
+    const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi gönderecek. Müşterinin gereksinim ve sorularını çıkar ve her birinin bu TEKLİF ile karşılanıp karşılanmadığını değerlendir (mail metni henüz yok; yalnız giden eski maillerle cevaplanmış sorular «mail» ile karşılanmış sayılır).
+${KURAL}
+- ${KISA}
+
+Yalnız şu JSON'u döndür: {"maddeler":[${MADDE_SEMA}, ...],"ozet":"<Türkçe 1-3 cümle>"}
+
+${K.metin}
+
+${K.teklifMetin}`;
+    const o = await claude(p, 16000);
+    const sonuc = { maddeler: Array.isArray(o.maddeler) ? o.maddeler : [], ozet: String(o.ozet || ""), pdf: K.pdfVar, teklif_id: ts.soum_teklif_id, at: new Date().toISOString(), asama: "teklif" };
+    await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ degerlendirme: sonuc }) });
+    const key = (await db(`sistem_anahtar?ad=eq.yazisma&select=deger`))?.[0]?.deger;
+    await fetch(`${URL}/functions/v1/teklif-degerlendir`, { method: "POST", headers: { "Content-Type": "application/json", "x-key": key }, body: JSON.stringify({ islem: "hazirla_mail", taslak_id: id }) });
+    return { ok: true, madde: sonuc.maddeler.length };
+  } catch (e) {
+    await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ deg_durum: "hata", deg_hata: String(e).slice(0, 500) }) }).catch(() => {});
+    return { error: String(e) };
+  }
+}
+/* TASLAK-FIYAT-PDF: maildeki para tutarı PDF metninde yoksa yer tutucuya çevrilir (birim fiyat ve 1.000'in altı dahil) */
+const sade = (x: string) => x.replace(/[^\d.,]/g, "").replace(/[.,]\d{2}$/, "").replace(/[.,]/g, "");
+export function fiyatDenetle(html: string, pdf: string) {
+  const S = "[ \\u00a0\\u202f.,]", N = `\\d{1,3}(?:${S}\\d{3})+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})?`, B = "(?:&nbsp;|[ \\u00a0\\u202f])*";
+  const V = new Set((pdf.match(new RegExp(N, "g")) || []).map(sade));
+  const yer = `<span style="background:#fff59d">[[CEVAP GEREKLİ: ekteki teklif PDF'indeki toplam tutar]]</span>`;
+  return html.replace(/&nbsp;/g, "\u00a0").replace(new RegExp(`(?:(?:€|£|EUR|GBP)${B}(${N}))|(?:(${N})${B}(?:€|£|EUR|GBP|euros?))`, "gi"), (m, a, b) => V.has(sade(a || b)) ? m : yer);
+}
+async function hazirlaMail(id: number) {
+  const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts || ts.durum !== "bekliyor" || !ts.degerlendirme) return { atla: true };
+  try {
+    const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id), dil = ts.dil || dilBul(K.row), L = ts.degerlendirme.maddeler || [];
+    const p = `Arbor (ahşap pencere üreticisi) müşteriye ${ts.tur === "rev" ? "revize teklifini" : "teklifini"} mail ile gönderecek. Müşterinin gereksinim/soru listesi ve her birinin teklifle karşılanma durumu aşağıda.
+Görev: müşteriye gidecek mail METNİNİ yaz (${DIL[dil] || "İngilizce"}, kibar ve kısa, satış sorumlusunun ağzından; imza YAZMA — standart imza ayrıca eklenir). Mail teklifi ekte sunar; müşterinin henüz cevaplanmamış sorularını ve teklifle ilgili isteklerini cevaplar: cevabı teklif metninden ya da kaynaklardan kesin çıkanları teklif değerleriyle açıkça yaz; teklifte karşılanmayan ya da müşteriden farklı olan hususları dürüstçe belirt (alternatif sunduysak açıkla). Kesin bilmediğin soruya UYDURMA cevap verme: yerine <span style="background:#fff59d">[[CEVAP GEREKLİ: kısa Türkçe açıklama]]</span> koy.
+Fiyat: mailde teklif tutarı yazacaksan YALNIZ aşağıdaki teklif PDF metnindeki son toplamı (ör. «Livré sur chantier», «Total livré sur chantier», «Delivered to Site», indirim sonrası) aynen yaz; yazışmalardaki, notlardaki ya da eski tekliflerdeki tutarı yazma, kendin hesaplama. İskonto oranını, çarpanı, maliyeti ve iç notlarımızı müşteriye ASLA yazma. ${K.pdfVar ? "" : "Teklif PDF'i henüz yok: hiçbir tutar yazma; tutarın yerine <span style=\"background:#fff59d\">[[CEVAP GEREKLİ: ekteki teklif PDF'indeki toplam tutar]]</span> koy."}
+HTML yalnız <p>, <ul>, <li>, <b>, <span>. Konu satırı öner (proje adıyla).
+Sonra bu mail metniyle durumu değişen maddeleri ver (ör. mailde cevaplanan soru → karsilandi, nasil "mail"/"teklif+mail"; yer tutucu konan soru karsilanmadi kalır). ${KISA}
+
+Yalnız şu JSON'u döndür: {"konu":"...","mail_html":"...","guncel":[{"no":1,"durum":"...","nasil":"...","aciklama":"..."}],"ozet":"<Türkçe 1-3 cümle: teklif + mail sonrası genel durum ve en önemli eksikler>"}
+
+## MADDELER
+${JSON.stringify(L)}
+
+${kes(K.metin, 60000)}
+
+${K.teklifMetin}`;
+    const o = await claude(p, 12000);
+    const html = fiyatDenetle(String(o.mail_html || ""), K.pdfVar ? K.teklifMetin : "");
+    const sonuc = { ...ts.degerlendirme, maddeler: birlestir(L, o.guncel, []), ozet: String(o.ozet || ts.degerlendirme.ozet || ""), at: new Date().toISOString(), asama: "teklif+mail" };
+    await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ oneri_html: html, oneri_konu: o.konu || null, dil: ts.dil || dil, degerlendirme: sonuc, degerlendirme_hash: await hash(`<div>${html}</div>`), deg_durum: "hazir", deg_hata: null, deg_at: new Date().toISOString() }) });
+    return { ok: true };
+  } catch (e) {
+    await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ deg_durum: "hata", deg_hata: "mail: " + String(e).slice(0, 490) }) }).catch(() => {});
+    return { error: String(e) };
+  }
+}
+
+async function kontrol(b: any, kim: string) {
+  const yd = +b.yd, tid = +b.teklif_id, html = String(b.html || ""); if (!yd || !tid || !html) throw new Error("yd/teklif/html eksik");
+  const h = await hash(html);
+  const eski = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&kullanildi_at=is.null&order=id.desc&limit=1&select=id,sonuc,eksik`))?.[0];
+  if (eski) return { id: eski.id, sonuc: eski.sonuc, eksik: eski.eksik, hash: h, yeni: false };
+  const ts = b.taslak_id ? (await db(`yazisma_taslak?id=eq.${+b.taslak_id}&select=id,soum_teklif_id,degerlendirme,degerlendirme_hash`))?.[0] : null;
+  let sonuc: any;
+  if (ts && ts.soum_teklif_id === tid && ts.degerlendirme_hash === h && ts.degerlendirme) sonuc = ts.degerlendirme;
+  else {
+    const K = await kaynaklar(yd, tid);
+    const onceki = ts && ts.degerlendirme && Array.isArray(ts.degerlendirme.maddeler) && ts.degerlendirme.teklif_id === tid ? ts.degerlendirme.maddeler : null;
+    const MT = `## GÖNDERİLECEK MAİL METNİ\n${kes(duz(html), 20000)}`;
+    if (onceki) {
+      const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Müşterinin gereksinim/soru listesi aşağıda (durumları önceki metne göre). Her maddenin durumunu teklif + GÖNDERİLECEK MAİL METNİNE göre yeniden değerlendir; yalnız durumu, «nasil»ı ya da açıklaması değişen maddeleri «guncel»e yaz. Listede olmayan bir müşteri gereksinimi/sorusu görürsen «yeni»ye tam madde olarak ekle. Mail metninde [[CEVAP GEREKLİ ...]] yer tutucusu kalmışsa ilgili madde karsilanmadi'dır.
+${KURAL}
+- ${KISA}
+
+Yalnız şu JSON'u döndür: {"guncel":[{"no":1,"durum":"...","nasil":"...","aciklama":"..."}],"yeni":[${MADDE_SEMA}],"ozet":"<Türkçe 1-3 cümle>"}
+
+## MADDELER
+${JSON.stringify(onceki)}
+
+${MT}
+
+${kes(K.metin, 60000)}
+
+${K.teklifMetin}`;
+      const o = await claude(p, 10000);
+      sonuc = { maddeler: birlestir(onceki, o.guncel, o.yeni), ozet: String(o.ozet || ""), pdf: K.pdfVar, teklif_id: tid, at: new Date().toISOString() };
+    } else {
+      const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Müşterinin gereksinim ve sorularının bu teklif + bu mail metniyle karşılanma değerlendirmesini yap. Mail metninde [[CEVAP GEREKLİ ...]] yer tutucusu kalmışsa ilgili madde karsilanmadi'dır.
+${KURAL}
+- ${KISA}
+
+Yalnız şu JSON'u döndür: {"maddeler":[${MADDE_SEMA}, ...],"ozet":"<Türkçe 1-3 cümle>"}
+
+${MT}
+
+${K.metin}
+
+${K.teklifMetin}`;
+      const o = await claude(p, 14000);
+      sonuc = { maddeler: Array.isArray(o.maddeler) ? o.maddeler : [], ozet: String(o.ozet || ""), pdf: K.pdfVar, teklif_id: tid, at: new Date().toISOString() };
+    }
+  }
+  const eksik = sayim(sonuc.maddeler);
+  const ins = (await db(`yazisma_teklif_degerlendirme`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ yd_satir_id: yd, soum_teklif_id: tid, taslak_id: ts ? ts.id : null, mail_hash: h, sonuc, eksik, kim }) }))?.[0];
+  return { id: ins.id, sonuc, eksik, hash: h, yeni: true };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const kim = await kimlik(req); if (!kim) return j({ error: "yetkisiz" }, 401);
+    const b = await req.json().catch(() => ({}));
+    if (b.islem === "hazirla") {
+      const id = +b.taslak_id; if (!id) return j({ error: "taslak_id" }, 400);
+      await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ deg_durum: "hazirlaniyor", deg_hata: null, deg_basla: new Date().toISOString() }) });
+      // @ts-ignore EdgeRuntime
+      EdgeRuntime.waitUntil(hazirla(id)); return j({ ok: true, basladi: true });
+    }
+    if (b.islem === "hazirla_mail") { if (kim !== "sistem") return j({ error: "yetkisiz" }, 401); const id = +b.taslak_id;
+      // @ts-ignore EdgeRuntime
+      EdgeRuntime.waitUntil(hazirlaMail(id)); return j({ ok: true, basladi: true }); }
+    if (b.islem === "kontrol") return j(await kontrol(b, kim));
+    if (b.islem === "anladim") {
+      const id = +b.id; if (!id) return j({ error: "id" }, 400);
+      const r = await db(`yazisma_teklif_degerlendirme?id=eq.${id}&anladim_at=is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ anladim_kisi: String(b.kisi || "") || null, anladim_email: kim, anladim_at: new Date().toISOString() }) });
+      return j({ ok: true, n: (r || []).length });
+    }
+    return j({ error: "islem?" }, 400);
+  } catch (e) { return j({ error: String((e as any)?.message || e) }, 500); }
+});
