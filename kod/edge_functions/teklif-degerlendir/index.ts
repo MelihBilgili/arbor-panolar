@@ -238,7 +238,7 @@ async function aykirilik(b: any) {
   const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi verecek. Müşterinin proje dosyalarında, yazışmalarında ve toplantılarda dile getirdiği taleplerle TEKLİF arasındaki AYKIRILIKLARI bul: müşterinin açıkça istediği ama teklifte farklı, eksik ya da hiç bulunmayan özellikler. Bu metinler müşteriye giden teklifte aynen yayımlanır.
 Kurallar:
 - Yalnız kaynakta açıkça istenen ve teklifle gerçekten uyuşmayan hususları yaz; her biri için kaynak ve alıntı zorunlu. Kaynakta dayanağı olmayan aykırılık yazma.
-- Teklif talebi karşılıyor ya da daha iyisini sunuyorsa (ör. istenen Uw ≤ 1,3, teklif 1,2) aykırılık DEĞİLDİR.
+- Teklif talebi karşılıyor ya da daha iyisini sunuyorsa (ör. istenen Uw ≤ 1,3, teklif 1,2) ya da değer sınıra eşitse (istenen TL ≥ %70, teklif %70) aykırılık DEĞİLDİR; böyle maddeyi hiç yazma, «kontrol amaçlı» diye de ekleme.
 - Müşteri bir talebini sonradan değiştirdiyse ya da vazgeçtiyse EN SON hâli esastır. Arbor'un önerisini müşteri yazılı olarak kabul ettiyse aykırılık değildir.
 - Teklif metninde bilgi yoksa (ör. sertifika, menteşe tipi teklifte hiç yazmıyor) aykırılık kesin değildir: yaz ama emin=false ve «kontrol» doldur. Yalnız belge/evrak, prosedür, numune takvimi, fiyat pazarlığı ve ödeme talepleri aykırılık yapılmaz.
 - Aykırılık bütün pozlarda geçerliyse kapsam "proje", pozlar []. Yalnız bazı pozlardaysa kapsam "poz" ve pozlar listesinde teklifteki poz adları AYNEN. Aynı konuyu tek maddede topla; poz grupları farklı değer istiyorsa ayrı madde yap.
@@ -257,7 +257,9 @@ ${kes(JSON.stringify(b.teklif), 45000)}
 
 ${kes(K.metin, 110000)}`;
   const o = await claude(p, 12000);
-  return { maddeler: Array.isArray(o.maddeler) ? o.maddeler : [], gecersiz: Array.isArray(o.gecersiz) ? o.gecersiz : [], at: new Date().toISOString() };
+  /* AYK-BOS-MADDE: modelin kendisinin «aykırılık yok» dediği madde forma gitmez */
+  const bos = (m: any) => /aykırılık\s+(yok|değil)|maddeyi\s+çıkar/i.test(String(m?.kontrol || ""));
+  return { maddeler: Array.isArray(o.maddeler) ? o.maddeler.filter((m: any) => m && !bos(m)) : [], gecersiz: Array.isArray(o.gecersiz) ? o.gecersiz : [], at: new Date().toISOString() };
 }
 async function aykirilikCevir(b: any) {
   const p = `Arbor (ahşap pencere üreticisi) teklifindeki aykırılık notu kullanıcı tarafından düzeltildi. Dolu dillerdeki metni esas al, anlamı değiştirmeden ve ekleme yapmadan bütün dilleri doldur; dolu alanları AYNEN koru. ${AYK_DIL}
