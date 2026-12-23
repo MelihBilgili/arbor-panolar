@@ -86,7 +86,7 @@ const KURAL = `Değerlendirme kuralları:
 
 async function claude(p: string, max = 12000) {
   const KEY = AKEY(); if (!KEY) throw new Error("ANTHROPIC_API_KEY yok");
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: ANT(KEY), body: JSON.stringify({ model: MODEL, max_tokens: max, system: "Yanıtın yalnız istenen biçimde tek bir geçerli JSON nesnesidir; öncesinde ya da sonrasında metin, açıklama veya kod çiti yazma.", messages: [{ role: "user", content: p }] }) });
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: ANT(KEY), body: JSON.stringify({ model: MODEL, max_tokens: max, thinking: { type: "between_tools" }, output_config: { effort: "high" }, /* ön düşünme kapalı: max_tokens yanıta kalsın */ system: "Yanıtın yalnız istenen biçimde tek bir geçerli JSON nesnesidir; öncesinde ya da sonrasında metin, açıklama veya kod çiti yazma.", messages: [{ role: "user", content: p }] }) });
   const o = await r.json(); if (!r.ok) throw new Error("claude: " + JSON.stringify(o).slice(0, 300));
   const t = (o.content || []).map((c: any) => c.text || "").join(""); const a = t.indexOf("{"), b = t.lastIndexOf("}");
   if (a < 0 || b < a) throw new Error(`claude JSON vermedi (stop=${o.stop_reason}, ${t.length} kr): ${t.slice(0, 200)}`);
