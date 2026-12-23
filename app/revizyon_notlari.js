@@ -7,6 +7,8 @@
    Teklif Hazırlama: notlardan biri bekliyorken bant düğmesi kırmızı; bütün notlar onaylanıp/düzeltilip «Anladım»a basılana kadar form değerleri kilitli
    ve Formu kaydet çalışmaz. Pembe değerler (revizyon=true) TKD'nin Onayla/Düzelt şartına bağlıdır.
    Veri: rpc tk_revnot_liste / tk_revnot_i / tk_revnot_onay / tk_revnot_duzelt / tk_revnot_anladim. */
+/* REVNOT-DUZEN (23.12.2026, Melih): başlık «Müşterinin istediği Revizyon hususları». Her not tek karar: konu sonucu söyler; notu = «Değişiklik: … / Pozlar: … / Durum: …» satırları.
+   teyit=true notlar «Cevap beklenenler» grubunda. sonuc (yapildi | opsiyon | yapilmadi + sebep) sağ tıkla seçilir (tk_revnot_sonuc). Kaynak ve onaylayan yalnız ⓘ'de. */
 (function(){
   if(window.ARB_RNOT) return;
   var SB="https://zehysygpqxqmrzangvuc.supabase.co", KEY="sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc";
@@ -23,6 +25,11 @@
   async function rpc(f,b){ var r=await fetch(SB+"/rest/v1/rpc/"+f,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(b||{})});
     var t=await r.text(); if(!r.ok){ var m=t; try{ m=JSON.parse(t).message||t; }catch(e){} throw new Error(String(m).slice(0,300)); } return t?JSON.parse(t):null; }
   function trTS(d){ if(!d) return ""; var x=new Date(d); return isNaN(x)?String(d):x.toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+  var SON={yapildi:"yapıldı",opsiyon:"opsiyon",yapilmadi:"yapılmadı"}, YENI=/^(Değişiklik|Pozlar|Durum):/m;
+  function bekler(n){ return !!n.teyit&&!n.sonuc; }
+  function metinHtml(n){ var son=n.sonuc?SON[n.sonuc]+(n.sonuc_neden?": "+n.sonuc_neden:""):"", L=String(n.notu||"").split("\n"); if(son){ L=L.filter(function(l){ return !/^Durum:/.test(l); }); L.push("Durum: "+son); }
+    return L.map(function(l){ var m=/^(Değişiklik|Pozlar|Durum):\s*(.*)$/.exec(l); return '<div>'+(m?'<span class="et2">'+m[1]+':</span> '+esc(m[2]):esc(l))+'</div>'; }).join(""); }
+  function grupla(N){ var A=N.filter(function(n){ return !bekler(n); }), B=N.filter(bekler), k=0, f=function(n){ return notHtml(n,k++); }; return A.map(f).join("")+(B.length?'<div class="sb">Cevap beklenenler ('+B.length+')</div>'+B.map(f).join(""):""); }
   function durAd(n){ return n.durum==="onaylandi"?"Onaylandı":n.durum==="duzeltildi"?"Düzeltildi":"Onay bekliyor"; }
 
   var st=document.createElement("style");
@@ -32,7 +39,7 @@
    +".rnot .rn .no{flex:0 0 22px;font-weight:700;color:#16324f}.rnot .rn .ic{flex:1;min-width:0}.rnot .rn .kn{font-weight:700;color:#16324f}"
    +".rnot .rn .et{margin-top:3px;color:#a0275f;font-size:12px}.rnot .rn .ky{margin-top:3px;color:#6b7a89;font-size:11.5px}.rnot .rn .du{flex:0 0 auto;font-size:11px;font-weight:700;align-self:flex-start;padding:2px 7px;border-radius:10px}"
    +".rnot .rn.bek .du{background:#fde2e2;color:#b42318}.rnot .rn.onay .du{background:#e0f5e7;color:#1f6b43}.rnot .rn.duz .du{background:#e3eefb;color:#1f6fb5}"
-   +".rnot .sb{margin:10px 0 2px;font-weight:700;color:#16324f}.rnot .ip{color:#6b7a89;font-size:12px}"
+   +".rnot .rn .et2{color:#5a6b7d;font-weight:600}.rnot .sb{margin:10px 0 2px;font-weight:700;color:#16324f}.rnot .ip{color:#6b7a89;font-size:12px}"
    +"#rn-menu{position:fixed;z-index:30010;background:#fff;border:1px solid #c9d3dd;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px 0;min-width:190px;font-size:12.5px}"
    +"#rn-menu .bs{padding:4px 12px 5px;color:#5a6b7d;font-size:11px;border-bottom:1px solid #eef1f4;margin-bottom:3px}"
    +"#rn-menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 12px;font:inherit;cursor:pointer;color:#16324f}"
@@ -59,47 +66,51 @@
   /* ---- not listesi çizimi (pencere ve panel ortak) ---- */
   function notHtml(n,i){ var cl=n.durum==="onaylandi"?"onay":n.durum==="duzeltildi"?"duz":"bek";
     return '<div class="rn '+cl+'" data-nid="'+n.id+'" title="Sağ tık: ⓘ Kaynak · Onayla · Düzenle"><div class="no">'+(i+1)+'</div><div class="ic">'
-      +(n.konu?'<div class="kn">'+esc(n.konu)+'</div>':'')+'<div>'+esc(n.notu).replace(/\n/g,"<br>")+'</div>'
-      +(n.etki?'<div class="et">Teklifte: '+esc(n.etki)+'</div>':'')
-      +'<div class="ky">'+esc(KTUR[n.kaynak_tur]||n.kaynak_tur||"")+(n.kaynak_kisi?' · '+esc(n.kaynak_kisi):'')+(n.kaynak_tarih?' · '+trTS(n.kaynak_tarih):'')
-      +(n.durum!=="bekliyor"&&n.onay_kim?' — '+durAd(n)+': '+esc(n.onay_kim)+' '+trTS(n.onay_at):'')+'</div></div><div class="du">'+durAd(n)+'</div></div>'; }
+      +(n.konu?'<div class="kn">'+esc(n.konu)+'</div>':'')+metinHtml(n)
+      +(n.etki&&!YENI.test(n.notu||"")?'<div class="et">Teklifte: '+esc(n.etki)+'</div>':'')
+      +'</div><div class="du">'+durAd(n)+'</div></div>'; }
   function bagla(kok,S,yenile){ kok.querySelectorAll("[data-nid]").forEach(function(d){ d.addEventListener("contextmenu",function(e){ var n=S[d.dataset.nid]; if(!n) return; var iac=!!n.i_at;
-      menu(e,"Revizyon notu · "+durAd(n)+(iac?"":" · önce ⓘ"),[
+      menu(e,"Revizyon hususu · "+durAd(n)+(iac?"":" · önce ⓘ"),[
         {t:"ⓘ  Kaynak",f:function(){ iAc(n,yenile); }},
         {t:"✓  Onayla",dis:!iac||n.durum!=="bekliyor",title:iac?"Notu kontrol ettim, onaylıyorum":"Önce ⓘ ile kaynağı açın",f:function(){ onayla(n,yenile); }},
-        {t:"✎  Düzenle",dis:!iac,title:iac?"Notu düzelt (önce sebep)":"Önce ⓘ ile kaynağı açın",f:function(){ duzenle(n,yenile); }}]); }); }); }
+        {t:"✎  Düzenle",dis:!iac,title:iac?"Notu düzelt (önce sebep)":"Önce ⓘ ile kaynağı açın",f:function(){ duzenle(n,yenile); }}]
+        .concat(["yapildi","opsiyon","yapilmadi"].map(function(k){ return {t:(n.sonuc===k?"●":"○")+"  Durum: "+SON[k],dis:n.durum==="bekliyor",title:n.durum==="bekliyor"?"Önce notu onaylayın ya da düzeltin":"Bu revizyonda ne yapıldığını işaretle",f:function(){ sonucYaz(n,k,yenile); }}; }))); }); }); }
+  async function sonucYaz(n,k,yenile){ var nd=""; if(k==="yapilmadi"){ nd=prompt("Neden yapılmadı?",n.sonuc_neden||""); if(nd==null) return; }
+    try{ await rpc("tk_revnot_sonuc",{p_id:n.id,p_sonuc:k,p_neden:nd,p_kisi:kisi()}); }catch(e){ alert(e.message); return; } yenile&&await yenile(); if(SOUM) soumDurum(true); }
 
   async function iAc(n,yenile){ var d; try{ d=await rpc("tk_revnot_i",{p_id:n.id,p_kisi:kisi()}); }catch(e){ alert(e.message); return; } n.i_at=d.i_at;
-    var o=pencere("rn-i",bas("Revizyon notu — kaynak")
+    var o=pencere("rn-i",bas("Revizyon hususu — kaynak")
       +'<table style="border-collapse:collapse;width:100%">'
-      +'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0;width:120px;vertical-align:top">Not</td><td><b>'+esc(d.notu)+'</b>'+(d.eski_not?'<div class="mini" style="color:#8a97a4;margin-top:3px">Claude\'un ilk metni: '+esc(d.eski_not)+'</div>':'')+'</td></tr>'
+      +'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0;width:120px;vertical-align:top">Not</td><td><b>'+esc(d.konu||"")+'</b><div>'+esc(d.notu).replace(/\n/g,"<br>")+'</div>'+(d.eski_not?'<div class="mini" style="color:#8a97a4;margin-top:3px">Claude\'un ilk metni: '+esc(d.eski_not)+'</div>':'')+'</td></tr>'
       +(d.etki?'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0;vertical-align:top">Teklife etkisi</td><td>'+esc(d.etki)+'</td></tr>':'')
       +'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0">Kaynak</td><td>'+esc(KTUR[d.kaynak_tur]||d.kaynak_tur||"—")+(d.kaynak_kisi?' · '+esc(d.kaynak_kisi):'')+(d.kaynak_tarih?' · '+trTS(d.kaynak_tarih):'')+'</td></tr>'
       +'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0;vertical-align:top">Alıntı</td><td>'+(d.alinti?(d.link?'<a href="'+esc(d.link)+'" target="_blank" rel="noopener" style="color:#1f4a73">«'+esc(d.alinti)+'»</a>':'«'+esc(d.alinti)+'»'):'<span style="color:#8a97a4">—</span>')+'</td></tr>'
       +(d.duzeltme_aciklama?'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0;vertical-align:top">Düzeltme</td><td>'+esc(d.duzeltme_tur)+' — '+esc(d.duzeltme_aciklama)+'</td></tr>':'')
+      +(d.durum!=="bekliyor"&&d.onay_kim?'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0">'+durAd(d)+'</td><td>'+esc(d.onay_kim)+' · '+trTS(d.onay_at)+'</td></tr>':'')
+      +(d.sonuc?'<tr><td style="color:#5a6b7d;padding:4px 8px 4px 0">Durum</td><td>'+esc(SON[d.sonuc])+' · '+esc(d.sonuc_kim||"")+' · '+trTS(d.sonuc_at)+'</td></tr>':'')
       +'</table>'+(d.kaynak_tur==="mail"&&d.kaynak_id?'<div class="mini" style="margin-top:8px;color:#5a6b7d">Mail, <b>✉ Proje yazışmaları</b>\'nda #'+esc(d.kaynak_id)+' numarasıyla görünür.</div>':''));
     yenile&&yenile(); }
   async function onayla(n,yenile){ try{ await rpc("tk_revnot_onay",{p_id:n.id,p_kisi:kisi()}); }catch(e){ alert(e.message); return; } yenile&&yenile(); }
   function duzenle(n,yenile){
-    var o=pencere("rn-i",bas("Revizyon notunu düzenle")+'<div style="color:#5a6b7d">Claude notu: <b style="color:#1c2430">'+esc(n.notu)+'</b></div>'
+    var o=pencere("rn-i",bas("Revizyon hususunu düzenle")+'<div style="color:#5a6b7d">Claude notu: <b style="color:#1c2430">'+esc(n.konu||"")+'</b><br>'+esc(n.notu).replace(/\n/g,"<br>")+'</div>'
       +'<label style="display:block;margin:10px 0 4px;font-weight:600">Düzeltme sebebi</label><select data-tur style="width:100%;padding:7px;border:1px solid #cfd8e2;border-radius:8px"><option value="">Seçiniz…</option>'+TURLER.map(function(t){return '<option>'+esc(t)+'</option>';}).join("")+'</select>'
       +'<label style="display:block;margin:10px 0 4px;font-weight:600">Açıklama (en az 3 kelime; kaynağı ve gerekçeyi yazın)</label><textarea data-ac rows="3" style="width:100%;padding:7px;border:1px solid #cfd8e2;border-radius:8px"></textarea>'
-      +'<label style="display:block;margin:10px 0 4px;font-weight:600">Notun doğru hâli</label><textarea data-yeni rows="4" style="width:100%;padding:7px;border:1px solid #cfd8e2;border-radius:8px"></textarea>'
+      +'<label style="display:block;margin:10px 0 4px;font-weight:600">Başlık (tek karar, sonucu söyler)</label><input data-konu style="width:100%;padding:7px;border:1px solid #cfd8e2;border-radius:8px"><label style="display:block;margin:10px 0 4px;font-weight:600">Notun doğru hâli</label><textarea data-yeni rows="4" style="width:100%;padding:7px;border:1px solid #cfd8e2;border-radius:8px"></textarea>'
       +'<div data-hata style="color:#b40000;font-weight:600;min-height:18px;margin-top:8px"></div><div style="text-align:right"><button data-kay class="btn">Düzeltmeyi kaydet</button></div>');
-    var y=o.querySelector("[data-yeni]"); y.value=n.notu||"";
+    var y=o.querySelector("[data-yeni]"); y.value=n.notu||""; o.querySelector("[data-konu]").value=n.konu||"";
     o.querySelector("[data-kay]").onclick=async function(){ var h=o.querySelector("[data-hata]"); h.textContent="";
-      try{ await rpc("tk_revnot_duzelt",{p_id:n.id,p_yeni:y.value,p_tur:o.querySelector("[data-tur]").value,p_aciklama:o.querySelector("[data-ac]").value,p_kisi:kisi()}); }catch(e){ h.textContent=e.message; return; }
+      try{ await rpc("tk_revnot_duzelt",{p_id:n.id,p_yeni:y.value,p_tur:o.querySelector("[data-tur]").value,p_aciklama:o.querySelector("[data-ac]").value,p_kisi:kisi(),p_konu:o.querySelector("[data-konu]").value}); }catch(e){ h.textContent=e.message; return; }
       o.remove(); yenile&&yenile(); }; }
 
   /* ---- pencere (Teklif Hazırlama + Projeler) ---- */
-  async function ac(yd){ var o=pencere("rn-bg",bas("Revizyon notları")+'<div class="rnot" data-ic><div class="ip">Yükleniyor…</div></div>',760);
+  async function ac(yd){ var o=pencere("rn-bg",bas("Müşterinin istediği Revizyon hususları")+'<div class="rnot" data-ic><div class="ip">Yükleniyor…</div></div>',760);
     var ic=o.querySelector("[data-ic]");
     async function ciz(){ var L; try{ L=await rpc("tk_revnot_liste",{p_yd:+yd}); }catch(e){ ic.innerHTML='<div class="ip">Notlar okunamadı: '+esc(e.message)+'</div>'; return; }
-      var s=(L||[])[0]; if(!s){ ic.innerHTML='<div class="ip">Bu teklif için revizyon notu yok.</div>'; return; }
+      var s=(L||[])[0]; if(!s){ ic.innerHTML='<div class="ip">Bu teklif için revizyon hususu yok.</div>'; return; }
       var N=s.notlar||[], S={}; N.forEach(function(n){ S[n.id]=n; }); var bek=N.filter(function(n){ return n.durum==="bekliyor"; }).length, soum=SOUM&&+yd===+SOUM.yd;
       ic.innerHTML='<div class="ip">'+esc(s.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(s.yd):'#'+s.yd)+' · '+esc(s.proje)+' — Claude, MN ve MKB\'nin yazışmalarından ve proje toplantılarından revize teklif çalışmasını ilgilendiren hususları çıkardı. Her notta <b>sağ tık</b>: ⓘ Kaynak · Onayla · Düzenle (önce ⓘ). '
         +(s.pembe?'Notlara göre değişen <b style="background:#ffd6e8;padding:0 4px">'+s.pembe+' değer</b> formda pembe işaretli'+(s.pembe_bek?' ('+s.pembe_bek+' onay/düzeltme bekliyor)':'')+'; pembe olmayan değerler asıl teklifin değişmeyen yönleridir.':'')+'</div>'
-        +N.map(notHtml).join("")
+        +grupla(N)
         +'<div style="display:flex;align-items:center;gap:10px;margin-top:12px;border-top:1px solid #e3e8ee;padding-top:10px">'
         +(s.anladim?'<span style="color:#1f6b43;font-weight:700">✓ Anladım — '+esc(s.anladim.kisi||"")+' '+trTS(s.anladim.at)+'</span>':'<span class="ip">'+(bek?bek+' not onay/düzeltme bekliyor; hepsi bitince «Anladım» açılır.':'Bütün notlar onaylandı/düzeltildi.')+(soum?' «Anladım»a basılana kadar form değerleri düzenlenemez.':'')+'</span>')
         +'<span style="flex:1"></span>'+(s.anladim?'':'<button class="btn" data-anl'+(bek?' disabled title="Önce bütün notları onaylayın ya da düzeltin"':'')+' style="background:#16324f;color:#fff;padding:7px 16px;border-radius:7px;border:0;font-weight:700;cursor:pointer'+(bek?';opacity:.45;cursor:not-allowed':'')+'">Anladım</button>')+'</div>';
@@ -112,8 +123,8 @@
   async function panel(el,proje){ var L; try{ L=await rpc("tk_revnot_liste",{p_proje:proje}); }catch(e){ return; } if(!L||!L.length){ el.remove&&el.remove(); return; }
     el.classList.add("rnot");
     async function ciz(){ L=await rpc("tk_revnot_liste",{p_proje:proje}).catch(function(){ return L; }); var S={};
-      el.innerHTML='<div class="sb">📌 Revizyon notları</div>'+L.map(function(s){ (s.notlar||[]).forEach(function(n){ S[n.id]=n; }); var bek=(s.notlar||[]).filter(function(n){return n.durum==="bekliyor";}).length;
-        return '<div class="ip" style="margin-top:6px">'+esc(s.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(s.yd):'#'+s.yd)+' · '+esc(s.durum_yd||"")+' · '+(bek?'<b style="color:#b42318">'+bek+' not bekliyor</b>':'notlar onaylandı/düzeltildi')+(s.anladim?' · ✓ Anladım ('+esc(s.anladim.kisi||"")+')':'')+'</div>'+(s.notlar||[]).map(notHtml).join(""); }).join("")
+      el.innerHTML='<div class="sb">📌 Müşterinin istediği Revizyon hususları</div>'+L.map(function(s){ (s.notlar||[]).forEach(function(n){ S[n.id]=n; }); var bek=(s.notlar||[]).filter(function(n){return n.durum==="bekliyor";}).length;
+        return '<div class="ip" style="margin-top:6px">'+esc(s.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(s.yd):'#'+s.yd)+' · '+esc(s.durum_yd||"")+' · '+(bek?'<b style="color:#b42318">'+bek+' not bekliyor</b>':'notlar onaylandı/düzeltildi')+(s.anladim?' · ✓ Anladım ('+esc(s.anladim.kisi||"")+')':'')+'</div>'+grupla(s.notlar||[]); }).join("")
         +'<div class="ip">Sağ tık: ⓘ Kaynak · Onayla · Düzenle. «Anladım» Teklif Hazırlama formundaki pencerededir.</div>';
       bagla(el,S,ciz); }
     await ciz(); }
@@ -124,7 +135,7 @@
   /* SOUM-261223-REVNOT-KAYNAK: «Anladım»dan sonra onaylanan notlar «Revizyon notu» kutusuna eklenir */
   function notEk(){ if(SOUM&&!SOUM.kilit&&!SOUM.bek&&SOUM.notlar&&window.SOUM_REVNOT_EK) try{ SOUM_REVNOT_EK(SOUM.yd,SOUM.notlar); }catch(e){} }
   function kilitli(){ return !!(SOUM&&SOUM.kilit); }
-  function uyar(){ {  var t=document.getElementById("rn-toast"); if(!t){ t=document.createElement("div"); t.id="rn-toast"; t.style.cssText="position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:30020;background:#d63031;color:#fff;padding:8px 14px;border-radius:8px;font:600 13px 'Segoe UI',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)"; document.body.appendChild(t); } t.textContent="Önce 📌 Revizyon notlarını onaylayıp/düzeltip «Anladım»a basın; form değerleri kilitli."; clearTimeout(t.__z); t.style.display=""; t.__z=setTimeout(function(){ t.style.display="none"; },3500); } }
+  function uyar(){ {  var t=document.getElementById("rn-toast"); if(!t){ t=document.createElement("div"); t.id="rn-toast"; t.style.cssText="position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:30020;background:#d63031;color:#fff;padding:8px 14px;border-radius:8px;font:600 13px 'Segoe UI',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)"; document.body.appendChild(t); } t.textContent="Önce 📌 «Müşterinin istediği Revizyon hususları» notlarını onaylayıp/düzeltip «Anladım»a basın; form değerleri kilitli."; clearTimeout(t.__z); t.style.display=""; t.__z=setTimeout(function(){ t.style.display="none"; },3500); } }
   async function soumDurum(zorla){ var y=soumYd(), b=document.getElementById("bantRevNot");
     if(!y){ SOUM=null; if(b) b.hidden=true; document.body.classList.remove("rnkilit"); return; }
     notEk(); if(!zorla&&SOUM&&SOUM.yd===y&&Date.now()-SOUM.t<20000) return;
@@ -134,8 +145,8 @@
     var N=s.notlar||[], bek=N.filter(function(n){return n.durum==="bekliyor";}).length;
     SOUM={yd:y,t:Date.now(),kilit:!s.anladim,bek:bek,notlar:N}; notEk();
     if(b){ b.hidden=false; b.className=bek?"kir":(s.anladim?"tam":"sar");
-      b.textContent="📌 Revizyon notları"+(bek?" ("+bek+" bekliyor)":(s.anladim?" ✓":" — Anladım bekleniyor"));
-      b.title=bek?"Revizyon notları onaylanmadı/düzeltilmedi; form değerleri kilitli":(s.anladim?"Revizyon notları onaylandı · Anladım: "+(s.anladim.kisi||""):"Notlar tamam; «Anladım»a basılınca form açılır"); }
+      b.textContent="📌 Müşterinin istediği Revizyon hususları"+(bek?" ("+bek+" bekliyor)":(s.anladim?" ✓":" — Anladım bekleniyor"));
+      b.title=bek?"Notlar onaylanmadı/düzeltilmedi; form değerleri kilitli":(s.anladim?"Notlar onaylandı · Anladım: "+(s.anladim.kisi||""):"Notlar tamam; «Anladım»a basılınca form açılır"); }
     document.body.classList.toggle("rnkilit",SOUM.kilit);
     if(ilk&&SOUM.kilit&&!document.getElementById("rn-bg")) ac(y); }
   function hedefKilitli(t){ if(!kilitli()||!t||!t.closest) return false;
@@ -150,7 +161,7 @@
   if(/\/app\/soum\//.test(location.pathname)){
     document.addEventListener("keydown",function(e){ if(e.key==="F4"&&kilitli()){ e.preventDefault(); e.stopImmediatePropagation(); uyar(); } },true);
     var kur=function(){ var bd=document.getElementById("bantDug"); if(!bd||document.getElementById("bantRevNot")) return;
-      var b=document.createElement("button"); b.type="button"; b.id="bantRevNot"; b.hidden=true; b.textContent="📌 Revizyon notları";
+      var b=document.createElement("button"); b.type="button"; b.id="bantRevNot"; b.hidden=true; b.textContent="📌 Müşterinin istediği Revizyon hususları";
       b.onclick=function(){ var y=soumYd(); if(y) ac(y); }; var r=document.getElementById("rolLbl"); bd.insertBefore(b,r||null); };
     var tick=function(){ kur(); kaydetSar(); soumDurum(false); };
     if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(tick,600); }); else setTimeout(tick,600);
