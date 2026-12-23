@@ -726,12 +726,17 @@ async function grPrimSart(){
   PRIM_SART_DAHIL.forEach(kd=>{ if(!kBy[kd]||kBy[kd].aktif===false||L.some(x=>x.kod===kd)||ETUT_DISLA[kd]) return; const m=MP.find(x=>x.kisi_kod===kd);
     if(m){ const v=AY[m.id+"|"+PYr+"-"+PM]; if(v!=null&&v!==""&&!(ETH[kd]!=null&&Number(v)===ETH[kd])) return; } /* PRIM-SART-DAHIL-ODENMIS (20.11.2026): ödenmişse gösterilmez */
     L.push({kod:kd, ad:kBy[kd].tam_ad||kd, uy:[KES[kd],EUY[kd]].filter(Boolean).join(" · "), tip:[KESD[kd],UY[kd]].filter(Boolean).join("\n"), yy:m?m.yol_yemek:null, pa:null, av:m?avgOf(m.id):null}); });
+  /* PRIM-EKSTRA-NOT (23.12.2026, Melih): prim_ekstra_not'taki ödenmemiş ekstra prim, kişinin satırında Uyarı'da görünür; kişi listede değilse (şart yok / önceki ay ödenmiş) yalnız not satırı eklenir (sağ tık ve toplu işleme kapalı: ödenmiş ayın üzerine yazmasın). «ödendi» → odendi_at */
+  D(await sb.from("prim_ekstra_not").select("id,kisi_kod,tutar,aciklama").is("odendi_at",null).order("id")).forEach(e=>{
+    let x=L.find(z=>z.kod===e.kisi_kod);
+    if(!x){ const k=kBy[e.kisi_kod], m=MP.find(z=>z.kisi_kod===e.kisi_kod); x={kod:e.kisi_kod,ad:(k&&k.tam_ad)||(m&&m.kisi)||e.kisi_kod,uy:"",tip:"",yy:m?m.yol_yemek:null,pa:null,av:m?avgOf(m.id):null,ekOnly:true}; L.push(x); }
+    (x.ek=x.ek||[]).push(e); });
   L.sort((a,b)=>String(a.ad).localeCompare(String(b.ad),"tr"));
   /* ETUT-PRIM-ISLE (20.11.2026, Melih): Uyarı başlığındaki düğme, tabloda görünen önerilen etüt primlerini Personel › önceki ay (PYr-PM) prim hücresine yazar */
-  window._grEtutIsle={yil:PYr,ay:PM,L:L.filter(x=>EVAL[x.kod]).map(x=>EVAL[x.kod])};
+  window._grEtutIsle={yil:PYr,ay:PM,L:L.filter(x=>EVAL[x.kod]&&!x.ekOnly).map(x=>EVAL[x.kod])};
   const n=v=>(v==null||v==="")?'<span class="gr-muted">—</span>':Number(v).toLocaleString("tr-TR",{maximumFractionDigits:0});
   window._grPrimKisi={yil:PYr,ay:PM,K:Object.fromEntries(L.map(x=>{ const m=MP.find(z=>z.kisi_kod===x.kod); return [x.kod,{kisi_id:m?m.id:null,ad:x.ad,oneri:EVAL[x.kod]?EVAL[x.kod].tutar:null}]; }))}; /* PRIM-ODENEN-SAGTIK */
-  const rows=L.length?L.map(x=>`<tr data-pkod="${esc(x.kod)}" title="Sağ tık: ödenen primi işle"><td>${(x.kod==="ÖB"||x.kod==="MK")/* GIRIS-MK-PRIM-POP */?`<a href="#" class="gr-obprim" data-kod="${esc(x.kod)}" title="${x.kod==="MK"?"MK Faaliyet primleri":"ÖB Performans Primi"}" style="color:#1d5fa8;text-decoration:underline;cursor:pointer">${esc(x.ad)}</a>`:esc(x.ad)}</td><td class="n">${n(x.yy)}</td><td class="n">${n(x.av)}</td><td style="color:#b40000;font-size:11px;white-space:normal;min-width:220px;max-width:460px"${x.tip?` title="${esc(x.tip)}"`:""}>${x.uy?esc(x.uy):(x.tip?"Gecikme ayrıntısı (üzerine gelin)":"")}</td></tr>`).join("")
+  const rows=L.length?L.map(x=>`<tr${x.ekOnly?"":` data-pkod="${esc(x.kod)}" title="Sağ tık: ödenen primi işle"`}><td>${(x.kod==="ÖB"||x.kod==="MK")/* GIRIS-MK-PRIM-POP */?`<a href="#" class="gr-obprim" data-kod="${esc(x.kod)}" title="${x.kod==="MK"?"MK Faaliyet primleri":"ÖB Performans Primi"}" style="color:#1d5fa8;text-decoration:underline;cursor:pointer">${esc(x.ad)}</a>`:esc(x.ad)}</td><td class="n">${n(x.yy)}</td><td class="n">${n(x.av)}</td><td style="color:#b40000;font-size:11px;white-space:normal;min-width:220px;max-width:460px"${x.tip?` title="${esc(x.tip)}"`:""}>${x.uy?esc(x.uy):(x.tip?"Gecikme ayrıntısı (üzerine gelin)":"")}${(x.ek||[]).map((e,i)=>`${x.uy||x.tip||i?"<br>":""}<b>Ekstra prim: ${n(e.tutar)} TL</b>${e.aciklama?" ("+esc(e.aciklama)+")":""} <button type="button" class="gr-ekprim" data-id="${e.id}" style="font-size:10px;padding:1px 6px;cursor:pointer" title="Ödendi olarak işaretle; not tablodan kalkar">ödendi</button>`).join("")}</td></tr>`).join("")
     :`<tr><td colspan="4" class="gr-muted">Bu ay şartı sağlayan henüz yok</td></tr>`;
   return `<div class="scroll"><table class="grt"><thead><tr><th>Prim şartını sağlayan</th><th class="n">Yol-Yemek (TL)</th><th class="n">Son 12 Ay Ort. Prim (TL)</th><th>Uyarı${window._grEtutIsle.L.length?` <button type="button" id="gr-etut-isle" style="margin-left:8px;font-size:11px;padding:2px 8px;cursor:pointer" title="Önerilen etüt ve teklif departmanı primlerini Personel panosunda ${GR_AYAD[PM-1]} ${PYr} prim sütununa yazar">Önerilenleri ${GR_AYAD[PM-1]} primine işle</button>`:""}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -892,6 +897,8 @@ async function grGundem(){
     const {error}=await sb.from("maas_prim_ay").upsert({kisi_id:x.kisi_id,yil:J.yil,ay:J.ay,tutar:Math.round(n)},{onConflict:"kisi_id,yil,ay"});
     if(error){ alert("Hata: "+error.message); return; }
     alert(`${x.ad}: ${Math.round(n).toLocaleString("tr-TR")} TL, Personel panosunda ${GR_AYAD[J.ay-1]} ${J.yil} primine işlendi.`); location.reload(); }));
+  el.querySelectorAll(".gr-ekprim").forEach(b=>b.onclick=async()=>{ if(!confirm("Ekstra prim ödendi olarak işaretlensin mi? Not tablodan kalkar.")) return; /* PRIM-EKSTRA-NOT */
+    const {error}=await sb.from("prim_ekstra_not").update({odendi_at:new Date().toISOString()}).eq("id",b.dataset.id); if(error){ alert("Hata: "+error.message); return; } location.reload(); });
   { const bt=document.getElementById("gr-etut-isle"); if(bt) bt.onclick=async()=>{ const J=window._grEtutIsle; if(!J||!J.L.length) return; /* ETUT-PRIM-ISLE */
       const ozet=J.L.map(x=>x.ad+": "+x.tutar.toLocaleString("tr-TR")+" TL").join("\n");
       if(!confirm(`Personel panosunda ${GR_AYAD[J.ay-1]} ${J.yil} prim sütununa yazılacak:\n\n${ozet}\n\nOnaylıyor musunuz?`)) return;
