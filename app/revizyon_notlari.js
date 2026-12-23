@@ -156,5 +156,5 @@
     if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(tick,600); }); else setTimeout(tick,600);
     setInterval(tick,1500);
   }
-  window.ARB_RNOT={ac:ac,panel:panel,yenile:function(){ return soumDurum(true); }};
+  window.ARB_RNOT={ac:ac,panel:panel,metin:function(yd){ return SOUM&&String(SOUM.yd)===String(yd)&&SOUM.notlar?SOUM.notlar.filter(function(n){ return n.durum!=="bekliyor"; }).map(function(n){ return [n.konu,n.notu,n.etki].join(" · "); }).join("\n"):""; }/* SOUM-261223-REV-ACIKLA */,yenile:function(){ return soumDurum(true); }};
 })();
