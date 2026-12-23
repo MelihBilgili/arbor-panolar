@@ -57,6 +57,12 @@
     el.__cvIs=false; if(btn) btn.disabled=false; }
   async function html(h){ var d=new DOMParser().parseFromString(String(h||""),"text/html"); d.querySelectorAll("details").forEach(function(x){ x.open=true; }); await domCevir(d.body); return d.documentElement.outerHTML; }
 
+  /* MUSTERI-DIL-OTO (23.12.2026, Melih): müşteriye gidecek metindeki Türkçe kısımlar hedef dile (fr/en/de) çevrilir; diğer paragraflara dokunulmaz. ek: ayrıca çevrilecek düz metinler (konu). → {n, ek} */
+  async function musteri(kok,dil,ek){ ek=ek||[]; var D=topla(kok), G=D.map(function(g){ return g.map(function(n){ return n.nodeValue.replace(/\s+/g," ").trim(); }); }).concat(ek.map(function(x){ return [String(x||"")]; }));
+    var R=(await fn({islem:"musteri",dil:dil,gruplar:G})).gruplar; if(!Array.isArray(R)||R.length!==G.length) throw new Error("Çeviri yanıtı eksik"); var n=0;
+    D.forEach(function(g,i){ if(!R[i]) return; n++; g.forEach(function(d,k){ var o=d.nodeValue, t=R[i][k]; d.nodeValue=t?/^\s*/.exec(o)[0]+t+/\s*$/.exec(o)[0]:""; }); });
+    return {n:n+ek.filter(function(x,k){ return R[D.length+k]; }).length,ek:ek.map(function(x,k){ var r=R[D.length+k]; return r?r[0]:x; })}; }
+
   /* ---- pencere ---- */
   var st=document.createElement("style");
   st.textContent=".cv-bg{position:fixed;inset:0;background:rgba(10,20,35,.45);z-index:30010;display:flex;justify-content:center;align-items:flex-start;padding:3vh 2vw;font:13px 'Segoe UI',system-ui,sans-serif;color:#1c2430}"
@@ -177,7 +183,7 @@
       L=(r.proje||[]).map(function(d){ return {tur:"proje",id:d.id,ad:d.ad,boyut:d.boyut,kl:"📁 "+(d.klasor||"Proje dosyaları")}; }).concat((r.mail||[]).map(function(d){ return {tur:"mail",id:d.id,i:d.i,ad:d.ad,boyut:d.boyut,kl:"✉ "+new Date(d.tarih).toLocaleDateString("tr-TR")+" · "+(d.yon==="giden"?"Giden":"Gelen")+" · "+(d.konu||"")}; })); ciz(); }
     catch(e){ p.durum(String(e.message||e),true); } }
 
-  window.ARB_CEVIRI={kap:kap,html:html,dosya:dosya,proje:proje,uygun:uygun,
+  window.ARB_CEVIRI={kap:kap,html:html,musteri:musteri,dosya:dosya,proje:proje,uygun:uygun,
     ek:function(m,i,ad){ return uygun(ad)?' <a href="#" data-cvek="'+esc(m)+':'+i+'" data-ad="'+esc(ad)+'" title="Bu dosyayı Türkçeye çevir" style="text-decoration:none;cursor:pointer">🌐</a>':""; }};
   document.addEventListener("click",function(e){ var a=e.target&&e.target.closest&&e.target.closest("a[data-cvek]"); if(!a) return; e.preventDefault(); e.stopPropagation(); var k=a.dataset.cvek.split(":"); dosya({tur:"mail",id:+k[0],i:+k[1],ad:a.dataset.ad}); },true);
 })();
