@@ -241,6 +241,7 @@ Kurallar:
 - Teklif metninde bilgi yoksa (ör. sertifika, menteşe tipi teklifte hiç yazmıyor) aykırılık kesin değildir: yaz ama emin=false ve «kontrol» doldur. Yalnız belge/evrak, prosedür, numune takvimi, fiyat pazarlığı ve ödeme talepleri aykırılık yapılmaz.
 - Aykırılık bütün pozlarda geçerliyse kapsam "proje", pozlar []. Yalnız bazı pozlardaysa kapsam "poz" ve pozlar listesinde teklifteki poz adları AYNEN. Aynı konuyu tek maddede topla; poz grupları farklı değer istiyorsa ayrı madde yap.
 - İskonto, çarpan, maliyet, tedarik sıkıntısı ve iç notlarımızı ASLA yazma.
+- Metinde «teklifte belirtilmemiş», «ne mentionne pas», «does not state» gibi ifade yazma; sunduğumuzu yaz («sans …», «without …», «non compris»). fr/en/de metinlerinde Türkçe kelime ve Arbor iç kodu (KKK, DKD) yazma: KKK = bois abouté / finger-jointed timber / keilgezinkt; DKD = plis extérieurs massifs / solid outer laminations / massive Decklamellen; Çam = pin / pine / Kiefer.
 - MEVCUT MADDELER kullanıcı tarafından kararlaştırılmıştır: aynı konuyu yeniden yazma (durumu «cikarildi» olanlar dahil). Teklif artık talebi karşıladığı ya da talep değiştiği için geçerliliğini yitiren mevcut maddenin id'sini «gecersiz»e nedeniyle yaz.
 - ${AYK_DIL}
 
