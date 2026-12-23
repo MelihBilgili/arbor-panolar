@@ -62,14 +62,14 @@ async function kaynaklar(yd: number, tid: number) {
   // teklif
   const t = (await db(`soum_teklif?id=eq.${tid}&select=id,ref,proje,firma,dil,tarih,revize,net_montaj_haric,para_birimi,iskonto,pdf_yolu,poz_adet,urun_adet,m2,agac`))?.[0];
   if (!t) throw new Error("Teklif #" + tid + " yok");
-  /* TASLAK-FIYAT-PDF (23.12.2026, Melih «a»): mailde fiyat yalnız eklenecek PDF'in toplamından. Montajı biz yapmıyorsak ve montajsız (SansPose) PDF varsa ekte o gider */
+  /* TASLAK-FIYAT-PDF (23.12.2026, Melih «a»): mailde fiyat yalnız eklenecek PDF'in toplamından. Montajı biz yapmıyorsak ve montajsız (SansPose) PDF varsa tutar ondan okunur */
   let tx = "", pdfAd = "";
   const oku = async (y: string) => { const r = await fetch(`${URL}/storage/v1/object/soum-teklif/${y}`, { headers: AH }); if (!r.ok) { await r.body?.cancel(); return ""; } return await pdfMetin(new Uint8Array(await r.arrayBuffer())); };
   let tx2 = "", ad2 = "";
   if (t.pdf_yolu && /_Pose_/.test(t.pdf_yolu)) {
     const sp = t.pdf_yolu.replace("_Pose_", "_SansPose_"), x = await oku(sp);
     if (x) { const mb = (await db(`tk_proje_deger?yd_satir_id=in.(${IN})&aktif=is.true&alan=eq.pn_montbiz&select=deger&order=id.desc&limit=1`).catch(() => []))?.[0]?.deger;
-      if (/^\s*hayır/i.test(String(mb || ""))) { await db(`soum_teklif?id=eq.${t.id}`, { method: "PATCH", body: JSON.stringify({ pdf_yolu: sp }) }); t.pdf_yolu = sp; }
+      if (/^\s*hayır/i.test(String(mb || ""))) t.pdf_yolu = sp; /* yalnız okuma; kayda yazılmaz */
       else { tx2 = x; ad2 = sp.split("/").pop()!.replace(/^\d+_/, ""); } }
   }
   if (t.pdf_yolu) { pdfAd = String(t.pdf_yolu).split("/").pop()!.replace(/^\d+_/, ""); tx = await oku(t.pdf_yolu); }
