@@ -248,7 +248,7 @@ Kurallar:
 - ${AYK_DIL}
 
 Çalışma sırası (AYK-TARAMA): önce «tarama»yı doldur — müşterinin bütün taleplerini tek tek (gereksinim listesinin HER satırı, alıntılı değerler, revizyon notları, mailler, toplantılar) teklifteki karşılığıyla kıyasla; hiçbirini atlama. Sayı ve sınıfları tek tek karşılaştır (AEV, Uw, Ug, Rw+Ctr, Sw, TL, P2A/P5A, lamine/monolitik), camı her poz grubu için ayrı denetle; teklif_bilgileri ile poz_gruplari farklıysa poz_gruplari esastır. «musteriye_notlar»daki «… yapmıyoruz/sunmuyoruz» satırı, kaynakta istenen bir şeye aitse aykırılıktır. Sonra «tarama»da sonucu "aykiri" ya da "belirsiz" olan her satır için maddeler'e tam bir madde yaz (bütün diller, kaynak ve alıntı dolu).
-Yalnız şu JSON'u döndür: {"tarama":[{"istek":"<≤12 kelime>","sunulan":"<≤12 kelime>","sonuc":"uyuyor"|"aykiri"|"belirsiz"}],"maddeler":[${AYK_SEMA}],"gecersiz":[{"id":"…","neden":"<Türkçe>"}]}. Aykırılık yoksa maddeler [].
+JSON metin değerlerinin içinde çift tırnak (") ve satır sonu kullanma; alıntıdaki çift tırnağı « » yap. Yalnız şu JSON'u döndür: {"tarama":[{"istek":"<≤12 kelime>","sunulan":"<≤12 kelime>","sonuc":"uyuyor"|"aykiri"|"belirsiz"}],"maddeler":[${AYK_SEMA}],"gecersiz":[{"id":"…","neden":"<Türkçe>"}]}. Aykırılık yoksa maddeler [].
 
 ## MEVCUT MADDELER
 ${kes(JSON.stringify(M), 15000)}
@@ -257,7 +257,8 @@ ${kes(JSON.stringify(M), 15000)}
 ${kes(JSON.stringify(b.teklif), 45000)}
 
 ${kes(K.metin, 110000)}`;
-  const o = await claude(p, 20000);
+  /* bozuk JSON'da bir kez daha denenir */
+  const o = await claude(p, 20000).catch((e) => { if (!/JSON/.test(String(e))) throw e; console.warn("aykirilik yeniden", String(e)); return claude(p + "\n\nÖNEMLİ: önceki yanıt geçersiz JSON'du; metin değerlerinin içinde çift tırnak kullanma.", 20000); });
   /* AYK-BOS-MADDE: modelin kendisinin «aykırılık yok» dediği madde forma gitmez */
   const bos = (m: any) => /aykırılık\s+(yok|değil)|maddeyi\s+çıkar/i.test(String(m?.kontrol || ""));
   return { maddeler: Array.isArray(o.maddeler) ? o.maddeler.filter((m: any) => m && (m.fr || m.en) && m.alinti && !bos(m)) : [], tarama: Array.isArray(o.tarama) ? o.tarama : [], gecersiz: Array.isArray(o.gecersiz) ? o.gecersiz : [], at: new Date().toISOString() };
