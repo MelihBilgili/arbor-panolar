@@ -479,7 +479,7 @@ async function loadGiris(){
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
-    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-trm" class="gr-onc gr-cfo" disabled>Termin Onayı Ver</button><!-- GIRIS-TERMIN-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --><button id="gr-sar" class="gr-onc gr-cfo" disabled>Sel-Arb Revize Onayı Ver</button><!-- GIRIS-SELARB-REVIZE --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
+    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-trm" class="gr-onc gr-cfo" disabled>Termin Onayı Ver</button><!-- GIRIS-TERMIN-ONAY --><button id="gr-mnt" class="gr-onc gr-cfo" disabled>Montaj Onayı Ver</button><!-- GIRIS-MONTAJ-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --><button id="gr-sar" class="gr-onc gr-cfo" disabled>Sel-Arb Revize Onayı Ver</button><!-- GIRIS-SELARB-REVIZE --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
     <div id="gr-my"></div><!-- MY-FAALIYET / MY-ACIL-GUNDEM-UST: Acil yüklemeler MB gündemin hemen üstünde -->
     <div id="gr-gecmis"></div><!-- GIRIS-GECMIS-HAZIRSIZ -->
     <div id="gr-sahsi"></div><!-- GIRIS-SAHSI-TAKIP -->
@@ -494,7 +494,7 @@ async function loadGiris(){
     <div id="gr-not" style="margin-top:16px"></div><!-- GIRIS-NOT -->
   </div>`;
   const kor=f=>Promise.resolve().then(f).catch(e=>{ try{ console.warn("Giriş:",e); }catch(_){} });
-  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grTrm),kor(grObNot),kor(grSaRev),kor(grGundem),kor(grGecmisHazirsiz),kor(grSahsiTakip) /* GIRIS-SAHSI-TAKIP */,kor(grAgBlok),/* GIRIS-OTO-KALDIR (18.12.2026, Melih): otomasyon isabet grafiği Giriş'ten çıkarıldı; grOtoIsabet çağrılmaz */kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
+  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grTrm),kor(grMnt),kor(grObNot),kor(grSaRev),kor(grGundem),kor(grGecmisHazirsiz),kor(grSahsiTakip) /* GIRIS-SAHSI-TAKIP */,kor(grAgBlok),/* GIRIS-OTO-KALDIR (18.12.2026, Melih): otomasyon isabet grafiği Giriş'ten çıkarıldı; grOtoIsabet çağrılmaz */kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
 }
 /* OTO-ISABET-GRAFIK (14.12.2026, Melih): Giriş'te mevcut grafiklerin üstünde teklif + etüt otomasyonu günlük isabet grafiği (07.12.2026'dan) —
    isabet = Claude değerinin düzeltilmeden kabul oranı. Kaynak rpc oto_isabet_seri (tablo oto_isabet_gun, pg_cron oto-isabet-gun 23:55). */
@@ -1272,6 +1272,43 @@ async function grTrm(){
       const {data,error}=await sb.functions.invoke("soum-termin-onay",{body:{islem:"karar",id,karar:bt.dataset.k,hafta}});
       if(error||!data||!data.ok){ D.textContent="KAYDEDİLEMEDİ: "+((data&&data.hata)||(error&&error.message)||""); R.querySelectorAll("button,input").forEach(x=>x.disabled=false); return; }
       D.textContent=(bt.dataset.k==="onaylandi"?"Onaylandı":"Süre belirlendi: "+hafta+" hafta")+(/^ok/.test(data.mail||"")?" · bilgi maili gönderildi":" · mail: "+(data.mail||"?"));
+      L=L.filter(o=>o.id!==id); if(!L.length) setTimeout(kapat,1500); });
+  };
+}
+/* GIRIS-MONTAJ-ONAY (23.12.2026, Melih): Teklif Hazırlama'da elle yazılan montaj birim fiyatı talepleri (soum_montaj_onay durum='bekliyor'; edge soum-montaj-onay).
+   «Termin Onayı Ver» ile aynı biçim: "Talep Edilen Fiyatı Onayla" / "Başka Fiyat Belirle" (varsayılan: tablodaki fiyat). */
+async function grMnt(){
+  const b=grEl("gr-mnt"); if(!b) return;
+  const {data,error}=await sb.from("soum_montaj_onay").select("*").eq("durum","bekliyor").order("id");
+  let L=error?[]:(data||[]);
+  b.disabled=!L.length; b.classList.toggle("gr-onc-var",L.length>0);
+  b.textContent="Montaj Onayı Ver"+(L.length>1?" ("+L.length+")":"");
+  b.title=L.length?(L.length+" montaj fiyatı talebi onay bekliyor"):"Onay bekleyen montaj fiyatı talebi yok";
+  b.onclick=()=>{ if(!L.length) return;
+    const es=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+    const bf=v=>v==null?"–":String(+(+v).toFixed(2)).replace(".",",")+" €/m²", tl=(v,pb)=>v==null?"–":(+v).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})+(pb==="GBP"?" £":" €");
+    let p=document.getElementById("isoPop"); if(p) p.remove();
+    p=document.createElement("div"); p.id="isoPop"; const satir=(a,c)=>'<tr><td class="isoL">'+a+'</td><td>'+c+'</td></tr>';
+    p.innerHTML='<div class="cfoK"><div class="cfoH"><b>Montaj Fiyatı Onayı</b><button class="cfoX" title="Kapat">✕</button></div>'
+      +L.map(o=>'<div class="cfoR" data-id="'+o.id+'"><table class="isoA">'
+        +satir("Proje",es(o.proje||"–")+(o.ref?' · Ref '+es(o.ref):''))+satir("Müşteri",es(o.firma||"–")+(o.ilgili?' · '+es(o.ilgili):''))
+        +satir("Talep eden",es(o.kisi_ad||o.kisi_kod||"–")+' · '+new Date(o.created_at).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"}))
+        +satir(o.onceki_teklif?"Önceki teklifteki fiyat":"Tablodaki fiyat",bf(o.tablo_birim)+' · '+tl(o.tutar_tablo,o.para_birimi))
+        +satir("Talep edilen fiyat",'<b class="isoK">'+bf(o.talep)+'</b> · '+tl(o.tutar_talep,o.para_birimi)+(o.tablo_birim>0?' ('+(o.talep>=o.tablo_birim?"+":"−")+'%'+String(Math.round(Math.abs(o.talep/o.tablo_birim-1)*1000)/10).replace(".",",")+')':''))
+        +satir("Miktar",es([o.bolge,o.adet?o.adet+" adet":"",o.m2!=null?(+o.m2).toLocaleString("tr-TR")+" m²":"",o.farklar].filter(Boolean).join(" · ")||"–"))
+        +satir("Açıklama",'<span style="white-space:pre-wrap">'+es(o.aciklama||"–")+'</span>')+'</table>'
+        +'<div class="cfoB"><button data-k="onaylandi">Talep Edilen Fiyatı Onayla</button><button data-k="yeniac">Başka Fiyat Belirle</button>'
+        +'<span class="isoY" style="display:none"><input class="isoI" inputmode="decimal" placeholder="€/m²" value="'+es(o.tablo_birim==null?"":String(o.tablo_birim).replace(".",","))+'"> €/m² <button data-k="yeni">Kaydet</button></span><span class="cfoS"></span></div></div>').join("")+'</div>';
+    document.body.appendChild(p);
+    const kapat=()=>{ p.remove(); grMnt(); };
+    p.addEventListener("click",async e=>{ if(e.target===p||e.target.closest(".cfoX")) return kapat();
+      const bt=e.target.closest("button[data-k]"); if(!bt) return; const R=bt.closest(".cfoR"), id=+R.dataset.id, D=R.querySelector(".cfoS");
+      if(bt.dataset.k==="yeniac"){ const y=R.querySelector(".isoY"); y.style.display=""; const i=y.querySelector(".isoI"); i.focus(); i.select(); return; }
+      let birim=null; if(bt.dataset.k==="yeni"){ birim=+String(R.querySelector(".isoI").value).trim().replace(",","."); if(!(birim>0&&birim<=2000)){ D.textContent="Geçerli bir fiyat giriniz (€/m², ör. 175)."; return; } birim=Math.round(birim*100)/100; }
+      R.querySelectorAll("button,input").forEach(x=>x.disabled=true); D.textContent="Kaydediliyor…";
+      const {data,error}=await sb.functions.invoke("soum-montaj-onay",{body:{islem:"karar",id,karar:bt.dataset.k,birim}});
+      if(error||!data||!data.ok){ D.textContent="KAYDEDİLEMEDİ: "+((data&&data.hata)||(error&&error.message)||""); R.querySelectorAll("button,input").forEach(x=>x.disabled=false); return; }
+      D.textContent=(bt.dataset.k==="onaylandi"?"Onaylandı":"Fiyat belirlendi: "+bf(birim))+(/^ok/.test(data.mail||"")?" · bilgi maili gönderildi":" · mail: "+(data.mail||"?"));
       L=L.filter(o=>o.id!==id); if(!L.length) setTimeout(kapat,1500); });
   };
 }
