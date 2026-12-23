@@ -3,6 +3,8 @@
 // TASLAK-FIYAT-PDF (23.12.2026, Melih «a»): taslaktaki fiyat ekteki PDF'in toplamından; PDF yoksa yer tutucu.
 // islem: hazirla (taslak_id; arka planda: cevaplı mail önerisi + değerlendirme → yazisma_taslak)
 //        kontrol (yd, teklif_id, html, taslak_id?; gönderilecek metinle değerlendirme → yazisma_teklif_degerlendirme)
+//        aykirilik (yd, teklif, mevcut; Teklif Hazırlama formundaki hâliyle müşteri talebi ↔ teklif aykırılıkları) — SOUM-261223-AYKIRI
+//        aykirilik_cevir (madde; düzeltilen aykırılık notunun eksik dilleri)
 //        anladim (id, kisi; kullanıcı okudu → musteri-yazisma gonder bunu şart koşar)
 // Kaynaklar: projenin bütün revizyon satırları — tk_yazisma mailleri, tk_musteri_dosya metin/özet, tk_musteri_gereksinim,
 // tk_proje_deger (alıntılı), tk_revizyon_not, YD notları; teklif = soum_teklif PDF metni (soum-teklif kovası).
@@ -59,6 +61,13 @@ async function kaynaklar(yd: number, tid: number) {
     B.push(`## MÜŞTERİ BELGELERİNDEN ALINAN TEKLİF DEĞERLERİ (alıntılı)\n${vt}`); }
   const R = await db(`tk_revizyon_not?yd_satir_id=eq.${yd}&aktif=is.true&select=konu,notu,etki,kaynak_tur,kaynak_tarih,alinti&order=sira.asc`).catch(() => []) || [];
   if (R.length) B.push(`## REVİZYON NOTLARI (müşterinin revizyon istekleri)\n` + R.map((r: any, i: number) => `${i + 1}. ${r.konu}: ${r.notu} → etkisi: ${r.etki || "-"} (${r.kaynak_tur} ${r.kaynak_tarih || ""}${r.alinti ? ` «${kes(r.alinti, 200)}»` : ""})`).join("\n"));
+  if (!tid) { /* SOUM-261223-AYKIRI: teklif formdan gelir; toplantı tutanakları ve dökümleri de okunur */
+    const TU = await db(`toplanti_tutanak?satir_id=in.(${IN})&select=tarih,baslik,konu,konular,kararlar,aksiyonlar&order=tarih.desc&limit=6`).catch(() => []) || [];
+    if (TU.length) B.splice(1, 0, `## TOPLANTI TUTANAKLARI (en yeni önce)\n` + TU.map((x: any) => `### Toplantı ${x.tarih} — ${x.baslik || ""}\n${kes(JSON.stringify({ konu: x.konu, konular: x.konular, kararlar: x.kararlar, aksiyonlar: x.aksiyonlar }), 9000)}`).join("\n"));
+    const TR = await db(`tutanak_transkript?satir_id=in.(${IN})&metin=not.is.null&select=toplanti_tarihi,metin&order=toplanti_tarihi.desc&limit=2`).catch(() => []) || [];
+    if (TR.length) B.push(`## TOPLANTI DÖKÜMLERİ (kim söyledi dikkat: yalnız müşterinin talepleri)\n` + TR.map((x: any) => `### ${x.toplanti_tarihi}\n${kes(String(x.metin), 20000)}`).join("\n"));
+    return { row, teklif: null, metin: B.join("\n\n"), teklifMetin: "", pdfVar: false };
+  }
   // teklif
   const t = (await db(`soum_teklif?id=eq.${tid}&select=id,ref,proje,firma,dil,tarih,revize,net_montaj_haric,para_birimi,iskonto,pdf_yolu,poz_adet,urun_adet,m2,agac`))?.[0];
   if (!t) throw new Error("Teklif #" + tid + " yok");
@@ -218,6 +227,43 @@ ${K.teklifMetin}`;
   return { id: ins.id, sonuc, eksik, hash: h, yeni: true };
 }
 
+/* SOUM-261223-AYKIRI (23.12.2026, Melih): müşteri talebi ile teklif arasındaki aykırılıklar — projenin tamamı ya da belli pozlar; teklifte «Écarts / Deviations» kutusu ve Notes sütununda koyu özellik */
+const AYK_DIL = `Metin biçimi: fr «Vous avez demandé … ; notre offre prévoit …», en «You requested …; our offer includes …», de «Sie haben … angefragt; unser Angebot sieht … vor», tr «Siz … istediniz; biz … sunduk». Tek cümle, en çok 35 kelime, kibar ve olgusal; özür, gerekçe uydurma ve vaat yok. Metnin içine poz adı ya da «şu pozlarda» YAZMA (form poz adlarını kendisi ekler). «ozellik» = teklifte sunulan özelliğin adı ve değeri, en çok 8 kelime (ör. fr «Vitrage 44.2 (P2A)», en «44.2 (P2A) glazing»).`;
+const AYK_SEMA = `{"kapsam":"proje"|"poz","pozlar":["<teklifteki poz adı aynen>"],"konu":"<Türkçe 2-4 kelime>","tr":"…","fr":"…","en":"…","de":"…","ozellik":{"tr":"…","fr":"…","en":"…","de":"…"},"kaynak":"<mail #id tarih | dosya adı s.N | toplantı tarihi>","alinti":"<kaynaktaki cümle aynen, ≤200 karakter>","emin":true|false,"kontrol":"<emin false ise Türkçe: hazırlayan neyi kontrol etmeli>"}`;
+async function aykirilik(b: any) {
+  const yd = +b.yd; if (!yd || !b.teklif) throw new Error("yd/teklif eksik");
+  const K = await kaynaklar(yd, 0), M = Array.isArray(b.mevcut) ? b.mevcut.slice(0, 60) : [];
+  const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi verecek. Müşterinin proje dosyalarında, yazışmalarında ve toplantılarda dile getirdiği taleplerle TEKLİF arasındaki AYKIRILIKLARI bul: müşterinin açıkça istediği ama teklifte farklı, eksik ya da hiç bulunmayan özellikler. Bu metinler müşteriye giden teklifte aynen yayımlanır.
+Kurallar:
+- Yalnız kaynakta açıkça istenen ve teklifle gerçekten uyuşmayan hususları yaz; her biri için kaynak ve alıntı zorunlu. Kaynakta dayanağı olmayan aykırılık yazma.
+- Teklif talebi karşılıyor ya da daha iyisini sunuyorsa (ör. istenen Uw ≤ 1,3, teklif 1,2) aykırılık DEĞİLDİR.
+- Müşteri bir talebini sonradan değiştirdiyse ya da vazgeçtiyse EN SON hâli esastır. Arbor'un önerisini müşteri yazılı olarak kabul ettiyse aykırılık değildir.
+- Teklif metninde bilgi yoksa (ör. sertifika, menteşe tipi teklifte hiç yazmıyor) aykırılık kesin değildir: yaz ama emin=false ve «kontrol» doldur. Yalnız belge/evrak, prosedür, numune takvimi, fiyat pazarlığı ve ödeme talepleri aykırılık yapılmaz.
+- Aykırılık bütün pozlarda geçerliyse kapsam "proje", pozlar []. Yalnız bazı pozlardaysa kapsam "poz" ve pozlar listesinde teklifteki poz adları AYNEN. Aynı konuyu tek maddede topla; poz grupları farklı değer istiyorsa ayrı madde yap.
+- İskonto, çarpan, maliyet, tedarik sıkıntısı ve iç notlarımızı ASLA yazma.
+- MEVCUT MADDELER kullanıcı tarafından kararlaştırılmıştır: aynı konuyu yeniden yazma (durumu «cikarildi» olanlar dahil). Teklif artık talebi karşıladığı ya da talep değiştiği için geçerliliğini yitiren mevcut maddenin id'sini «gecersiz»e nedeniyle yaz.
+- ${AYK_DIL}
+
+Yalnız şu JSON'u döndür: {"maddeler":[${AYK_SEMA}],"gecersiz":[{"id":"…","neden":"<Türkçe>"}]}. Aykırılık yoksa maddeler [].
+
+## MEVCUT MADDELER
+${kes(JSON.stringify(M), 15000)}
+
+## ARBOR TEKLİFİ (formdaki hâli)
+${kes(JSON.stringify(b.teklif), 45000)}
+
+${kes(K.metin, 110000)}`;
+  const o = await claude(p, 12000);
+  return { maddeler: Array.isArray(o.maddeler) ? o.maddeler : [], gecersiz: Array.isArray(o.gecersiz) ? o.gecersiz : [], at: new Date().toISOString() };
+}
+async function aykirilikCevir(b: any) {
+  const p = `Arbor (ahşap pencere üreticisi) teklifindeki aykırılık notu kullanıcı tarafından düzeltildi. Dolu dillerdeki metni esas al, anlamı değiştirmeden ve ekleme yapmadan bütün dilleri doldur; dolu alanları AYNEN koru. ${AYK_DIL}
+Yalnız şu JSON'u döndür: {"tr":"…","fr":"…","en":"…","de":"…","ozellik":{"tr":"…","fr":"…","en":"…","de":"…"}} (ozellik verilmemişse bütün dillerde "").
+
+${kes(JSON.stringify(b.madde || {}), 6000)}`;
+  return await claude(p, 2500);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -232,6 +278,8 @@ Deno.serve(async (req) => {
     if (b.islem === "hazirla_mail") { if (kim !== "sistem") return j({ error: "yetkisiz" }, 401); const id = +b.taslak_id;
       // @ts-ignore EdgeRuntime
       EdgeRuntime.waitUntil(hazirlaMail(id)); return j({ ok: true, basladi: true }); }
+    if (b.islem === "aykirilik") return j(await aykirilik(b));
+    if (b.islem === "aykirilik_cevir") return j(await aykirilikCevir(b));
     if (b.islem === "kontrol") return j(await kontrol(b, kim));
     if (b.islem === "anladim") {
       const id = +b.id; if (!id) return j({ error: "id" }, 400);
