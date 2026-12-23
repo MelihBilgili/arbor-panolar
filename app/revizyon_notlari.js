@@ -121,16 +121,18 @@
   /* ---- Teklif Hazırlama entegrasyonu: bant düğmesi, kilit, pembe ---- */
   var SOUM=null;
   function soumYd(){ try{ return ydId(); }catch(e){ return null; } }
+  /* SOUM-261223-REVNOT-KAYNAK: «Anladım»dan sonra onaylanan notlar «Revizyon notu» kutusuna eklenir */
+  function notEk(){ if(SOUM&&!SOUM.kilit&&!SOUM.bek&&SOUM.notlar&&window.SOUM_REVNOT_EK) try{ SOUM_REVNOT_EK(SOUM.yd,SOUM.notlar); }catch(e){} }
   function kilitli(){ return !!(SOUM&&SOUM.kilit); }
   function uyar(){ {  var t=document.getElementById("rn-toast"); if(!t){ t=document.createElement("div"); t.id="rn-toast"; t.style.cssText="position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:30020;background:#d63031;color:#fff;padding:8px 14px;border-radius:8px;font:600 13px 'Segoe UI',sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.25)"; document.body.appendChild(t); } t.textContent="Önce 📌 Revizyon notlarını onaylayıp/düzeltip «Anladım»a basın; form değerleri kilitli."; clearTimeout(t.__z); t.style.display=""; t.__z=setTimeout(function(){ t.style.display="none"; },3500); } }
   async function soumDurum(zorla){ var y=soumYd(), b=document.getElementById("bantRevNot");
     if(!y){ SOUM=null; if(b) b.hidden=true; document.body.classList.remove("rnkilit"); return; }
-    if(!zorla&&SOUM&&SOUM.yd===y&&Date.now()-SOUM.t<20000) return;
+    notEk(); if(!zorla&&SOUM&&SOUM.yd===y&&Date.now()-SOUM.t<20000) return;
     var L=null; try{ L=await rpc("tk_revnot_liste",{p_yd:+y}); }catch(e){ return; } if(soumYd()!==y) return;
     var s=(L||[])[0]; var ilk=!SOUM||SOUM.yd!==y;
     if(!s){ SOUM={yd:y,t:Date.now(),kilit:false}; if(b) b.hidden=true; document.body.classList.remove("rnkilit"); return; }
     var N=s.notlar||[], bek=N.filter(function(n){return n.durum==="bekliyor";}).length;
-    SOUM={yd:y,t:Date.now(),kilit:!s.anladim,bek:bek};
+    SOUM={yd:y,t:Date.now(),kilit:!s.anladim,bek:bek,notlar:N}; notEk();
     if(b){ b.hidden=false; b.className=bek?"kir":(s.anladim?"tam":"sar");
       b.textContent="📌 Revizyon notları"+(bek?" ("+bek+" bekliyor)":(s.anladim?" ✓":" — Anladım bekleniyor"));
       b.title=bek?"Revizyon notları onaylanmadı/düzeltilmedi; form değerleri kilitli":(s.anladim?"Revizyon notları onaylandı · Anladım: "+(s.anladim.kisi||""):"Notlar tamam; «Anladım»a basılınca form açılır"); }
