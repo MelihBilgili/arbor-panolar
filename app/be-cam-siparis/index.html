@@ -96,12 +96,17 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
 <div class="wrap">
   <div class="blk b1"><h2>Yeni Sipariş Talebi</h2>
     <div class="frm">
-      <div class="f wide"><label for="cam">Cam (Cam Listesi)</label><input id="cam" list="camdl" autocomplete="off" placeholder="Kombinasyon ya da stok kodu yazınız…"><datalist id="camdl"></datalist><div id="camb" class="camb"></div></div>
+      <!-- CAM-SIPARIS-TAMIR (23.12.2026, CTP; Melih «a»): yeni cam alınmadan mevcut cama yaptırılan iş; model/Pencad kıyası yapılmaz, fiyat dayanağı tedarikçi teklifi -->
+      <div class="f wide" id="turf" style="display:flex;gap:20px;font-size:13.5px"><label style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;margin:0"><input type="radio" name="tur" value="cam" checked style="width:auto"> Cam siparişi</label><label style="display:inline-flex;align-items:center;gap:6px;font-size:13.5px;margin:0"><input type="radio" name="tur" value="islem" style="width:auto"> İşçilik / tamir (menfez deliği, rötuş)</label></div>
+      <div class="f wide"><label for="cam" id="camL">Cam (Cam Listesi)</label><input id="cam" list="camdl" autocomplete="off" placeholder="Kombinasyon ya da stok kodu yazınız…"><datalist id="camdl"></datalist><div id="camb" class="camb"></div></div>
+      <div class="f wide tmr" hidden><label for="isl">Yapılacak işlem</label><input id="isl" list="isldl" autocomplete="off" placeholder="Örn. menfez deliği açılması"><datalist id="isldl"><option value="Menfez deliği açılması"></option><option value="Rötuş"></option></datalist></div>
+      <div class="f tmr" hidden><label for="sipno">Sipariş no</label><input id="sipno" autocomplete="off" placeholder="CAM-SIP-…"></div>
+      <div class="f tmr" hidden><label for="tkf">Tedarikçi teklifi (no / tarih)</label><input id="tkf" autocomplete="off"></div>
       <div class="f"><label for="ted">Tedarikçi</label><input id="ted" list="teddl" autocomplete="off"><datalist id="teddl"></datalist></div>
       <div class="f"><label for="prj">Proje</label><input id="prj" autocomplete="off"></div>
       <div class="f s"><label for="adet">Adet</label><input id="adet" type="text" inputmode="numeric"></div>
-      <div class="f s"><label for="m2">Metraj (m²)</label><input id="m2" type="text" inputmode="decimal"></div>
-      <div class="f s"><label for="bf">Birim alış fiyatı (€/m²)</label><input id="bf" type="text" inputmode="decimal"></div>
+      <div class="f s" id="m2f"><label for="m2">Metraj (m²)</label><input id="m2" type="text" inputmode="decimal"></div>
+      <div class="f s"><label for="bf" id="bfL">Birim alış fiyatı (€/m²)</label><input id="bf" type="text" inputmode="decimal"></div>
       <div class="f s"><label>Toplam (€)</label><div id="top" class="ro">–</div></div>
       <div class="f wide"><label for="acik">Açıklama</label><textarea id="acik" rows="2"></textarea></div>
     </div>
@@ -304,14 +309,18 @@ function isle(w,x,adet,m2){ const d=w.document, $w=id=>d.getElementById(id), n=v
   { const pn=String(x.kombinasyon||"").split("|||")[0].split("/").filter((t,i)=>i%2===0), si=pn.findIndex(t=>/satin|kumlu|buzlu/i.test(t)); w.__KENDI_SATI=si>=0?si:null; }
   w.calc(); if(bos&&w._OZEL) return false; return true; }
 
+/* CAM-SIPARIS-TAMIR (23.12.2026) */
+const TMR=()=>{ const r=document.querySelector('input[name="tur"]:checked'); return !!r&&r.value==="islem"; };
+function turDegis(){ const t=TMR(); document.querySelectorAll(".tmr").forEach(e=>e.hidden=!t); $("m2f").hidden=t; $("bfL").textContent=t?"Adet başına işlem fiyatı (€)":"Birim alış fiyatı (€/m²)"; $("camL").textContent=t?"İşlem yapılacak mevcut cam (Cam Listesi)":"Cam (Cam Listesi)"; msg(""); topla(); if(t){ clearTimeout(_tm); _no++; kiyasCiz(); } else { MOD=null; if(SEC) hesapla(); else kiyasCiz(); } }
 function camBul(){ const v=String($("cam").value||"").trim(); return LST.find(x=>x._et===v)||null; }
 async function camSec(){ const x=camBul(); if(x===SEC) return; SEC=x; PEN=null; MOD=null;
   if(!x){ $("camb").innerHTML=""; kiyasCiz(); return; }
   const v=(a,d)=>a==null||a===""?"–":f2(+a,d);
   $("camb").innerHTML='Ug '+v(x.ug,1)+' · Tlg '+v(x.tl,2)+' · Sfg '+v(x.sf,2)+' · Rw+Ctr '+v(x.rw_ctr,0)+' dB'+(x.stok_kodu?' · stok '+esc(x.stok_kodu):'');
+  if(TMR()){ kiyasCiz(); return; }
   if(x.stok_kodu){ try{ const {data}=await sb.from("pencad_cam").select("stok_kodu,maliyet,satis,liste_tarih").eq("stok_kodu",x.stok_kodu).maybeSingle(); if(SEC===x) PEN=data||null; }catch(e){} }
   hesapla(); }
-function hesapla(){ clearTimeout(_tm); _tm=setTimeout(hesapla0,400); }
+function hesapla(){ if(TMR()) return; clearTimeout(_tm); _tm=setTimeout(hesapla0,400); }
 async function hesapla0(){
   const x=SEC, no=++_no; topla();
   if(!x){ MOD=null; kiyasCiz(); return; }
@@ -330,7 +339,7 @@ async function hesapla0(){
   }catch(e){ MOD={hata:"Model hesabı yapılamadı ("+e.message+")."}; }
   if(no===_no) kiyasCiz();
 }
-function topla(){ const m2=num($("m2").value), bf=num($("bf").value); $("top").textContent=m2>0&&bf>0?f2(m2*bf)+" €":"–"; dugme(); }
+function topla(){ const m2=num($(TMR()?"adet":"m2").value), bf=num($("bf").value); $("top").textContent=m2>0&&bf>0?f2(m2*bf)+" €":"–"; dugme(); }
 /* CAM-KIYAS-PENCAD (21.12.2026, Melih): model fiyatı yoksa fark Pencad maliyetine (yoksa Cam Listesi alışına) göre */
 function kiyasRef(){ if(MOD&&MOD.alis>0) return {v:MOD.alis,ad:""}; if(PEN&&+PEN.maliyet>0) return {v:+PEN.maliyet,ad:"Pencad maliyetine göre"}; if(SEC&&+SEC.alis_eur>0) return {v:+SEC.alis_eur,ad:"Cam Listesi alışına göre"}; return null; }
 function farkY(){ const bf=num($("bf").value), r=kiyasRef(); return r&&bf>0?(bf-r.v)/r.v*100:null; }
@@ -338,6 +347,7 @@ const farkSinif=f=>f==null?"":f<=5?"fok":f<=15?"forta":"fkotu";
 function hesapKisa(h){ return String(h||"").replace(/\s*×\s*[\d,]+\s*=\s*birim\s*[\d.,]+\s*€\/m²\.?$/,"."); }
 function kiyasCiz(){
   const k=$("kiyas"), x=SEC;
+  if(TMR()){ k.innerHTML='<div class="muted">İşçilik / tamir talebinde model fiyatı kıyaslanmaz; onayda tedarikçi teklifi esas alınır.</div>'; dugme(); return; }
   if(!x){ k.innerHTML='<div class="muted">Cam seçilince model fiyatı hesaplanır.</div>'; dugme(); return; }
   if(MOD&&MOD.hata){ k.innerHTML='<div class="err">'+esc(MOD.hata)+' Talep yine de gönderilebilir; onayda fark Pencad maliyetine göre hesaplanır.</div>'; dugme(); return; }
   if(!MOD){ k.innerHTML='<div class="muted">Model fiyatı hesaplanıyor…</div>'; dugme(); return; }
@@ -354,9 +364,18 @@ function kiyasCiz(){
   if(MOD.yakin&&MOD.yakin.length) h+='<div class="kn"><b>Yakın teklifler</b><br>'+MOD.yakin.map(esc).join("<br>")+'</div>';
   k.innerHTML=h; dugme();
 }
-function dugme(){ const ok=!!SEC&&String($("ted").value).trim()&&num($("m2").value)>0&&num($("bf").value)>0&&!(SEC&&!MOD); $("gonder").disabled=!ok; }
+function dugme(){ if(TMR()){ $("gonder").disabled=!(SEC&&["ted","isl","tkf"].every(i=>String($(i).value).trim())&&num($("adet").value)>0&&num($("bf").value)>0); return; } const ok=!!SEC&&String($("ted").value).trim()&&num($("m2").value)>0&&num($("bf").value)>0&&!(SEC&&!MOD); $("gonder").disabled=!ok; }
 function msg(t,c){ const m=$("msg"); m.textContent=t||""; m.className="msg"+(c?" "+c:""); }
+async function gonderTamir(){
+  const x=SEC, k=KISI(), adet=num($("adet").value), bf=num($("bf").value), s=i=>String($(i).value).trim(); if(!x||!(adet>0&&bf>0)||!s("isl")||!s("ted")||!s("tkf")) return msg("Cam, işlem, tedarikçi, teklif, adet ve fiyatı giriniz.","err");
+  $("gonder").disabled=true; msg("Gönderiliyor…");
+  const {error}=await sb.from("cam_siparis_onay").insert({tur:"islem",islem:s("isl"),siparis_no:s("sipno")||null,teklif_ref:s("tkf"),kisi_kod:k.kod,kisi_ad:k.ad,cam_id:x.id,stok_kodu:x.stok_kodu||null,komb:x.kombinasyon,tedarikci:s("ted"),proje:s("prj")||null,adet,birim_eur:bf,toplam_eur:Math.round(adet*bf*100)/100,aciklama:s("acik")||null});
+  if(error){ msg("Gönderilemedi: "+error.message,"err"); dugme(); return; }
+  ["cam","ted","prj","adet","m2","bf","acik","isl","sipno","tkf"].forEach(i=>$(i).value=""); $("camb").innerHTML=""; SEC=null; MOD=null; PEN=null; kiyasCiz(); topla();
+  msg("İşlem talebi Cenk Tolga Pınarbaşı onayına gönderildi. Karar bu formda görünür ve size mail gelir.","ok"); listele(); listeYukle();
+}
 async function gonder(){
+  if(TMR()) return gonderTamir();
   const x=SEC; if(!x) return; const k=KISI(), m2=num($("m2").value), bf=num($("bf").value), adet=num($("adet").value), f=farkY();
   if(!(m2>0&&bf>0)) return msg("Metraj ve birim fiyatı giriniz.","err");
   if(!String($("ted").value).trim()) return msg("Tedarikçiyi giriniz.","err");
@@ -378,13 +397,13 @@ async function gonder(){
 const DURUM={bekliyor:['Onay bekliyor','dbek'],onaylandi:['Onaylandı','dok'],reddedildi:['Onaylanmadı','dred'],iptal:['Geri çekildi','dipt']};
 async function listele(){
   const tb=document.querySelector("#tl tbody");
-  const {data,error}=await sb.from("cam_siparis_onay").select("id,created_at,komb,stok_kodu,tedarikci,proje,m2,adet,birim_eur,toplam_eur,model_alis,fark_yuzde,durum,karar_not,karar_kisi,karar_at").order("id",{ascending:false}).limit(300);
+  const {data,error}=await sb.from("cam_siparis_onay").select("id,created_at,tur,islem,siparis_no,komb,stok_kodu,tedarikci,proje,m2,adet,birim_eur,toplam_eur,model_alis,fark_yuzde,durum,karar_not,karar_kisi,karar_at").order("id",{ascending:false}).limit(300);
   if(error){ tb.innerHTML='<tr><td colspan="12" class="err">Okunamadı: '+esc(error.message)+'</td></tr>'; return; }
   if(!(data||[]).length){ tb.innerHTML='<tr><td colspan="12" class="muted">Henüz talep yok.</td></tr>'; return; }
   const KK={CTP:"Cenk Tolga Pınarbaşı",MB:"Melih Bilgili",BE:"Berat Erarslan"};
   tb.innerHTML=data.map(r=>{ const D=DURUM[r.durum]||[r.durum,""];
-    return '<tr><td class="nw">'+esc(trT(r.created_at))+'</td><td>'+esc(r.komb)+(r.stok_kodu?' <span class="muted">'+esc(r.stok_kodu)+'</span>':'')+'</td><td>'+esc(r.tedarikci)+'</td><td>'+esc(r.proje||'')+'</td>'
-      +'<td class="num">'+f2(r.m2)+'</td><td class="num">'+f2(r.birim_eur)+'</td><td class="num">'+f2(r.toplam_eur)+'</td><td class="num">'+f2(r.model_alis)+'</td>'
+    return '<tr><td class="nw">'+esc(trT(r.created_at))+'</td><td>'+esc(r.komb)+(r.stok_kodu?' <span class="muted">'+esc(r.stok_kodu)+'</span>':'')+(r.tur==="islem"?'<div><b>İşçilik / tamir:</b> '+esc(r.islem)+(r.siparis_no?' · '+esc(r.siparis_no):'')+'</div>':'')+'</td><td>'+esc(r.tedarikci)+'</td><td>'+esc(r.proje||'')+'</td>'
+      +'<td class="num">'+(r.tur==="islem"?f2(r.adet,0)+' adet':f2(r.m2))+'</td><td class="num">'+f2(r.birim_eur)+(r.tur==="islem"?' /adet':'')+'</td><td class="num">'+f2(r.toplam_eur)+'</td><td class="num">'+f2(r.model_alis)+'</td>'
       +'<td class="num '+farkSinif(r.fark_yuzde==null?null:+r.fark_yuzde)+'">'+(r.fark_yuzde==null?'–':(+r.fark_yuzde>0?'+':'')+f2(+r.fark_yuzde,1)+' %')+'</td>'
       +'<td><span class="dr '+D[1]+'">'+D[0]+'</span></td>'
       +'<td class="sm">'+(r.karar_at&&r.durum!=='bekliyor'&&r.durum!=='iptal'?esc((KK[r.karar_kisi]||r.karar_kisi||'')+' · '+trT(r.karar_at)):'')+(r.karar_not?'<div>'+esc(r.karar_not)+'</div>':'')+'</td>'
@@ -396,7 +415,7 @@ document.querySelector("#tl").addEventListener("click",async e=>{ const b=e.targ
 $("cam").addEventListener("input",camSec); $("cam").addEventListener("change",camSec);
 ["adet","m2"].forEach(i=>$(i).addEventListener("input",()=>{ topla(); hesapla(); }));
 $("bf").addEventListener("input",()=>{ topla(); kiyasCiz(); });
-$("ted").addEventListener("input",dugme);
+$("ted").addEventListener("input",dugme); ["isl","tkf"].forEach(i=>$(i).addEventListener("input",dugme)); document.querySelectorAll('input[name="tur"]').forEach(e=>e.addEventListener("change",turDegis));
 $("gonder").onclick=gonder;
 (async()=>{ await listeYukle(); listele(); modelYukle().catch(()=>{}); setInterval(listele,60000); })();
 </script>
