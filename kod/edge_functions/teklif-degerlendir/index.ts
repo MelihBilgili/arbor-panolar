@@ -74,7 +74,7 @@ async function kaynaklar(yd: number, tid: number) {
   }
   if (t.pdf_yolu) { pdfAd = String(t.pdf_yolu).split("/").pop()!.replace(/^\d+_/, ""); tx = await oku(t.pdf_yolu); }
   const T = `## ARBOR TEKLİFİ #${t.id} (ref ${t.ref || ""}, ${t.tarih || ""}${t.revize ? ", revize" : ""}) — ${t.poz_adet || "?"} poz, ${t.urun_adet || "?"} ürün, ${t.m2 || "?"} m², ağaç ${t.agac || "?"}, para birimi ${t.para_birimi || "EUR"}${tx ? `\nEklenecek PDF: ${pdfAd}` : ""}\n${tx ? kes(tx, 50000) : "(Teklif PDF metni okunamadı; yalnız yukarıdaki özet bilgiler var.)"}${tx2 ? `\n\n### MONTAJSIZ (hors pose) PDF: ${ad2}\n${kes(tx2, 12000)}` : ""}`;
-  return { row, teklif: t, metin: B.join("\n\n"), teklifMetin: T, pdfVar: !!tx };
+  return { row, teklif: t, metin: B.join("\n\n"), teklifMetin: T, pdfVar: !!tx, toplam: [[pdfAd, tx], [ad2, tx2]].map(([ad, x]) => ({ ad, tutar: x ? toplamBul(x) : null })).filter((x) => x.tutar) as { ad: string; tutar: string }[] };
 }
 
 const MADDE_SEMA = `{"no":1,"tur":"gereksinim"|"soru","konu":"<Türkçe 2-5 kelime>","istek":"<müşterinin isteği/sorusu, Türkçe, tek cümle>","kaynak":"<mail #id tarih | dosya adı s.N | revizyon notu>","alinti":"<kaynaktaki cümle aynen, orijinal dilde, ≤200 karakter>","durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","nasil":"teklif"|"mail"|"teklif+mail"|"yok","aciklama":"<Türkçe: teklifte/mailde nerede karşılandı ya da tam olarak ne eksik/farklı>"}`;
@@ -127,11 +127,17 @@ ${K.teklifMetin}`;
 }
 /* TASLAK-FIYAT-PDF: maildeki para tutarı PDF metninde yoksa yer tutucuya çevrilir (birim fiyat ve 1.000'in altı dahil) */
 const sade = (x: string) => x.replace(/[^\d.,]/g, "").replace(/[.,]\d{2}$/, "").replace(/[.,]/g, "");
-export function fiyatDenetle(html: string, pdf: string) {
-  const S = "[ \\u00a0\\u202f.,]", N = `\\d{1,3}(?:${S}\\d{3})+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})?`, B = "(?:&nbsp;|[ \\u00a0\\u202f])*";
-  const V = new Set((pdf.match(new RegExp(N, "g")) || []).map(sade));
+const PB = "[ \\u00a0\\u202f.,]", PN = `\\d{1,3}(?:${PB}\\d{3})+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})?`, PS = "(?:&nbsp;|[ \\u00a0\\u202f])*";
+/* Teklifin son toplamı PDF metninden kodla okunur (tutar, etiketin solunda): Total livré / Total Delivered; yoksa Livré / Delivered */
+export function toplamBul(t: string): string | null {
+  for (const et of ["Total livré sur chantier|Total Delivered to Site|Gesamt frei Baustelle", "Livré sur chantier|Delivered to site|Lieferung frei Baustelle"]) {
+    const m = t.match(new RegExp(`((?:€|£)?\\s*(?:\\d{1,3}(?:[.,]\\d{3})+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})?)\\s*(?:€|£)?)\\s*(?:${et})`, "i")); if (m) return m[1].trim(); }
+  return null;
+}
+export function fiyatDenetle(html: string, pdf: string, top: string[]) {
+  const V = new Set((pdf.match(new RegExp(PN, "g")) || []).map(sade)), T = new Set(top.map(sade)), enk = Math.min(...top.map((x) => +sade(x)));
   const yer = `<span style="background:#fff59d">[[CEVAP GEREKLİ: ekteki teklif PDF'indeki toplam tutar]]</span>`;
-  return html.replace(/&nbsp;/g, "\u00a0").replace(new RegExp(`(?:(?:€|£|EUR|GBP)${B}(${N}))|(?:(${N})${B}(?:€|£|EUR|GBP|euros?))`, "gi"), (m, a, b) => V.has(sade(a || b)) ? m : yer);
+  return html.replace(/&nbsp;/g, "\u00a0").replace(new RegExp(`(?:(?:€|£|EUR|GBP)${PS}(${PN}))|(?:(${PN})${PS}(?:€|£|EUR|GBP|euros?))`, "gi"), (m, a, b) => { const x = sade(a || b); return T.has(x) || (V.has(x) && +x < enk / 2) ? m : yer; });
 }
 async function hazirlaMail(id: number) {
   const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts || ts.durum !== "bekliyor" || !ts.degerlendirme) return { atla: true };
@@ -139,7 +145,7 @@ async function hazirlaMail(id: number) {
     const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id), dil = ts.dil || dilBul(K.row), L = ts.degerlendirme.maddeler || [];
     const p = `Arbor (ahşap pencere üreticisi) müşteriye ${ts.tur === "rev" ? "revize teklifini" : "teklifini"} mail ile gönderecek. Müşterinin gereksinim/soru listesi ve her birinin teklifle karşılanma durumu aşağıda.
 Görev: müşteriye gidecek mail METNİNİ yaz (${DIL[dil] || "İngilizce"}, kibar ve kısa, satış sorumlusunun ağzından; imza YAZMA — standart imza ayrıca eklenir). Mail teklifi ekte sunar; müşterinin henüz cevaplanmamış sorularını ve teklifle ilgili isteklerini cevaplar: cevabı teklif metninden ya da kaynaklardan kesin çıkanları teklif değerleriyle açıkça yaz; teklifte karşılanmayan ya da müşteriden farklı olan hususları dürüstçe belirt (alternatif sunduysak açıkla). Kesin bilmediğin soruya UYDURMA cevap verme: yerine <span style="background:#fff59d">[[CEVAP GEREKLİ: kısa Türkçe açıklama]]</span> koy.
-Fiyat: mailde teklif tutarı yazacaksan YALNIZ aşağıdaki teklif PDF metnindeki son toplamı (ör. «Livré sur chantier», «Total livré sur chantier», «Delivered to Site», indirim sonrası) aynen yaz; yazışmalardaki, notlardaki ya da eski tekliflerdeki tutarı yazma, kendin hesaplama. İskonto oranını, çarpanı, maliyeti ve iç notlarımızı müşteriye ASLA yazma. ${K.pdfVar ? "" : "Teklif PDF'i henüz yok: hiçbir tutar yazma; tutarın yerine <span style=\"background:#fff59d\">[[CEVAP GEREKLİ: ekteki teklif PDF'indeki toplam tutar]]</span> koy."}
+Fiyat: ${K.toplam.length ? `teklifin son toplamı ${K.toplam.map((x) => `${x.tutar} (${x.ad})`).join(" · ")}; mailde teklif tutarı olarak YALNIZ bunu aynen yaz, ara toplamları (Fourniture / Bureau d'étude, Pose vb.) yazma;` : ""} yazışmalardaki, notlardaki ya da eski tekliflerdeki tutarı yazma, kendin hesaplama. İskonto oranını, çarpanı, maliyeti ve iç notlarımızı müşteriye ASLA yazma. ${K.toplam.length ? "" : "Teklif PDF'i henüz yok: hiçbir tutar yazma; tutarın yerine <span style=\"background:#fff59d\">[[CEVAP GEREKLİ: ekteki teklif PDF'indeki toplam tutar]]</span> koy."}
 HTML yalnız <p>, <ul>, <li>, <b>, <span>. Konu satırı öner (proje adıyla).
 Sonra bu mail metniyle durumu değişen maddeleri ver (ör. mailde cevaplanan soru → karsilandi, nasil "mail"/"teklif+mail"; yer tutucu konan soru karsilanmadi kalır). ${KISA}
 
@@ -152,7 +158,7 @@ ${kes(K.metin, 60000)}
 
 ${K.teklifMetin}`;
     const o = await claude(p, 12000);
-    const html = fiyatDenetle(String(o.mail_html || ""), K.pdfVar ? K.teklifMetin : "");
+    const html = fiyatDenetle(String(o.mail_html || ""), K.pdfVar ? K.teklifMetin : "", K.toplam.map((x) => x.tutar));
     const sonuc = { ...ts.degerlendirme, maddeler: birlestir(L, o.guncel, []), ozet: String(o.ozet || ts.degerlendirme.ozet || ""), at: new Date().toISOString(), asama: "teklif+mail" };
     await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ oneri_html: html, oneri_konu: o.konu || null, dil: ts.dil || dil, degerlendirme: sonuc, degerlendirme_hash: await hash(`<div>${html}</div>`), deg_durum: "hazir", deg_hata: null, deg_at: new Date().toISOString() }) });
     return { ok: true };
