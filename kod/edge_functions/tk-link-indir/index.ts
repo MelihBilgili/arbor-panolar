@@ -92,12 +92,19 @@ function paylasimlar(metin: string): string[] {
 }
 
 // ---------- adaptörler ----------
-type Dosya = { yol: string; boyut: number; al: () => Promise<Uint8Array> };
+type Dosya = { yol: string; boyut: number; al: () => Promise<Uint8Array>; akis?: () => Promise<Response> };
 type Liste = { tur: string; dosyalar: Dosya[] };
 async function getBuf(url: string, h: Record<string, string> = {}) {
   const r = await fetch(url, { headers: { "User-Agent": UA, ...h }, redirect: "follow" });
   if (!r.ok) throw new Error("GET " + r.status);
   return { r, buf: new Uint8Array(await r.arrayBuffer()) };
+}
+// BUYUK-AKIS (23.12.2026): 48 MB üstü dosya belleğe alınmadan akışla iner (Lycée Cachan 216 MB SwissTransfer zip'i inmemişti).
+async function getAkis(url: string, h: Record<string, string> = {}) {
+  const r = await fetch(url, { headers: { "User-Agent": UA, ...h }, redirect: "follow" });
+  if (!r.ok || !r.body) throw new Error("GET " + r.status);
+  if ((r.headers.get("content-type") || "").includes("text/html")) { await r.body.cancel(); throw new Error("dosya yerine sayfa döndü"); }
+  return r;
 }
 function adBul(r: Response, url: string) {
   const cd = r.headers.get("content-disposition") || "";
@@ -160,6 +167,7 @@ async function nextcloud(url: string): Promise<Liste> {
       const dosyalar = girdi.filter((e) => !e.klasor && e.yol && !SISTEM.test(e.yol)).map((e) => ({
         yol: e.yol, boyut: e.boyut,
         al: async () => (await getBuf(d.base + e.yol.split("/").map(encodeURIComponent).join("/"), d.h)).buf,
+        akis: () => getAkis(d.base + e.yol.split("/").map(encodeURIComponent).join("/"), d.h),
       }));
       return { tur: d.tur, dosyalar };
     } catch (e) { hatalar.push(d.tur + ": " + (e as Error).message); }
@@ -199,7 +207,7 @@ async function smash(url: string): Promise<Liste> {
   const dosyalar: Dosya[] = []; let start = "";
   for (let k = 0; k < 60; k++) {
     const p = await js(kok + "/files/preview?version=01-2024&limit=100" + (start ? "&start=" + encodeURIComponent(start) : ""), { headers: h });
-    for (const f of p.files || []) if (f.download && !SISTEM.test(f.name)) dosyalar.push({ yol: f.name, boyut: Number(f.size) || 0, al: async () => (await getBuf(f.download)).buf });
+    for (const f of p.files || []) if (f.download && !SISTEM.test(f.name)) dosyalar.push({ yol: f.name, boyut: Number(f.size) || 0, al: async () => (await getBuf(f.download)).buf, akis: () => getAkis(f.download) });
     if (!p.next || p.next === start) break;
     start = String(p.next);
   }
@@ -233,12 +241,16 @@ async function swisstransfer(url: string): Promise<Liste> {
   const t = s.props?.transfer || {};
   if (!t.files && /password|protect|email|session/i.test(s.component || "")) throw new Error("swisstransfer: oturum istiyor (parola ya da e-posta doğrulaması)");
   if (t.requires_download_session) throw new Error("swisstransfer: oturum istiyor (e-posta doğrulamalı indirme)");
+  const adres = async (f: any) => { // imzalı adres 1 saat geçerli; indirme anında alınır
+    const a = (await js(m[2] + "/files/" + f.id))?.url;
+    if (!/^https:\/\/[^/]+\.infomaniak\.cloud\//i.test(a || "")) throw new Error("swisstransfer: dosya adresi alınamadı");
+    return a as string;
+  };
   const dosyalar: Dosya[] = (t.files || []).filter((f: any) => f?.id && f.path && !SISTEM.test(f.path)).map((f: any) => ({
     yol: String(f.path).replace(/^\/+/, ""), boyut: Number(f.size) || 0,
-    al: async () => { // imzalı adres 1 saat geçerli; indirme anında alınır
-      const a = (await js(m[2] + "/files/" + f.id))?.url;
-      if (!/^https:\/\/[^/]+\.infomaniak\.cloud\//i.test(a || "")) throw new Error("swisstransfer: dosya adresi alınamadı");
-      const { buf } = await getBuf(a);
+    akis: async () => getAkis(await adres(f)),
+    al: async () => {
+      const { buf } = await getBuf(await adres(f));
       if (f.size && buf.length !== Number(f.size)) throw new Error(`swisstransfer: eksik indi (${buf.length}/${f.size})`);
       return buf;
     },
@@ -330,17 +342,14 @@ async function cozuldu(srv: any, url: string) { try { await srv.from("tk_link_ha
 
 // Büyük klasör zip'i (Dropbox) belleğe alınmadan 45 MB parçalarla depoya yazılır; zip'i `tk-od` (TK-OD-ZIP) açar.
 const PARCA = 45 * 1024 * 1024;
-async function akisZip(srv: any, s: any, is_id: number, url: string, deneme = false) {
-  const x = new URL(sarmalAc(url)); x.searchParams.set("dl", "1");
-  const r = await fetch(x.toString(), { headers: { "User-Agent": UA }, redirect: "follow" });
-  if (!r.ok || !r.body) throw new Error("dropbox: GET " + r.status + (r.status === 404 || r.status === 410 ? " (bağlantı silinmiş ya da süresi dolmuş)" : ""));
-  if ((r.headers.get("content-type") || "").includes("text/html")) { await r.body.cancel(); throw new Error("dropbox: dosya yerine sayfa döndü"); }
-  const ad = adBul(r, url) || "dropbox.zip"; const yol = `${s.blok}/${s.satir_id}/is${is_id}/${guvenliAd(ad)}`;
+const AKIS_MAX = 500 * 1048576; // üstü işlev süresine sığmaz, Chrome ile indirilir
+// Yanıtı 45 MB parçalarla tk-arsiv'e yazar (<yol>.p0, .p1 …; tek parçaysa <yol>); tk-od parçalı dosyayı okur.
+async function akisYaz(r: Response, yol: string): Promise<{ toplam: number; parca: number }> {
   let tampon = new Uint8Array(PARCA), dolu = 0, no = 0, toplam = 0;
   const yaz = async (hedef: string) => { // supabase-js yüklemesi 45 MB'ı birkaç kez kopyalayıp bellek sınırını aşıyordu: ham istek
     const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; const u = await fetch(`${Deno.env.get("SUPABASE_URL")}/storage/v1/object/tk-arsiv/${hedef}`, { method: "POST", headers: { Authorization: "Bearer " + k, apikey: k, "x-upsert": "true", "Content-Type": "application/octet-stream" }, body: tampon.subarray(0, dolu) });
     if (!u.ok) throw new Error("depo: " + u.status + " " + (await u.text()).slice(0, 120)); else await u.body?.cancel(); dolu = 0; };
-  const rd = r.body.getReader();
+  const rd = r.body!.getReader();
   while (true) {
     const { value, done } = await rd.read(); if (done) break;
     let v = value; toplam += v.length;
@@ -349,6 +358,15 @@ async function akisZip(srv: any, s: any, is_id: number, url: string, deneme = fa
   }
   const parca = no > 0 ? (dolu > 0 ? no + 1 : no) : 0;
   if (dolu > 0) await yaz(parca ? `${yol}.p${no}` : yol);
+  return { toplam, parca };
+}
+async function akisZip(srv: any, s: any, is_id: number, url: string, deneme = false) {
+  const x = new URL(sarmalAc(url)); x.searchParams.set("dl", "1");
+  const r = await fetch(x.toString(), { headers: { "User-Agent": UA }, redirect: "follow" });
+  if (!r.ok || !r.body) throw new Error("dropbox: GET " + r.status + (r.status === 404 || r.status === 410 ? " (bağlantı silinmiş ya da süresi dolmuş)" : ""));
+  if ((r.headers.get("content-type") || "").includes("text/html")) { await r.body.cancel(); throw new Error("dropbox: dosya yerine sayfa döndü"); }
+  const ad = adBul(r, url) || "dropbox.zip"; const yol = `${s.blok}/${s.satir_id}/is${is_id}/${guvenliAd(ad)}`;
+  const { toplam, parca } = await akisYaz(r, yol);
   if (!toplam) throw new Error("dropbox: boş yanıt");
   if (deneme) { const sil = parca ? Array.from({ length: parca }, (_, i) => `${yol}.p${i}`) : [yol]; await srv.storage.from("tk-arsiv").remove(sil); return { ad, boyut: toplam, parca, deneme: true }; }
   const { error } = await srv.from("tk_musteri_dosya").upsert({ satir_id: s.satir_id, birak_id: null, kaynak: "temas_link", dosya_adi: ad, dosya_yolu: yol, boyut: toplam, parca, tip: (ad.split(".").pop() || "").toLowerCase(), sinif: "diger", yukleyen: "claude" }, { onConflict: "dosya_yolu" });
@@ -373,6 +391,16 @@ async function indir(srv: any, id: number, url: string, butceMb: number, adet: n
   for (const d of aday) {
     if (sonuc.length >= adet) break;
     if (harc > 0 && (harc + d.boyut > butceMb * 1048576 || Date.now() - t0 > 60000)) break;
+    if (d.boyut > 48 * 1048576 && d.boyut <= AKIS_MAX && d.akis) { // BUYUK-AKIS
+      try {
+        const yol = `${s.blok}/${s.satir_id ?? "satirsiz"}/${is ? "is" + is.is_id : s.id}/${d.yol.split("/").map(guvenliAd).join("/")}`;
+        const { toplam, parca } = await akisYaz(await d.akis(), yol);
+        if (toplam !== d.boyut) throw new Error(`eksik indi (${toplam}/${d.boyut})`);
+        const { error: ie } = await srv.from("tk_musteri_dosya").upsert({ satir_id: s.satir_id, birak_id: s.id, kaynak: "temas_link", dosya_adi: d.yol, dosya_yolu: yol, boyut: toplam, parca, tip: (d.yol.split(".").pop() || "").toLowerCase(), sinif: sinif(d.yol), klasor: d.yol.includes("/") ? d.yol.slice(0, d.yol.lastIndexOf("/")) : null, yukleyen: "claude" }, { onConflict: is ? "dosya_yolu" : "birak_id,dosya_adi" });
+        sonuc.push({ ad: d.yol, boyut: toplam, parca, hata: ie?.message }); harc += toplam;
+      } catch (e) { sonuc.push({ ad: d.yol, boyut: d.boyut, hata: "akış: " + String((e as Error).message) }); }
+      continue;
+    }
     if (d.boyut > 48 * 1048576) { sonuc.push({ ad: d.yol, boyut: d.boyut, hata: Math.round(d.boyut / 1048576) + " MB — 48 MB sınırını aşıyor, Chrome ile indirilmeli" }); continue; }
     try {
       const veri = await d.al();
