@@ -1,4 +1,4 @@
-// Supabase Edge Function: arbor-mail  (2026-08-31)
+// Supabase Edge Function: arbor-mail  (2026-08-31; CLAUDE-KONU-OTO 2026-11-27; INT-MAIL-GRAPH 2026-12-24)
 // ARBOR'UN TEK MAIL ÇIKIŞI. Bütün pano/form mailleri buradan geçer.
 //
 // NEDEN: Resend hesabında doğrulanmış alan YOK (resend.com/domains → "No domains yet"),
@@ -10,10 +10,14 @@
 //      "arbor-mail-gonder" → Microsoft Outlook "Send Email" (bağlantı: int@arbor.com.tr).
 //      Gönderen ve Gönderilmiş Öğeler = int@arbor.com.tr.
 //
+// INT-MAIL-GRAPH (Melih 24.12.2026): önce Microsoft Graph (int@ kutusu), olmazsa yukarıdaki Zapier hattı.
+// CLAUDE-KONU-OTO (Melih 27.11.2026): konu "Claude: " ile başlamıyorsa başına eklenir.
+//
 // Gövde: { to, cc?, subject, text?, html? }   (to/cc: string | string[] | "a@b, c@d")
 // Secret: ARBOR_MAIL_HOOK (zorunlu). Yedek yol: RESEND_API_KEY + MAIL_FROM (hook yoksa).
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { intMail } from "../_ortak/int_mail.ts"; // INT-MAIL-GRAPH (24.12.2026): önce Microsoft Graph, olmazsa Zapier
 
 const HOOK = Deno.env.get("ARBOR_MAIL_HOOK") || "";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
@@ -56,22 +60,24 @@ serve(async (req) => {
   try {
     const b = await req.json();
     const to = liste(b.to), cc = liste(b.cc);
-    const subject = String(b.subject || "").trim();
-    const text = typeof b.text === "string" ? b.text : "";
-    const html = typeof b.html === "string" ? b.html : "";
+    let subject = String(b.subject || "").trim();
+    // CLAUDE-KONU-OTO: her mail konusu "Claude: " ile başlar
+    if (subject && !/^claude:/i.test(subject)) subject = "Claude: " + subject;
+    let text = typeof b.text === "string" ? b.text : "";
+    let html = typeof b.html === "string" ? b.html : "";
+    // CLAUDE-KONU-OTO: mail işleyici bu mailleri iş isteği/onay saymasın (döngü önlemi)
+    const IM = "[Claude-otomatik]";
+    if (html && !html.includes(IM)) html += '<p style="color:#999;font-size:10px">' + IM + "</p>";
+    if (text && !text.includes(IM)) text += "\n\n" + IM;
+    if (!html && !text) text = IM;
     if (!to.length) return json({ error: "alıcı yok" }, 400);
     if (!subject) return json({ error: "konu yok" }, 400);
 
-    // 1) Asıl yol: int@arbor.com.tr Outlook kutusu (Zapier)
+    // 1) Asıl yol: int@arbor.com.tr kutusu (Graph → Zapier)
     if (HOOK) {
-      const r = await fetch(HOOK, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to, cc, subject, text, html }),
-      });
-      const body = await r.text();
-      if (r.ok) return json({ ok: true, yol: "outlook", to, cc });
-      return json({ error: `Zapier ${r.status}: ${body}` }, 502);
+      const r = await intMail({ to, cc, subject, text, html });
+      if (r.ok) return json({ ok: true, yol: "outlook", hat: r.yol, to, cc });
+      return json({ error: r.hata }, 502);
     }
 
     // 2) Yedek yol: Resend (yalnız ARBOR_MAIL_HOOK tanımsızsa)
