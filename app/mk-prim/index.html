@@ -63,6 +63,9 @@
 html,body{max-width:100vw;overflow-x:hidden}
 table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 #mk-linkler a.mkl{display:inline-block;padding:6px 12px;border:1px solid #1f5f99;border-radius:8px;background:#fff;color:#1f5f99;font-size:13px;text-decoration:none;white-space:nowrap}#mk-linkler a.mkl:hover{background:#1f5f99;color:#fff} /* MK-LINK-DUGME */
+/* MK-TEKLIF-ONAY */
+#mk-tko{font:inherit;font-weight:700;font-size:12.5px;padding:5px 14px;border-radius:6px;background:#fff;color:#8a97a4;border:1px solid #c9d6e3;cursor:default}#mk-tko.var{background:#c62828;color:#fff;border-color:#c62828;cursor:pointer}
+#tkoPop{position:fixed;inset:0;background:rgba(10,25,40,.35);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:40px 12px;overflow:auto}#tkoPop .k{background:#16324f;color:#fff;border-radius:12px;padding:14px 16px;width:min(860px,100%);box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:13px}#tkoPop.ac{padding:10px}#tkoPop.ac .k{width:100%;height:calc(100vh - 20px);display:flex;flex-direction:column}#tkoPop .h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:14px}#tkoPop .x{background:none;border:0;color:#cfe0f0;font-size:20px;cursor:pointer;line-height:1}#tkoPop .r{border-top:1px solid rgba(255,255,255,.2);padding:10px 0}#tkoPop table{display:table;min-width:0;width:100%}#tkoPop td{border:0;padding:3px 8px 3px 0;vertical-align:top}#tkoPop td:first-child{color:#cfe0f0;white-space:nowrap;width:190px}#tkoPop .b{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}#tkoPop .b button,#tkoPop .b a{font:inherit;font-weight:700;border:0;border-radius:7px;padding:7px 14px;cursor:pointer;background:#2e7d54;color:#fff;text-decoration:none}#tkoPop .b a{background:#2f6fb3}#tkoPop .s{color:#7be0a6;font-weight:700}#tkoPop .s.e{color:#ffb3a7}#tkoPop iframe{flex:1;width:100%;border:0;border-radius:8px;background:#fff}
 </style>
 </head>
 <body>
@@ -72,6 +75,7 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
 </header>
 <div class="wrap">
   <div id="mk-linkler" style="margin:0 0 14px;display:flex;flex-wrap:wrap;gap:6px"><a href="../sel-arb/" target="_blank" class="mkl">Sel-Arb</a><a href="../satis-yd1/" target="_blank" class="mkl">Yurt Dışı Satış 1</a><a href="../satis-yd2/" target="_blank" class="mkl">Yurt Dışı Satış 2</a><a href="../musteriler/" target="_blank" class="mkl">Müşteriler</a><a href="../santiye-yd1-1/" target="_blank" class="mkl">YD Şantiye 1.1</a><a href="../santiye-yd1-2/" target="_blank" class="mkl">YD Şantiye 1.2</a><a href="../santiye-yd1-3/" target="_blank" class="mkl">YD Şantiye 1.3</a><a href="../santiye-yd1-4/" target="_blank" class="mkl">YD Şantiye 1.4</a><a href="../santiye-yd2-1/" target="_blank" class="mkl">YD Şantiye 2.1</a><a href="../santiye-yd2-2/" target="_blank" class="mkl">YD Şantiye 2.2</a><!-- CAM-LISTE-FORM-CIK: MK link satırından Cam Listesi çıkarıldı (26.11.2026) --><a href="../cam-konfig/" target="_blank" class="mkl">Cam Konfigürasyon</a><a href="../teklif/" target="_blank" class="mkl">Ürün Fiyatlandırma</a><a href="../seri-secim/" target="_blank" class="mkl">Ürün Konfigürasyonu</a></div><!-- MK-FORM-LINKLER (16.10.2026): MK'nin yetkili oldugu formlar (form_erisim, kisiler MK + herkese acik); form eklenince guncelle -->
+  <div style="margin:0 0 14px"><button type="button" id="mk-tko" disabled>Teklif Onayı Ver</button></div><!-- MK-TEKLIF-ONAY -->
   <div id="gr-ust-graf" style="margin:0 0 16px"></div><!-- SITU-SEVK-YAN (23.11.2026, Melih): Situ tablosu Sevke Hazır tablosunun sağında --><!-- MK-GRAFIK-ALT (03.11.2026): Giriş grafikleri form linklerinin altında · SITU-YUKLEME (10.11.2026): grafiklerin sağında Situ Yapılmamış Yüklemeler -->
   <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:0 0 16px"><div id="mk-sevk-prj" style="flex:0 1 auto;min-width:0;max-width:100%"></div><div id="situ-yk" style="flex:0 1 auto;min-width:320px;overflow:auto"></div></div><!-- SITU-SEVK-YAN2 (23.11.2026, Melih): Situ tablosu Sevke Hazır tablosunun sağında (SITU-PRIM-ALT geçersiz) · SITU-BOSLUK-YOK: iki kutu içerik genişliğinde, arada yalnız 16 px --><!-- MK-SEVK-PRJ (19.11.2026, Melih): yurt dışı Sevke Hazır Projeler, Hedef Yükleme Tarihi MK girer (app/my_acil.js) -->
   <div id="my-acil" data-mod="mk"></div><!-- MY-FAALIYET: Acil yüklemeler + Uçak onayı (app/my_acil.js) -->
@@ -782,6 +786,42 @@ try{ sb.from("form_erisim").select("yol,ad,sira,kisiler,herkes").order("sira").t
   var esc=function(t){ return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); };
   el.innerHTML=L.map(function(f){ return '<a href="../'+esc(f.yol)+'" target="_blank" class="mkl">'+esc(f.ad)+'</a>'; }).join('');
 }); }catch(e){}
+/* MK-TEKLIF-ONAY (24.12.2026, Melih): Giriş panosundaki onay düğmeleri gibi. Teklif arşivinde «Yönetim Onayı Bekliyor» teklif varsa düğme kırmızı ve sayılı, yoksa pasif.
+   Pencere: teklif bilgileri + «Teklifi Onayla» → Teklif Hazırlama pencere içinde ?yonetim=<id> ile açılır, PDF önizlenir, «Evet, hazır» ile durum «Gönderilmeyi Bekliyor» olur (onay kodu tek yerde: app/soum kontrolEdildi). */
+(function(){
+  const b=document.getElementById("mk-tko"); if(!b) return;
+  const es=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const tl=(v,p)=>v==null?"–":(+v).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})+(p==="GBP"?" £":" €");
+  const zm=d=>d?new Date(d).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"}):"–";
+  let L=[], P=null;
+  async function yukle(){
+    const {data,error}=await sb.from("soum_teklif").select("id,kaynak_id,proje,firma,ref,toplam,para_birimi,urun_adet,olusturma,olusturan_kisi,duzenleyen,rev_not,gecerli,form_yolu").eq("durum","yonetim").order("id");
+    if(error){ b.title="Teklifler okunamadı: "+error.message; return; }
+    const D=(data||[]).filter(r=>r.gecerli!==false&&r.form_yolu), ust=new Set(D.map(r=>r.kaynak_id)); L=D.filter(r=>!ust.has(r.id));
+    b.disabled=!L.length; b.classList.toggle("var",L.length>0); b.textContent="Teklif Onayı Ver"+(L.length>1?" ("+L.length+")":"");
+    b.title=L.length?L.length+" teklif yönetim onayı bekliyor":"Onay bekleyen teklif yok";
+  }
+  const kapat=()=>{ if(P){ P.remove(); P=null; } yukle(); };
+  function ac(mesaj,hata){
+    if(P) P.remove(); P=document.createElement("div"); P.id="tkoPop";
+    const s=(a,c)=>'<tr><td>'+a+'</td><td>'+c+'</td></tr>';
+    P.innerHTML='<div class="k"><div class="h"><b>Teklif Onayı</b><button type="button" class="x" title="Kapat">✕</button></div>'+(mesaj?'<div class="s'+(hata?' e':'')+'" style="margin:0 0 8px">'+es(mesaj)+'</div>':'')
+      +(L.length?L.map(r=>'<div class="r" data-id="'+r.id+'"><table>'+s("Proje",'<b>'+es(r.proje||"–")+'</b> · Ref '+es(r.ref||"–")+' · Form F-'+r.id)+s("Müşteri",es(r.firma||"–"))+s("Teklif toplamı",'<b>'+tl(r.toplam,r.para_birimi)+'</b>'+(r.urun_adet!=null?' · '+r.urun_adet+' adet':''))
+        +s("Son kayıt",zm(r.olusturma)+' · '+es(r.duzenleyen||r.olusturan_kisi||"–"))+s("Revize notu",'<span style="white-space:pre-wrap">'+es(r.rev_not||"–")+'</span>')+'</table>'
+        +'<div class="b"><button type="button" data-o>Teklifi Onayla</button><a href="../soum/?teklif='+r.id+'" target="_blank">Teklifi Aç</a></div></div>').join(""):(mesaj?'':'<div class="r">Onay bekleyen teklif yok.</div>'))+'</div>';
+    document.body.appendChild(P);
+    P.onclick=e=>{ if(e.target===P||e.target.closest(".x")) return kapat(); const o=e.target.closest("[data-o]"); if(o) onayla(+o.closest(".r").dataset.id); };
+  }
+  function onayla(id){
+    P.classList.add("ac"); P.dataset.id=id;
+    P.innerHTML='<div class="k"><div class="h"><b>Teklif Onayı — PDF hazırlanınca önizleme açılır; «Evet, hazır» ile onaylayınız</b><button type="button" class="x" title="Kapat">✕</button></div><iframe src="../soum/?yonetim='+id+'&v='+Date.now()+'"></iframe></div>';
+    P.onclick=e=>{ if(e.target.closest(".x")) kapat(); };
+  }
+  addEventListener("message",async e=>{ const f=P&&P.querySelector("iframe"), d=e.data; if(e.origin!==location.origin||!f||e.source!==f.contentWindow||!d||String(d.arbYonetim)!==P.dataset.id) return;
+    await yukle(); ac(d.ok?"Teklif onaylandı; satış görevlisinin mail taslağına düştü.":(d.mesaj||"Onay verilmedi."),!d.ok); });
+  b.onclick=()=>{ if(L.length) ac(); };
+  yukle(); setInterval(()=>{ if(!P&&!document.hidden) yukle(); },120000); document.addEventListener("visibilitychange",()=>{ if(!document.hidden&&!P) yukle(); });
+})();
 /* GIRIS-UST-ORTAK: üst blok (Giriş ile aynı) — not ekleyen = giriş kodunun kişisi, yoksa MK (MB oturumunda MB) */
 try{ if(window.GRUST) GRUST.render(document.getElementById("gr-ust"),{sb:sb,grafik:"mk",sikiCb:L=>{ MK_SIKI=L; } /* MK-SIKI-5IS */,ustKap:document.getElementById("gr-ust-graf"),ekleyen:()=>((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||(ARB_ACTIVE===ARB_MB_SB?"MB":"MK"))}); }catch(e){}
 try{ if(window.SITUYK) SITUYK.render(document.getElementById("situ-yk"),{sb:sb,kim:()=>((window.ARB_KISI_AL&&(ARB_KISI_AL(ARB_ROLE_EMAIL)||{}).kod)||(ARB_ACTIVE===ARB_MB_SB?"MB":"MK"))}); }catch(e){}   /* SITU-YUKLEME */
