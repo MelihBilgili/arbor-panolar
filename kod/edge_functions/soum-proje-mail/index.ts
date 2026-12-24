@@ -18,6 +18,7 @@
 // Yetki: JWT e-postası teklif.form@arbor.com.tr ya da int@arbor.com.tr.
 // Gövde: { blok, proje, firma?, ref?, notlar: string[], gorseller?: [{yol, n}], gonderen?, dosyalar: [{yol, ad}], mod?, hazir?, form_no?, kisi? }
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { intMail } from "../_ortak/int_mail.ts"; // INT-MAIL-GRAPH (24.12.2026): önce Microsoft Graph, olmazsa Zapier
 
 const HOOK = Deno.env.get("ARBOR_MAIL_HOOK") || "";
 const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -151,10 +152,7 @@ Deno.serve(async (req) => {
         `teklifinin kontrolü sana atandı.</p>` + revHtml +
         `<p>Teklif Hazırlama formunda <a href="${FORM_URL}">Teklif arşivi</a> › Kontrol Bekleyen başlığındaki satırdan teklifi açıp kontrol edebilirsin.</p>` +
         `<p>Atayan: ${esc(b.gonderen || "Teklif Hazırlama formu")} · ${tr}</p><p>Melih Bilgili</p>`;
-      const r = await fetch(HOOK, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: [String(k.email).trim()], cc: [], subject: `Teklif Hazırlama: ${proje} — kontrol takip görevi`, html, file: [] }),
-      });
+      const r = await intMail({ to: [String(k.email).trim()], cc: [], subject: `Teklif Hazırlama: ${proje} — kontrol takip görevi`, html, file: [] });
       if (!r.ok) return J({ ok: false, hata: `Mail hattı ${r.status}` }, 502);
       return J({ ok: true, to: [String(k.email).trim()], kod: k.kod });
     }
@@ -172,10 +170,7 @@ Deno.serve(async (req) => {
         `<p>Teklif Hazırlama formunda <a href="${FORM_URL}">Teklif arşivi</a> › Yönetim Onayı Bekliyor satırındaki <b>Yönetim onayı ver</b> düğmesiyle onaylayabilirsiniz; ` +
         `onaydan sonra teklif, notlarıyla birlikte satış görevlisinin YD Satış formundaki mail taslağına düşer.</p>` +
         `<p>Kontrol eden: ${esc(b.gonderen || "Teklif Hazırlama formu")} · ${tr}</p><p>Melih Bilgili</p>`;
-      const r = await fetch(HOOK, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: [to], cc: [], subject: `Teklif Hazırlama: ${proje} — yönetim onayı bekleniyor`, html, file: [] }),
-      });
+      const r = await intMail({ to: [to], cc: [], subject: `Teklif Hazırlama: ${proje} — yönetim onayı bekleniyor`, html, file: [] });
       if (!r.ok) return J({ ok: false, hata: `Mail hattı ${r.status}` }, 502);
       return J({ ok: true, to: [to] });
     }
@@ -243,10 +238,7 @@ Deno.serve(async (req) => {
       + ceviriHtml
       + (adlar.length ? `<p>Ekler: ${adlar.map(esc).join(", ")}</p>` : "")
       + `<p>Gönderen: ${esc(b.gonderen || "Teklif Hazırlama formu")} · ${tr}</p><p>Melih Bilgili</p>`;
-    const r = await fetch(HOOK, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ to: [to], cc, subject: `Teklif Hazırlama: ${proje} — proje notları ve teklif`, html, file }),
-    });
+    const r = await intMail({ to: [to], cc, subject: `Teklif Hazırlama: ${proje} — proje notları ve teklif`, html, file });
     if (!r.ok) return J({ ok: false, hata: `Mail hattı ${r.status}` }, 502);
     return J({ ok: true, to: [to], cc, ek: adlar.length, gorsel: gli.length, ceviri });
   } catch (e) {
