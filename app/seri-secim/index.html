@@ -400,6 +400,8 @@ const sertMi=(S,C)=>!C.liste&&(C.db[S.s]!=null||(C.ref&&S.uw[C.ref]!=null));
 /* URUN-KONFIG-SERI-MIRAS (01.12.2026, Melih): 68s, 78s, 90s detayları çok yakın seriler — küçük serinin sertifika değeri (ör. akustik Ürün Rw+Ctr) büyük seri için de geçerli sayılır.
    Büyük serinin kendi değeri varsa o; yoksa küçük serilerin en yükseği (78s ← 68s; 90s ← 78s, 68s). r.dbS = değerin geldiği seri. */
 const SERI_MIRAS={"78s":["68s"],"90s":["78s","68s"]};
+/* SERT-68S-78S-90S (24.12.2026, Melih; kural #51): 68s'in BÜTÜN test sertifikaları (akustik, hava-su-rüzgar, mekanik, güvenlik, yangın, CE) 78s ve 90s için de geçerli; tersi değil. Sertifika özeti, Yangın/Güvenlik elemesi ve sağ tık belge listesi bunu uygular. */
+const SERT_68S=["78s","90s"], sertEk=k=>SERT_68S.includes(String(k).toLowerCase())?["68s"]:[];
 function dbOf(S,C){ if(!C.db) return null; if(C.db[S.s]!=null) return {v:C.db[S.s],s:null};
   let b=null; (SERI_MIRAS[S.s]||[]).forEach(k=>{ const v=C.db[k]; if(v!=null&&(b==null||v>b.v)) b={v,s:k}; }); return b; }
 function satirlar(genis){
@@ -595,7 +597,8 @@ function soKod(S){ return S.s.split(" ")[0].replace(/-a$/,""); }
 function soSatir(S){ const kod=soKod(S), dog=$("f_dog").value;
   const tip=/Bal\.Door/i.test(S.s)?["Balkon Kapısı"]:dog==="kapi"?["Balkon Kapısı","Giriş Kapısı"]:dog==="cephe"?["Cephe"]:["Pencere","Sabit","Sürme"]; /* URUN-KONFIG-CEPHE (27.10.2026): Doğrama Tipi Cephe -> sertifika özeti yalnız Cephe ürünleri; cam kısıtı yok */
   const ac=/Top/i.test(S.s)?/top/i:/Side/i.test(S.s)?/side/i:null;
-  return SO_V.filter(x=>x.seri.toLowerCase()===kod.toLowerCase()&&tip.includes(x.urun_tipi)&&(!ac||!x.acilim||ac.test(x.acilim))); }
+  const kL=[kod.toLowerCase(),...sertEk(kod)]; /* SERT-68S-78S-90S */
+  return SO_V.filter(x=>kL.includes(x.seri.toLowerCase())&&tip.includes(x.urun_tipi)&&(!ac||!x.acilim||ac.test(x.acilim))); }
 function soSeriler(){ const seri=$("f_seri").value; return SERI.filter(S=>AILE_SEC.has(S.a)&&(!seri||seri===S.s||seri.indexOf(S.s+" ")===0)); }
 function soEle(ek){ const el=new Set(); if(!SO_OK||(!ek.yng&&!ek.guv)) return el;
   const yRe=ek.yng==="60"?/EI\s*(60|90|120)/i:ek.yng==="e30"?/\b(E|EW|EI)\s*(30|45|60|90|120)\b/i:/EI\s*(30|45|60|90|120)/i;
@@ -649,7 +652,7 @@ function sdEtiket(t,a){ if(t==="Pencere") return a||"Pencere";
   if(!a||a===t||(t==="Cephe"&&a==="Sabit")) return t; return t+" · "+a; }
 const SD_AC=["Tilt-Turn","Çift Kanat"/* SERT-CIFT-KANAT 01.12.2026 */,"Side Hung","Top Hung","Side Swing","Top Swing","Giyotin","Sabit","Sürme",""];
 function soCizK(){ const k=$("soIc"); if(!k) return; if(!SD_OK){ return; }
-  const kodlar=new Set(soSeriler().map(S=>soKod(S).toLowerCase()));
+  const kodlar=new Set(soSeriler().map(S=>soKod(S).toLowerCase())), ek68=[...kodlar].filter(k=>sertEk(k).length); if(ek68.length) kodlar.add("68s"); /* SERT-68S-78S-90S */
   const S=new Map();
   SD.forEach(x=>{ if(!x.seri||!kodlar.has(x.seri.toLowerCase())) return;
     if(!S.has(x.seri)) S.set(x.seri,new Map()); const m=S.get(x.seri), a=sdEtiket(x.urun_tipi,x.acilim||"");
@@ -664,7 +667,7 @@ function soCizK(){ const k=$("soIc"); if(!k) return; if(!SD_OK){ return; }
       if(hedef) L.forEach(x=>{ if(YAN.some(c=>c.p.includes(x.parametre))) m.get(hedef).push(x); }); m.delete(a); });
     const alt=[...m.keys()].sort((a,b)=>{ const A=m.get(a).o,B=m.get(b).o; return ix(SO_TIP,A[0])-ix(SO_TIP,B[0])||ix(SD_AC,A[1])-ix(SD_AC,B[1])||sdTrc(a,b); })
       .map(a=>({a,hc:SD_KOL.map(c=>sdHucre(m.get(a),c))})).filter(o=>o.hc.some(x=>x.indexOf("so-yok")<0));
-    alt.forEach((o,i)=>{ gov+='<tr'+(i===0?' class="so-ilk"':'')+'>'+(i===0?'<td class="so-s" rowspan="'+alt.length+'"><b>'+esc(s)+'</b></td>':'')+'<td class="so-at">'+esc(o.a)+'</td>'+o.hc.join("")+'</tr>'; }); });
+    alt.forEach((o,i)=>{ gov+='<tr'+(i===0?' class="so-ilk"':'')+'>'+(i===0?'<td class="so-s" rowspan="'+alt.length+'"><b>'+esc(s)+'</b>'+(s==="68s"&&ek68.length?'<div class="so-ac" title="68s test sertifikaları bu serilerde de geçerli">'+esc(ek68.join(", "))+' için de</div>':'')+'</td>':'')+'<td class="so-at">'+esc(o.a)+'</td>'+o.hc.join("")+'</tr>'; }); });
   if(gov){ const G=[]; SD_KOL.forEach(c=>{ const l=G[G.length-1]; if(l&&l.g===c.g) l.n++; else G.push({g:c.g,n:1}); });
     h+='<div class="so-kay"><table class="so-t so-t2"><thead><tr><th rowspan="2">Seri</th><th rowspan="2">Ürün / açılım</th>'
       +G.map(g=>g.n>1?'<th colspan="'+g.n+'" class="so-g">'+esc(g.g)+'</th>':'<th rowspan="2">'+esc(SD_KOL.find(c=>c.g===g.g).b)+'</th>').join("")+'</tr><tr>'
@@ -906,15 +909,16 @@ async function sertAc(r){
   p.addEventListener("click",e=>{ if(e.target===p||e.target.closest(".bas button")) sertKapat(); });
   document.body.appendChild(p);
   let L; try{ L=await sertYukle(); }catch(e){ p.querySelector(".gv").innerHTML='<div class="bos">Okunamadı: '+esc(e.message||e)+'</div>'; return; }
-  L=L.filter(d=>[d.seri,d.seri2,d.seri3,d.seri4].some(x=>kod.includes(String(x||"").toLowerCase())));
-  const ESN=new Map(); (window._DCAM||[]).forEach(x=>{ if((x.seri===r.S.s||(x.seri==="78t-a Side"&&/Side Hung/.test(r.S.s))||(x.seri==="78t-a Top"&&/Top Swing/.test(r.S.s))||kod.includes(String(x.seri||"").toLowerCase()))&&nrmAd2(x.cam)===nrmAd2(r.C.c)) ESN.set(x.nr,x.not_||""); }); /* URUN-KONFIG-SERT-ESLEME */ /* URUN-KONFIG-SERT-ESLEME2 (20.10.2026): seri tam adla da eşleşir (78t-a Side); akustik rapor YALNIZ eşleme tablosundan — addaki dB çoğu raporda Rw, Rw+Ctr değil */
+  const kod68=kod.flatMap(sertEk), kodT=[...kod,...kod68], kendi=d=>[d.seri,d.seri2,d.seri3,d.seri4].some(x=>kod.includes(String(x||"").toLowerCase())); /* SERT-68S-78S-90S */
+  L=L.filter(d=>[d.seri,d.seri2,d.seri3,d.seri4].some(x=>kodT.includes(String(x||"").toLowerCase())));
+  const ESN=new Map(); (window._DCAM||[]).forEach(x=>{ if((x.seri===r.S.s||(x.seri==="78t-a Side"&&/Side Hung/.test(r.S.s))||(x.seri==="78t-a Top"&&/Top Swing/.test(r.S.s))||kodT.includes(String(x.seri||"").toLowerCase()))&&nrmAd2(x.cam)===nrmAd2(r.C.c)) ESN.set(x.nr,(kod68.includes(String(x.seri||"").toLowerCase())?"68s testi, "+r.S.s+" için de geçerli · ":"")+(x.not_||"")); }); /* URUN-KONFIG-SERT-ESLEME */ /* URUN-KONFIG-SERT-ESLEME2 (20.10.2026): seri tam adla da eşleşir (78t-a Side); akustik rapor YALNIZ eşleme tablosundan — addaki dB çoğu raporda Rw, Rw+Ctr değil */
   /* URUN-KONFIG-SERT-CAM (20.10.2026, Melih): yalnız bu camın bu seriyle test edildiği belge(ler) */
   { const Kc=(!r.C.liste&&r.C.db)?r.C:CAM.find(x=>nrmAd2(x.c)===nrmAd2(r.C.c)&&x.ug===r.C.ug)||CAM.find(x=>nrmAd2(x.c)===nrmAd2(r.C.c)); /* URUN-KONFIG-SERT-CAM2 */
     const kapi=/bal\.?door/i.test(r.S.s), dbV=(Kc&&Kc.db)?(Kc.db[r.S.s]??null):null, uwV=(Kc&&Kc.ref&&r.S.uw)?(r.S.uw[Kc.ref]??null):null;
     const nm=d=>String(d.ad||"").toLowerCase(), kapiDok=d=>/balcony|balkon|porte|door|kapı|kapi/.test(nm(d));
     const ses=d=>dbV!=null&&/(akusti|acousti|acoustique|db)/.test(nm(d))&&new RegExp("(^|[^0-9])"+dbV+"\\s*db").test(nm(d));
     const uwOf=d=>{ const m=/u[wf]\s*=\s*([0-9]+[.,][0-9]+)/.exec(nm(d)); return m?parseFloat(m[1].replace(",",".")):null; };
-    const isiAday=L.filter(d=>uwV!=null&&uwOf(d)!=null&&Math.abs(uwOf(d)-uwV)<=0.035&&kapiDok(d)===kapi);
+    const isiAday=L.filter(d=>kendi(d)&&uwV!=null&&uwOf(d)!=null&&Math.abs(uwOf(d)-uwV)<=0.035&&kapiDok(d)===kapi);
     const enY=isiAday.length?Math.min(...isiAday.map(d=>Math.abs(uwOf(d)-uwV))):null;
     L=L.filter(d=>ESN.has(d.nr)||isiAday.some(x=>x===d&&Math.abs(uwOf(d)-uwV)<=enY+0.0005));
     if(!L.length&&(dbV!=null||uwV!=null)){ p.querySelector(".gv").innerHTML='<div class="bos">Bu cam bu seriyle test edilmiş ('

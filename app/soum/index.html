@@ -508,8 +508,8 @@ async function seriYukle(){
   try{
     const t=await (await fetch("../seri-secim/index.html",{cache:"no-store"})).text();
     const blok=(a,son)=>{ const i=t.indexOf(a); if(i<0) throw new Error(a); const j=t.indexOf(son,i); if(j<0) throw new Error(son); return t.slice(i,j+son.length); };
-    const code=[blok("const SERI=[","\n];"),blok("const CAM=[","\n];"),blok("const UW_GEO=","};")].join("\n");
-    S.seri=new Function(code+"\nreturn {SERI,CAM,UW_GEO};")();
+    const code=[blok("const SERI=[","\n];"),blok("const CAM=[","\n];"),blok("const UW_GEO=","};"),blok("const SERI_MIRAS=","};")].join("\n"); /* SERT-68S-78S-90S */
+    S.seri=new Function(code+"\nreturn {SERI,CAM,UW_GEO,SERI_MIRAS};")();
   }catch(e){ console.warn("Ürün Konfigürasyonu okunamadı",e); S.seri=null; }
 }
 const nrmAd=x=>String(x||"").split(", Ug=")[0].toLowerCase().replace(/satine/g,"satin").replace(/akustik/g,"acoustic").replace(/ar we/g,"ar-we").replace(/\s+/g,"");
@@ -535,8 +535,10 @@ function urunDeger(seriKod,camRow){
   const REF=[[1.1,"d"],[0.7,"t36"],[0.6,"t44"]];
   if(o.ug!=null){ const rf=REF.filter(x=>Sx.uw[x[1]]!=null&&x[0]>=o.ug-1e-9).sort((x,y)=>x[0]-y[0])[0]; if(rf) o.uw=Sx.uw[rf[1]]; }
   const ikiz=S.seri.CAM.find(C=>nrmAd(C.c)===nrmAd(camRow.kombinasyon)&&(C.ug==null||o.ug==null||Math.abs(C.ug-o.ug)<1e-9));
-  if(ikiz&&ikiz.db[seriKod]!=null){ o.rw=ikiz.db[seriKod]; }
-  else if(o.rwc!=null){ let db=null,kr=null; S.seri.CAM.forEach(K=>{ const v=K.db[seriKod]; if(v==null||K.rwc==null) return; if(K.rwc<=o.rwc&&(db==null||v>db||(v===db&&K.rwc===o.rwc))){ db=v; kr=K.rwc; } });
+  /* SERT-68S-78S-90S (24.12.2026, Melih; kural #51): 78s ve 90s'in kendi testi yoksa 68s testi geçerli (Ürün Konfigürasyonu dbOf ile aynı) */
+  const dbM=K=>{ if(!K.db) return null; if(K.db[seriKod]!=null) return K.db[seriKod]; let b=null; ((S.seri.SERI_MIRAS||{})[seriKod]||[]).forEach(k=>{ const v=K.db[k]; if(v!=null&&(b==null||v>b)) b=v; }); return b; };
+  if(ikiz&&dbM(ikiz)!=null){ o.rw=dbM(ikiz); }
+  else if(o.rwc!=null){ let db=null,kr=null; S.seri.CAM.forEach(K=>{ const v=dbM(K); if(v==null||K.rwc==null) return; if(K.rwc<=o.rwc&&(db==null||v>db||(v===db&&K.rwc===o.rwc))){ db=v; kr=K.rwc; } });
     if(db!=null){ o.rw=db; o.rwAlt=kr<o.rwc; } }
   return o;
 }
