@@ -218,7 +218,7 @@ async function satis(o,elT,elG){
     yd_m:sum(ydR.filter(r=>(r.blok==='YD1'||r.blok==='YD2')&&r.durum==='Muhtemel'),r=>netEur(r,k)), yd_a:sum(ydR.filter(r=>(r.blok==='YD1'||r.blok==='YD2')&&r.durum==='Kazandık'),r=>netEur(r,k))};
   const icBy={}; ((ic&&!ic.error&&ic.data)||[]).forEach(r=>{ if(!r.is_total&&/^\d{2}\.\d{2}$/.test(String(r.donem||""))) icBy[r.donem]=r; });
   /* GIRIS-SATIS-ILK (14.12.2026, Melih): Giriş'te Prj (satış) grafiği İcmal'deki ilk dolu aydan başlar; Etüt DK1 ve Baz İskonto son 2 yıl kalır */
-  let NS=NA; if(o.grafik===true){ const ilkD=Object.keys(icBy).filter(d=>{ const r=icBy[d]; return [r.so_alinan_eur,r.so_muht_eur,r.fa_alinan_eur,r.fy2_alinan_eur,r.fa_muht_eur,r.fy2_muht_eur].some(v=>num(v)!=null); }).map(d=>new Date(2000+ +d.slice(3,5),+d.slice(0,2)-1,1)).sort((a,b)=>a-b)[0];
+  let NS=o.grafik==="mk"?24:NA; /* MK-PRJ-IKI-YIL (24.12.2026, Melih): MK formunda ilk grafik (Yurt Dışı Prj) 24 ay + cari; diğerleri 12 ay */ if(o.grafik===true){ const ilkD=Object.keys(icBy).filter(d=>{ const r=icBy[d]; return [r.so_alinan_eur,r.so_muht_eur,r.fa_alinan_eur,r.fy2_alinan_eur,r.fa_muht_eur,r.fy2_muht_eur].some(v=>num(v)!=null); }).map(d=>new Date(2000+ +d.slice(3,5),+d.slice(0,2)-1,1)).sort((a,b)=>a-b)[0];
     if(ilkD){ const m=(today.getFullYear()-ilkD.getFullYear())*12+today.getMonth()-ilkD.getMonth(); if(m>NS) NS=m; } }
   const lbl=d=>p2(d.getMonth()+1)+"."+String(d.getFullYear()).slice(2);
   const ser=[];
@@ -270,7 +270,7 @@ async function satis(o,elT,elG){
   const c=f=>ser[ser.length-1][f];
   const dkK=dkS?kart("Etüt DK1 (dk)",dkS,dkS[dkS.length-1].y," dk",o.grafik==="mk"?0.8:1/* MK-SAG-DAR (23.11.2026, Melih): MK'da %20 dar */,dkDet):"";
   if(o.grafik==="mk"){ /* GIRIS-MK-GRAFIK: MK formunda yalnız YD alınan · YD muht. · Etüt DK1, tek satır */
-    elG.innerHTML=`<h3 class="gru-h">Satış ve Etüt DK1 — ${BAS} ve cari durum</h3><div class="gru-cards">${mkart("Yurt Dışı Prj (€)",[{ad:"Alınan",pts:kS("yd_a"),det:PD.yd_a},{ad:"Muhtemel",pts:kS("yd_m"),det:PD.yd_m}],[c("yd_a"),c("yd_m")],v=>money(v)+" €")/* MK-GRAFIK-BIRLES */}${dkK.replace('class="gru-card"','class="gru-card gru-o-etut"')/* MK-CARI-GENIS: Etüt Cari ayın altında */}</div>`;
+    elG.innerHTML=`<h3 class="gru-h">Satış son 2 yıl ve cari durum — Etüt DK1 ${BAS}</h3><div class="gru-cards">${mkart("Yurt Dışı Prj (€)",[{ad:"Alınan",pts:kS("yd_a"),det:PD.yd_a},{ad:"Muhtemel",pts:kS("yd_m"),det:PD.yd_m}],[c("yd_a"),c("yd_m")],v=>money(v)+" €")/* MK-GRAFIK-BIRLES */}${dkK.replace('class="gru-card"','class="gru-card gru-o-etut"')/* MK-CARI-GENIS: Etüt Cari ayın altında */}</div>`;
     return; }
   /* GIRIS-ISK-GRAFIK (17.11.2026, Melih): Prj grafiğinin altında YD1 (mavi) ve YD2 (turuncu) baz iskonto seyri — ay sonundaki son
      fiyat_parametre_log baz_iskonto değeri (Fiyatlandırma FR / Diğer), log öncesi aylar icmal_satir fr_isk_pct / dig_isk_pct (İcmal ile aynı kural) */
