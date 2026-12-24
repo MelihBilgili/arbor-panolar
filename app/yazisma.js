@@ -31,6 +31,16 @@
   function kisi(){ try{ var m=/\/app\/([^\/]+)\//.exec(location.pathname), k=JSON.parse(localStorage.getItem("arb_kisi_"+(m?m[1]+"/":""))||"null"); return (k&&k.kod)||""; }catch(e){ return ""; } }
   function rest(p){ return fetch(SB+"/rest/v1/"+p,{headers:{apikey:KEY,Authorization:"Bearer "+token()}}).then(function(r){ return r.ok?r.json():[]; }); }
   function rpc(n,b){ return fetch(SB+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(b||{})}).then(function(r){ return r.ok?r.json():[]; }); }
+  /* YAZISMA-EK-AC (24.12.2026, Melih): maile eklenen dosyanın adına basınca dosya açılır (kendiliğinden eklenen teklif PDF'leri, arşivden seçilenler, bilgisayardan bırakılanlar); edge islem:ekac. Tarayıcının gösteremediği tür (Excel, Word…) iner */
+  var GORUR=/\.(pdf|png|jpe?g|gif|webp|txt)$/i;
+  function blobAc(b,ad,w){ var m=(/\.([a-z0-9]+)$/i.exec(ad||"")||[])[1], t={pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",gif:"image/gif",webp:"image/webp",txt:"text/plain"}[String(m||"").toLowerCase()], u=URL.createObjectURL(new Blob([b],{type:t||"application/octet-stream"}));
+    if(t){ if(w) w.location.href=u; else window.open(u,"_blank"); } else { if(w) w.close(); var a=document.createElement("a"); a.href=u; a.download=ad||"dosya"; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(function(){ URL.revokeObjectURL(u); },600000); }
+  async function ekAc(e,yd){ if(!e) return; var w=window.open("","_blank"); try{ if(w) w.document.write("Dosya açılıyor…"); }catch(_e){}
+    try{ var r=await fn({islem:"ekac",yd:yd,bucket:e.bucket,yol:e.yol,parca:e.parca||0,ad:e.ad}); if(!r||!r.urls||!r.urls.length) throw new Error((r&&(r.hata||r.error))||"Dosya bulunamadı");
+      if(r.urls.length===1&&GORUR.test(e.ad||"")){ if(w) w.location.href=r.urls[0]; else window.open(r.urls[0],"_blank"); return; }
+      var P=[]; for(var i=0;i<r.urls.length;i++){ var x=await fetch(r.urls[i]); if(!x.ok) throw new Error("Dosya okunamadı"); P.push(await x.blob()); } blobAc(new Blob(P),e.ad,w);
+    }catch(z){ if(w) w.close(); alert("«"+(e.ad||"Dosya")+"» açılamadı: "+(z.message||z)); } }
   function degFn(b){ return fetch(SB+"/functions/v1/teklif-degerlendir",{method:"POST",headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+token()},body:JSON.stringify(b)}).then(function(r){ return r.json().then(function(o){ o.__s=r.status; return o; }); }); }
   /* TEKLIF-GEREKSINIM-DEGERLENDIRME: değerlendirme penceresi; zorunlu=true iken sonuna kadar okunup (eksik varsa onay kutusu) «Anladım» ile kapanır */
   var DURUM_G={karsilanmadi:["Karşılanmadı","#b40000","#fde8e8",0],kismen:["Kısmen","#a35a00","#fff1dc",1],belirsiz:["Belirsiz","#5a5a00","#fbf7d5",2],karsilandi:["Karşılandı","#1f6b43","#e7f5ec",3]};
@@ -261,9 +271,11 @@
     q("[data-gorsel]").onclick=function(){ q("[data-gorseldosya]").click(); };
     q("[data-gorseldosya]").onchange=function(){ gEkle([].slice.call(this.files)); this.value=""; };
     /* YAZISMA-EK-SURUKLE (15.12.2026, Melih): ekler sürükle-bırak; her seçim listeye eklenir (klasör gerekmez) */
-    var seckinCiz=function(){ var h=CUR.arsiv.map(function(e,i){ return '<span class="cip">📁 '+esc(e.ad)+(e.boyut?' ('+boy(e.boyut)+')':'')+' <a href="#" data-asil="'+i+'" style="color:#b40000;text-decoration:none">✕</a></span>'; }).join("")
-        +CUR.dosya.map(function(f,i){ return '<span class="cip">📎 '+esc(f.name)+' ('+boy(f.size)+') <a href="#" data-dsil="'+i+'" style="color:#b40000;text-decoration:none">✕</a></span>'; }).join("");
+    var seckinCiz=function(){ var h=CUR.arsiv.map(function(e,i){ return '<span class="cip">📁 <a href="#" data-aac="'+i+'" title="Dosyayı aç">'+esc(e.ad)+'</a>'+(e.boyut?' ('+boy(e.boyut)+')':'')+' <a href="#" data-asil="'+i+'" style="color:#b40000;text-decoration:none">✕</a></span>'; }).join("")
+        +CUR.dosya.map(function(f,i){ return '<span class="cip">📎 <a href="#" data-dac="'+i+'" title="Dosyayı aç">'+esc(f.name)+'</a> ('+boy(f.size)+') <a href="#" data-dsil="'+i+'" style="color:#b40000;text-decoration:none">✕</a></span>'; }).join("");
       q("[data-seckin]").innerHTML=h;
+      q("[data-seckin]").querySelectorAll("[data-aac]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); ekAc(CUR.arsiv[+a.dataset.aac],CUR.yd); }; });
+      q("[data-seckin]").querySelectorAll("[data-dac]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); blobAc(CUR.dosya[+a.dataset.dac],CUR.dosya[+a.dataset.dac].name); }; });
       q("[data-seckin]").querySelectorAll("[data-asil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); CUR.arsiv.splice(+a.dataset.asil,1); seckinCiz(); }; });
       q("[data-seckin]").querySelectorAll("[data-dsil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); CUR.dosya.splice(+a.dataset.dsil,1); seckinCiz(); }; }); };
     var dosyaEkle=function(fs){ fs.forEach(function(f){ if(f&&f.size!=null&&!CUR.dosya.some(function(x){ return x.name===f.name&&x.size===f.size; })) CUR.dosya.push(f); }); seckinCiz(); };
