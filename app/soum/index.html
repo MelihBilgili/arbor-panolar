@@ -543,7 +543,7 @@ function urunDeger(seriKod,camRow){
   return o;
 }
 function seriGeo(seriKod){ const G=S.seri&&S.seri.UW_GEO[seriKod]; const Sx=S.seri&&S.seri.SERI.find(x=>x.s===seriKod);
-  let uf=null; if(Sx){ if(typeof Sx.uf==="number") uf=Sx.uf; else if(typeof Sx.uf==="string"){ const a=(Sx.uf.match(/\d+[.,]\d+/g)||[]).map(x=>+x.replace(",",".")); if(a.length) uf=a.reduce((p,q)=>p+q,0)/a.length; } }
+  let uf=null; if(Sx){ if(Sx.ufT!=null) uf=Sx.ufT; /* UW-90S-BD */ else if(typeof Sx.uf==="number") uf=Sx.uf; else if(typeof Sx.uf==="string"){ const a=(Sx.uf.match(/\d+[.,]\d+/g)||[]).map(x=>+x.replace(",",".")); if(a.length) uf=a.reduce((p,q)=>p+q,0)/a.length; } }
   return {df:G?G.df:0.12,bi:G?G.bi:0.014,uf,uf3:Sx&&Sx.uf3!=null?Sx.uf3:null /* UW-90S-PHI (24.12.2026, Melih): 90s üçlü camda sertifika Uf'si */,p2:Sx?Sx.p2:null}; }
 
 /* ---------------- PDF okuma ---------------- */
@@ -1325,6 +1325,8 @@ const psiG=(p,G)=>{ const u=ucluCam(p), k=String(p.seri||"").trim(), T=PSI_G[k]|
 const uw58Mi=p=>/^58f(\s|$)/i.test(String((p||{}).seri||"").trim())&&!giyotinMi(p);
 /* SOUM-261222-UW-90S (22.12.2026, Melih): Pencad'de 90s çizilen poz varsa hesaplanan Uw'nin 90s mi 90f mi değerleriyle yapılacağı da sorulur (S.uf90); 58f / 90f sorusu (S.uf58) ayrı durur */
 const uw90Mi=p=>/^90s(\s|$)/i.test(String((p||{}).seri||"").trim())&&!giyotinMi(p);
+/* UW-90S-BD (24.12.2026, Melih): 90s balkon kapısı pozunda hesaplanan Uw, FTI 140.1745.1/2022 (Dokümanlar 116) kapı kesitleriyle (Uf 1,102); pencere ve giriş kapısı 90s değerlerinde kalır */
+const bal90Mi=p=>/^90s$/i.test(String((p||{}).seri||"").trim())&&!giyotinMi(p)&&/balkon kapisi/.test(nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")))&&!!(S.seri&&S.seri.UW_GEO["90s Bal.Door"]);
 function uwSerSor(){ const P=S.poz||[]; return [["uf58","58f",uw58Mi],["uf90","90s",uw90Mi]].map(([k,ad,mi])=>({k,ad,n:P.filter(mi).length})).filter(x=>x.n); }
 function uw58Sec(k,v,ok){ if(!ok&&S[k]&&S[k]!==v){ const a=k==="uf90"?"90s":"58f"; fsSor("uf-"+k,a+" / 90f seçimi","",S[k]+" değerleri",v+" değerleri",()=>uw58Sec(k,v,1)); return; } if(S[k]===v) return; S[k]=v; if(v==="90f") S.uwMod="hes"; const o=$("uw58-bg"); if(o){ o.remove(); uw58Sor(); } pozCiz(); hesapla(); }
 function uw58Bar(){ const kl=kayitKilitli(); return uwSerSor().map(({k,ad})=>{ const b=v=>'<button type="button" class="emb'+(S[k]===v?' on':'')+'" data-ufk="'+k+'" data-uf58="'+v+'"'+(kl?' disabled':'')+'>'+v+' değerleri</button>'; return '<div style="margin:0 0 6px;padding:6px 10px;border-radius:6px;font-size:12.5px;border:1px solid '+(S[k]?'#cdd6df;background:#f7f9fb':'#f0b4b4;background:#fff3f3;color:#b00020')+'">Pencad\'de '+ad+' çizilen pozlarda hesaplanan Uw: '+b(ad)+b("90f")+(S[k]?'':' <b>seçiniz</b> (seçilene kadar '+ad+' ile hesaplanır)')+'</div>'; }).join(""); }
@@ -1340,7 +1342,7 @@ function uwModulBul(p){ const K=uwCokSeri(p); if(K.length<2) return null; let se
   if(gl){ const say={}; N.forEach(v=>{ if(v>=gl[0]+80&&v<+p.L) say[v]=(say[v]||0)+1; }); const w=Object.keys(say).map(Number).filter(v=>v-gl[0]<450).sort((a,b)=>b-a)[0]; L=w||(+p.L-gl[0]<450?+p.L:null); const h=N.filter(v=>v>=gl[1]+80&&v-gl[1]<450).sort((a,b)=>a-b)[0]; H=h?Math.min(h,+p.H):(+p.H-gl[1]<450?+p.H:null); }
   return {seri,L,H}; }
 function uwModul(p){ if(uwCokSeri(p).length<2||giyotinCiz(p)) return null; const e=p.uwmE||{}, o=p.uwmO===undefined?(p.uwmO=uwModulBul(p)):p.uwmO, b=o||{}; return {seri:e.seri||b.seri||null,L:e.L||b.L||null,H:e.H||b.H||null,elle:p.uwmE||null}; }
-function uwGeo(p,butun){ if(!butun){ const m=uwModul(p); if(m){ const tam=m.seri&&m.L&&m.H; p=Object.create(p,{seri:{value:tam?m.seri:""},L:{value:m.L||p.L},H:{value:m.H||p.H},kyE:{value:0},kdE:{value:0}}); } } if((S.uf58==="90f"&&uw58Mi(p))||(S.uf90==="90f"&&uw90Mi(p))) p=Object.create(p,{seri:{value:"90f"}}); const G=seriGeo(p.seri), A=p.L/1000, B=p.H/1000, Aw=A*B;
+function uwGeo(p,butun){ if(!butun){ const m=uwModul(p); if(m){ const tam=m.seri&&m.L&&m.H; p=Object.create(p,{seri:{value:tam?m.seri:""},L:{value:m.L||p.L},H:{value:m.H||p.H},kyE:{value:0},kdE:{value:0}}); } } if((S.uf58==="90f"&&uw58Mi(p))||(S.uf90==="90f"&&uw90Mi(p))) p=Object.create(p,{seri:{value:"90f"}}); else if(bal90Mi(p)) p=Object.create(p,{seri:{value:"90s Bal.Door"}}); /* UW-90S-BD */ const G=seriGeo(p.seri), A=p.L/1000, B=p.H/1000, Aw=A*B;
   if(giyotinMi(p)&&A>0.25&&B>0.4){ let K, Ag;
     if(ucluCam(p)){ const d=0.108, w=A-2*d, h=B-2*d; Ag=w*h; K=[[1.4853,A*d,0.032,w],[1.4814,2*h*d,0.032,2*h],[1.5538,A*d,0.032,w]]; }
     else { const w=A-0.191, h1=B/2+0.0183-0.165, h2=B/2-0.0183-0.1468; Ag=w*(h1+h2); K=[[1.1957,A*0.0925,0.0258,w],[2.7689,A*0.0725,0.0583,2*w],[1.2705,A*0.1468,0.0258,w],[1.1781,h1*0.0955,0.0258,h1],[1.1013,h2*0.0955,0.0258,h2],[1.1274,h1*0.0955,0.0258,h1],[1.1006,h2*0.0955,0.0258,h2]]; }
