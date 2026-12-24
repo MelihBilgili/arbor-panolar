@@ -357,6 +357,30 @@ async function elleKaydet(b: any) { const row = (await db(`satis_yd_akis?id=eq.$
   if (y && b.tur) await db(`tk_yazisma?id=eq.${y.id}`, { method: "PATCH", body: JSON.stringify({ mail_turu: b.tur }) });
   return { id: y?.id, internet_id: m.internetMessageId, tarih: m.receivedDateTime, ekler: (y?.ekler || []).map((e: any) => e.ad) }; }
 async function notTazele(n = 3) { const A = await db(`rpc/yazisma_not_bayat`, { method: "POST", body: JSON.stringify({ p_limit: n }) }) || []; const out: any[] = []; for (const a of A) { try { const r = await uretimNotu(a.proje); out.push({ proje: a.proje, not: r.notlar.length }); } catch (e) { out.push({ proje: a.proje, hata: String(e).slice(0, 120) }); } } return out; }
+/* YAZISMA-EK-AC (24.12.2026, Melih): gönderilecek eklerin formda açılması. Yalnız çağıranın görebildiği YD satırının projesine ait dosya için 10 dk'lık bağlantı */
+async function ekAc(req: Request, b: any, kim: string) {
+  const yd = +b.yd, bucket = String(b.bucket || ""), yol = String(b.yol || ""), parca = Math.min(+b.parca || 0, 200);
+  if (!yd || !KOVA.includes(bucket) || !yol || yol.includes("..")) throw new Error("Ek yolu geçersiz");
+  if (kim !== "sistem" && kim !== "teklif.form@arbor.com.tr") { /* satır RLS'i çağıranın oturumuyla; teklif.form iki kovayı zaten okur */
+    const r0 = await fetch(`${URL}/rest/v1/satis_yd_akis?id=eq.${yd}&select=id`, { headers: { apikey: SRK, Authorization: req.headers.get("authorization") || "" } });
+    if (!r0.ok || !(await r0.json())?.length) throw new Error("Bu projeye yetkiniz yok");
+  }
+  const ids = ((await db(`rpc/yd_proje_satirlari`, { method: "POST", body: JSON.stringify({ p_yd: yd }) })) || []).map((x: any) => +(x?.yd_proje_satirlari ?? x)).filter((x: number) => x > 0); if (!ids.includes(yd)) ids.push(yd);
+  let izin = false;
+  if (bucket === "soum-teklif") {
+    const T = await db(`soum_teklif?yd_satir_id=in.(${ids.join(",")})&select=id,pdf_yolu,depo_yolu`) || [];
+    izin = T.some((t: any) => t.pdf_yolu === yol || t.depo_yolu === yol);
+    if (!izin && T.length) izin = (await db(`soum_not?soum_teklif_id=in.(${T.map((t: any) => t.id).join(",")})&ekler=not.is.null&select=ekler`) || []).some((n: any) => (n.ekler || []).some((e: any) => e.yol === yol));
+  }
+  if (!izin) izin = (await dosyalar(yd)).some((d: any) => d.bucket === bucket && d.yol === yol);
+  if (!izin) throw new Error("Dosya bu projede bulunamadı");
+  const urls: string[] = [];
+  for (const y of parca ? Array.from({ length: parca }, (_, i) => `${yol}.p${i}`) : [yol]) {
+    const r = await fetch(`${URL}/storage/v1/object/sign/${bucket}/${y.split("/").map(encodeURIComponent).join("/")}`, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 600 }) }); const o = await r.json();
+    if (!r.ok || !o.signedURL) throw new Error("Dosya depoda bulunamadı"); urls.push(`${URL}/storage/v1${o.signedURL}`);
+  }
+  return urls;
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
@@ -365,6 +389,7 @@ Deno.serve(async (req) => {
     const hazir = !!(TEN && CID && SEC);
     if (b.islem === "durum") return j({ hazir });
     if (b.islem === "ek") { if (!/^yazisma\//.test(String(b.yol || ""))) return j({ error: "yol" }, 400); const r = await fetch(`${URL}/storage/v1/object/sign/tk-arsiv/${b.yol}`, { method: "POST", headers: H, body: JSON.stringify({ expiresIn: 600 }) }); const o = await r.json(); return j({ url: o.signedURL ? `${URL}/storage/v1${o.signedURL}` : null }); }
+    if (b.islem === "ekac") { try { return j({ ok: true, urls: await ekAc(req, b, kim) }); } catch (e) { return j({ hata: String((e as Error).message || e) }, 400); } }
     if (b.islem === "uretim_notu") return j({ ok: true, ...(await uretimNotu(String(b.ad || ""))) });
     if (b.islem === "not_tazele") return j({ ok: true, sonuc: await notTazele(+b.n || 3) });
     if (!hazir) return j({ hazir: false, hata: "Microsoft 365 uygulama kaydı bekleniyor (bilgi işlem)." }, 503);
