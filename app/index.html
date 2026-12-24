@@ -479,7 +479,7 @@ async function loadGiris(){
   </style>
   <div class="gr">
     <div id="gr-vakit" class="gr-bxs"><span class="gr-muted">Vakitler yükleniyor…</span></div>
-    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-trm" class="gr-onc gr-cfo" disabled>Termin Onayı Ver</button><!-- GIRIS-TERMIN-ONAY --><button id="gr-mnt" class="gr-onc gr-cfo" disabled>Montaj Onayı Ver</button><!-- GIRIS-MONTAJ-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --><button id="gr-sar" class="gr-onc gr-cfo" disabled>Sel-Arb Revize Onayı Ver</button><!-- GIRIS-SELARB-REVIZE --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
+    <div id="gr-ozel" class="gr-bxs" style="margin:2px 0 8px"></div><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;margin:0 0 8px"><button id="gr-cfo" class="gr-onc gr-cfo" disabled>Cam Fiyat Onayı Ver</button><!-- GIRIS-CAM-ONAY --><button id="gr-iso" class="gr-onc gr-cfo" disabled>İskonto Onayı Ver</button><!-- GIRIS-ISK-ONAY --><button id="gr-trm" class="gr-onc gr-cfo" disabled>Termin Onayı Ver</button><!-- GIRIS-TERMIN-ONAY --><button id="gr-mnt" class="gr-onc gr-cfo" disabled>Montaj Onayı Ver</button><!-- GIRIS-MONTAJ-ONAY --><button id="gr-obn" class="gr-onc gr-cfo" disabled>ÖB Notu Ver</button><!-- GIRIS-OB-NOT --><button id="gr-sar" class="gr-onc gr-cfo" disabled>Sel-Arb Revize Onayı Ver</button><!-- GIRIS-SELARB-REVIZE --><a id="gr-ekt" href="soum/?ekteklif=1" target="_blank" rel="noopener" title="Teklif Hazırlama › Ek teklif talepleri" style="display:none;align-items:center;background:#fff;border:1px solid #c9d6e3;border-radius:6px;padding:5px 14px;font-size:12.5px;font-weight:700;color:#c62828;text-decoration:none;white-space:nowrap"></a><!-- GIRIS-EK-TEKLIF --></div><!-- GIRIS-ONCELIK-BTN: kaldırıldı (YD-ONCELIK-YOK 20.11.2026) --><!-- GIRIS-BTN-ALT (17.11.2026, Melih): Cam Fiyat Onayı Ver yaklaşan özel günlerin altında -->
     <div id="gr-my"></div><!-- MY-FAALIYET / MY-ACIL-GUNDEM-UST: Acil yüklemeler MB gündemin hemen üstünde -->
     <div id="gr-gecmis"></div><!-- GIRIS-GECMIS-HAZIRSIZ -->
     <div id="gr-sahsi"></div><!-- GIRIS-SAHSI-TAKIP -->
@@ -494,7 +494,7 @@ async function loadGiris(){
     <div id="gr-not" style="margin-top:16px"></div><!-- GIRIS-NOT -->
   </div>`;
   const kor=f=>Promise.resolve().then(f).catch(e=>{ try{ console.warn("Giriş:",e); }catch(_){} });
-  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grTrm),kor(grMnt),kor(grObNot),kor(grSaRev),kor(grGundem),kor(grGecmisHazirsiz),kor(grSahsiTakip) /* GIRIS-SAHSI-TAKIP */,kor(grAgBlok),/* GIRIS-OTO-KALDIR (18.12.2026, Melih): otomasyon isabet grafiği Giriş'ten çıkarıldı; grOtoIsabet çağrılmaz */kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
+  await Promise.all([kor(grVakit),kor(grOzel),kor(grCfo),kor(grIso),kor(grTrm),kor(grMnt),kor(grObNot),kor(grSaRev),kor(grEkt),kor(grGundem),kor(grGecmisHazirsiz),kor(grSahsiTakip) /* GIRIS-SAHSI-TAKIP */,kor(grAgBlok),/* GIRIS-OTO-KALDIR (18.12.2026, Melih): otomasyon isabet grafiği Giriş'ten çıkarıldı; grOtoIsabet çağrılmaz */kor(()=>window.GRUST&&GRUST.render(grEl("gr-ust"),{sb:sb,ekleyen:()=>"MB",grafik:true /* GIRIS-GRAFIK-KUTU */})),kor(grSatis),kor(grAhsap),kor(()=>grEl("gr-santiye")&&loadSantiye("gr-santiye")),kor(grEgitim),kor(grNot)]);
 }
 /* OTO-ISABET-GRAFIK (14.12.2026, Melih): Giriş'te mevcut grafiklerin üstünde teklif + etüt otomasyonu günlük isabet grafiği (07.12.2026'dan) —
    isabet = Claude değerinin düzeltilmeden kabul oranı. Kaynak rpc oto_isabet_seri (tablo oto_isabet_gun, pg_cron oto-isabet-gun 23:55). */
@@ -1346,6 +1346,12 @@ async function grSaRev(){
 }
 /* GIRIS-OB-NOT (03.12.2026, Melih): MB'nin ÖB performans notu (ob_prim_ay.mb_notu, dönem = kapanan ay) «İskonto Onayı Ver» gibi düğme.
    Not girilmemişse kırmızı/etkin; tıklayınca 0–10 seçimi → upsert. Girilmişse pasif («ÖB Notu: n»). ÖB Faaliyet panosundaki seçim kutusu da durur. */
+/* GIRIS-EK-TEKLIF (24.12.2026, Melih): onay düğmelerinin sağında beyaz kutuda bekleyen ek teklif sayıları (YD1 / YD2), kırmızı kalın; rpc teklif_bekleyen_sayi */
+async function grEkt(){
+  const b=grEl("gr-ekt"); if(!b) return;
+  const {data,error}=await sb.rpc("teklif_bekleyen_sayi"); if(error||!data){ b.style.display="none"; return; }
+  b.textContent="Bekleyen ek teklif: YD1: "+data.ek1+" · YD2: "+data.ek2; b.style.display="flex";
+}
 async function grObNot(){
   const b=grEl("gr-obn"); if(!b) return;
   const AY=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
