@@ -96,7 +96,7 @@ async function isle(I: any, dene: boolean) {
     const M: any[] = [{ role: "user", content: [{ type: "text", text: soru, cache_control: { type: "ephemeral" } }] }], kalan = { b: 18 * MB };
     for (let t = 0; t < 12; t++) {
       const sure = son - Date.now(); if (sure < 15_000) return await birak("Süre yetmedi");
-      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(sure), headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, max_tokens: 24000, thinking: { type: "between_tools" }, output_config: { effort: "high" }, system: SISTEM, tools: ARAC, messages: M }) });
+      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(sure), headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, max_tokens: 24000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: SISTEM, tools: ARAC, messages: M }) });
       const o = await r.json(); if (!r.ok) return await birak("API: " + JSON.stringify(o?.error || o).slice(0, 250));
       kul.tur++; kul.girdi += (o.usage?.input_tokens || 0) + (o.usage?.cache_creation_input_tokens || 0); kul.onbellek += o.usage?.cache_read_input_tokens || 0; kul.cikti += o.usage?.output_tokens || 0;
       const C = (o.content || []).filter((c: any) => c.type === "tool_use"); if (o.stop_reason === "max_tokens") return await birak("Yanıt çok uzun"); if (!C.length) { M.push({ role: "assistant", content: o.content }, { role: "user", content: "Bir araç çağır: sonuc, dosya_oku, goreve_birak ya da yapilamaz." }); continue; }
