@@ -6,6 +6,7 @@
 // form_erisim'de o forma ve o rol hesabina bagliysa kisiler.email (MB → int@). Baska adrese gonderilemez.
 // Govde: { b64, dosya, baslik, sayfa, form?, kisi? }
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { intMail } from "../_ortak/int_mail.ts"; // INT-MAIL-GRAPH (24.12.2026): önce Microsoft Graph, olmazsa Zapier
 
 const HOOK = Deno.env.get("ARBOR_MAIL_HOOK") || "";
 const SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -82,10 +83,7 @@ Deno.serve(async (req) => {
     const zm = new Date(Date.now() + 3 * 3600e3).toISOString();
     const tr = `${zm.slice(8, 10)}.${zm.slice(5, 7)}.${zm.slice(0, 4)} ${zm.slice(11, 16)}`;
     const html = `<p>${esc(sayfa)} › ${esc(baslik)} tablosunun Excel hali ektedir (${tr}).</p><p>Melih Bilgili</p>`;
-    const r = await fetch(HOOK, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ to: [to], subject: `Excel: ${sayfa} › ${baslik}`, html, file: [sg.data.signedUrl] }),
-    });
+    const r = await intMail({ to: [to], subject: `Excel: ${sayfa} › ${baslik}`, html, file: [sg.data.signedUrl] });
     if (!r.ok) return J({ ok: false, hata: `Mail hattı ${r.status}` }, 502);
 
     // --- 3 gunden eski dosyalari temizle (en eski 100)
