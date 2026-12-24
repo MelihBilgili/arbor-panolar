@@ -544,7 +544,7 @@ function urunDeger(seriKod,camRow){
 }
 function seriGeo(seriKod){ const G=S.seri&&S.seri.UW_GEO[seriKod]; const Sx=S.seri&&S.seri.SERI.find(x=>x.s===seriKod);
   let uf=null; if(Sx){ if(typeof Sx.uf==="number") uf=Sx.uf; else if(typeof Sx.uf==="string"){ const a=(Sx.uf.match(/\d+[.,]\d+/g)||[]).map(x=>+x.replace(",",".")); if(a.length) uf=a.reduce((p,q)=>p+q,0)/a.length; } }
-  return {df:G?G.df:0.12,bi:G?G.bi:0.014,uf,p2:Sx?Sx.p2:null}; }
+  return {df:G?G.df:0.12,bi:G?G.bi:0.014,uf,uf3:Sx&&Sx.uf3!=null?Sx.uf3:null /* UW-90S-PHI (24.12.2026, Melih): 90s üçlü camda sertifika Uf'si */,p2:Sx?Sx.p2:null}; }
 
 /* ---------------- PDF okuma ---------------- */
 async function pdfAc(file){
@@ -1320,7 +1320,7 @@ const giyotinMi=p=>{ if(!s68p(p)) return giyotinCiz(p); if(p.kanatElle&&+p.kanat
 const giyotinCiz=p=>{ if(p.gs&&p.gs.tip) return p.gs.tip==="giyotin"; const n=nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")); return /giyotin/.test(n)&&!/vasistas|sabit kanat/.test(n); };
 const ucluCam=p=>(String(p.camPdf||p.camFr||"").split(", Ug=")[0].match(/\//g)||[]).length>=4;
 /* SOUM-261218-MKB61-PSI (18.12.2026, Melike Başaran): Uw hesabında Ψg seri ve cam tipine göre (ikili / üçlü cam) MKB tablosundan; tabloda yoksa Ürün Konfigürasyonu p2/p3, sonra Pencad Warm Edge, sonra seri p2 */
-const PSI_G={"68s":[0.032,null],"78s":[0.032,0.030],"90s":[0.032,0.030],"58f":[0.035,null],"68f":[0.035,0.032],"68m":[0.035,0.032],"78t":[0.033,0.032],"78t-a Bal.Door":[0.033,0.032],"78a":[0.033,0.032],"68k":[0.032,0.030],"68p":[0.032,0.030]};
+const PSI_G={"68s":[0.032,null],"78s":[0.032,0.030],"90s":[0.032,0.027],"58f":[0.035,null],"68f":[0.035,0.032],"68m":[0.035,0.032],"78t":[0.033,0.032],"78t-a Bal.Door":[0.033,0.032],"78a":[0.033,0.032],"68k":[0.032,0.030],"68p":[0.032,0.030]};
 const psiG=(p,G)=>{ const u=ucluCam(p), k=String(p.seri||"").trim(), T=PSI_G[k]||PSI_G[k.split(" ")[0]], v=T?T[u?1:0]:null; if(v!=null) return v; const Sx=S.seri&&S.seri.SERI&&S.seri.SERI.find(x=>x.s===p.seri), v2=Sx?(u?Sx.p3:Sx.p2):null; return v2!=null?v2:(S.psi!=null?S.psi:G.p2); };
 const uw58Mi=p=>/^58f(\s|$)/i.test(String((p||{}).seri||"").trim())&&!giyotinMi(p);
 /* SOUM-261222-UW-90S (22.12.2026, Melih): Pencad'de 90s çizilen poz varsa hesaplanan Uw'nin 90s mi 90f mi değerleriyle yapılacağı da sorulur (S.uf90); 58f / 90f sorusu (S.uf58) ayrı durur */
@@ -1345,7 +1345,7 @@ function uwGeo(p,butun){ if(!butun){ const m=uwModul(p); if(m){ const tam=m.seri
     if(ucluCam(p)){ const d=0.108, w=A-2*d, h=B-2*d; Ag=w*h; K=[[1.4853,A*d,0.032,w],[1.4814,2*h*d,0.032,2*h],[1.5538,A*d,0.032,w]]; }
     else { const w=A-0.191, h1=B/2+0.0183-0.165, h2=B/2-0.0183-0.1468; Ag=w*(h1+h2); K=[[1.1957,A*0.0925,0.0258,w],[2.7689,A*0.0725,0.0583,2*w],[1.2705,A*0.1468,0.0258,w],[1.1781,h1*0.0955,0.0258,h1],[1.1013,h2*0.0955,0.0258,h2],[1.1274,h1*0.0955,0.0258,h1],[1.1006,h2*0.0955,0.0258,h2]]; }
     const Af=Aw-Ag, lg=K.reduce((t,k)=>t+k[3],0); return {giy:true,uc68:uclu68p(p),A,B,Ag,Aw,Af,lg,uf:K.reduce((t,k)=>t+k[0]*k[1],0)/Af,psi:K.reduce((t,k)=>t+k[2]*k[3],0)/lg,df:null,bi:null,nA:2,nB:2}; }
-  const nA=2+kdSay(p), nB=2+kySay(p), Ag=Math.max(0,A-nA*G.df)*Math.max(0,B-nB*G.df); return {giy:false,uc68:uclu68p(p),A,B,Ag,Aw,Af:Aw-Ag,lg:2*((A-2*(G.df-G.bi))+(B-2*(G.df-G.bi))),uf:G.uf,psi:psiG(p,G)/* SOUM-261218-MKB61-PSI */,df:G.df,bi:G.bi,nA,nB}; }
+  const nA=2+kdSay(p), nB=2+kySay(p), Ag=Math.max(0,A-nA*G.df)*Math.max(0,B-nB*G.df); return {giy:false,uc68:uclu68p(p),A,B,Ag,Aw,Af:Aw-Ag,lg:2*((A-2*(G.df-G.bi))+(B-2*(G.df-G.bi))),uf:G.uf3!=null&&ucluCam(p)?G.uf3:G.uf,psi:psiG(p,G)/* SOUM-261218-MKB61-PSI */,df:G.df,bi:G.bi,nA,nB}; }
 function uwHes(p,butun){ const g=uwGeo(p,butun); return Object.assign(g,{ug:p.ug,u:!g.uc68&&g.uf!=null&&p.ug!=null&&g.psi!=null?(g.Ag*p.ug+g.Af*g.uf+g.lg*g.psi)/g.Aw:null}); }
 function uwDeger(p){ if(S.uwMod==="hes"){ const h=uwHes(p), u=h.u; if(u!=null) return Math.round(u*100)/100; if(h.uc68) return null; /* SOUM-261224-UW68P */ } return p.uw; } /* SOUM-UW-HUCRE (16.11.2026, Melike Başaran): "Uw" seçiliyken Uw hücresi hesaplanan Uw'yi gösterir; Excel/PDF teklifi ve uygunluk bu değeri kullanır */
 /* SOUM-261222-UW-UYARI (22.12.2026, Melih «b»): Excel / PDF / proje mailinden önce, çıktıya yazılacak Uw istenen Uw'yi aşıyorsa pozlar listelenir ve devam edilip edilmeyeceği sorulur (engellemez). İstenen Uw sırası: Sayım satırı → DPGF → Proje Notu Uw (pencere / kapı ayrı okunur). */

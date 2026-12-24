@@ -232,7 +232,7 @@ const $=id=>document.getElementById(id);
 const SERI=[ /* URUN-KONFIG-MAKSCAM-261119 (20.11.2026, MKB talebi, Melih onayı): maks cam = teknik sunum "Cam Kalınlıklarına Göre Seri Seçimleri"; sabit/kanat ayrı olanlarda kanat (küçük) değer, sabit maxNot'ta. Önceki: 78s 40, 90s 52, 68f/68f Bal.Door/68m 52, 78t (+Top/Side, 78t-a Bal.Door) 44, 78a Top/Side 44, 78a 52.28 */
   {s:"68s",a:"Simplist",max:32 /* URUN-KONFIG-MAKS32-261210 (EU 10.12.2026; önce 31) */,uf:1.40,p2:0.032,p3:null,uw:{d:1.30}},
   {s:"78s",a:"Simplist",max:42,uf:1.28,p2:0.032,p3:0.03,uw:{d:1.24,t36:0.96}},
-  {s:"90s",a:"Simplist",max:54,uf:1.15,p2:0.032,p3:0.03,uw:{d:1.20,t36:0.92,t44:0.85}},
+  {s:"90s",a:"Simplist",max:54,uf:1.15,uf3:0.959,p2:0.032,p3:0.027,uw:{d:1.20,t36:0.85,t44:0.78}}, /* UW-90S-PHI (24.12.2026, Melih «b»: standart 90s'te köpük yalıtım var): üçlü camda PHI sertifikası 1025 (2146wi04, 31.12.2026) — Uf üst/yan 0,93, alt 1,06 → alanla ağırlıklı uf3 0,959; ψg 0,027 (44 mm üçlü, Swisspacer Ultimate). 1230×1480: Ug 0,90/0,64/0,58/0,54 → 0,99/0,81/0,77/0,74 sertifikayla aynı. Çift cam değişmedi (Uf 1,15). Önceki: p3 0,03, t36 0,92, t44 0,85 */
   {s:"58f",a:"Flat",max:52,maxNot:"51-52 mm (Enes Uzun, 27.10.2026)",uf:"1,4853; 1,4814; 1,5538",p2:0.035,p3:0.03,uw:{d:1.28,t36:0.97}}, /* UW-58F-FTI (24.12.2026, Melih: avantajlı olan rapor değeri): 1,40 → 1,28; FTI 140.1583.1/2021 (Dokümanlar 140/141) ve 58f DoP (331) */ /* URUN-KONFIG-EU-TERMAL (27.10.2026, Melih): 58f Uf FTI test değerleri (ahşap ayrımı kalktı) */
   {s:"68f",a:"Flat",max:55,maxNot:"Sabit 60 / Kanat 55 mm — teknik sunum (Melike Başaran, Enes Uzun teyidi, 20.11.2026)",uf:1.30,p2:0.035,p3:0.032,uw:{d:1.27,t36:0.99,t44:0.93}},
   {s:"68f Bal.Door",a:"Flat",max:55,maxNot:"Sabit 60 / Kanat 55 mm — teknik sunum (Melike Başaran, Enes Uzun teyidi, 20.11.2026)",uf:"1,37; 1,37; 1,37; 3,627",p2:0.035,p3:0.032,uw:{d:1.36}},
@@ -301,7 +301,7 @@ const UW_GEO={"68s":{ag:1.252,l:4.572,af:0.598,df:0.120,bi:0.014},"78s":{ag:1.22
   "78a Side Hung":{ag:1.3593,l:4.73,af:0.5607,df:0.108,bi:0.014,w0:1.2,h0:1.6,afs:[0.11981,0.11981,0.16053,0.16053]}};
 const SF_ALFA=0.4, SF_HE=25; /* URUN-KONFIG-EU-TERMAL (27.10.2026, Melih): Sff = αf·Uf/he = 0,4·Uf/25 (XP P50-777); önceden 0 */
 let UK_W=1.23, UK_H=1.48;
-function ufSayi(S){ if(typeof S.uf==="number") return S.uf; if(typeof S.uf==="string"){ const a=(S.uf.match(/\d+[.,]\d+/g)||[]).map(x=>+x.replace(",",".")), G0=UW_GEO[S.s];
+function ufSayi(S,C){ if(C&&C.y==="Üçlü"&&S.uf3!=null) return S.uf3; /* UW-90S-PHI */ if(typeof S.uf==="number") return S.uf; if(typeof S.uf==="string"){ const a=(S.uf.match(/\d+[.,]\d+/g)||[]).map(x=>+x.replace(",",".")), G0=UW_GEO[S.s];
   if(G0&&G0.afs&&G0.afs.length===a.length){ const t=G0.afs.reduce((p,q)=>p+q,0); return a.reduce((p,u,i)=>p+u*G0.afs[i],0)/t; } /* URUN-KONFIG-EU-TERMAL: kesit alanlarıyla ağırlıklı Uf */
   if(a.length) return a.reduce((p,q)=>p+q,0)/a.length; } return null; } /* URUN-KONFIG-UF-ESIT (19.10.2026, Melih): çok Uf'li seride Af·Uf = Σ Afi·Ufi, Afi şimdilik eşit → Uf = ortalama */
 function geo(S){ const G=UW_GEO[S.s]; if(!G) return null; const W=UK_W, H=UK_H, d=G.df, c=G.df-G.bi;
@@ -310,14 +310,14 @@ function geo(S){ const G=UW_GEO[S.s]; if(!G) return null; const W=UK_W, H=UK_H, 
   const ag=G.ag*agF(W,H)/agF(W0,H0), af=G.af*(W*H-agF(W,H))/(W0*H0-agF(W0,H0)), l=G.l*lF(W,H)/lF(W0,H0);
   return {ag,af,l,aw:W*H}; }
 const psiOf=(S,C)=>C.y==="Üçlü"?S.p3:C.y==="Çift"?S.p2:C.y==="Tek"?0:null;
-function uwHesap(S,C){ const G=geo(S), uf=ufSayi(S); if(!G||uf==null||C.ug==null) return null;
+function uwHesap(S,C){ const G=geo(S), uf=ufSayi(S,C); if(!G||uf==null||C.ug==null) return null;
   const psi=psiOf(S,C); if(psi==null) return null;
   return (G.ag*C.ug+G.af*uf+G.l*psi)/G.aw; }
-function uwHesapTip(S,C){ const G=geo(S), uf=ufSayi(S), psi=psiOf(S,C)||0;
+function uwHesapTip(S,C){ const G=geo(S), uf=ufSayi(S,C), psi=psiOf(S,C)||0;
   return "EN ISO 10077-1, "+Math.round(UK_W*1000)+"×"+Math.round(UK_H*1000)+" mm: ("+f(G.ag,3)+"×"+f(C.ug,2)+" + "+f(G.af,3)+"×"+f(uf,2)+" + "+f(G.l,3)+"×"+f(psi,4)+") / "+f(G.aw,4)+(typeof S.uf==="string"?" · Uf: "+S.uf+(UW_GEO[S.s]&&UW_GEO[S.s].afs?" (kesit alanlarıyla ağırlıklı)":" (eşit alan → ortalama)"):""); }
-function swHesap(S,C){ const G=geo(S), uf=ufSayi(S); if(!G||uf==null||C.g==null) return null; const sf=SF_ALFA*uf/SF_HE; return (C.g*G.ag+sf*G.af)/(G.ag+G.af); }
+function swHesap(S,C){ const G=geo(S), uf=ufSayi(S,C); if(!G||uf==null||C.g==null) return null; const sf=SF_ALFA*uf/SF_HE; return (C.g*G.ag+sf*G.af)/(G.ag+G.af); }
 function tlwHesap(S,C){ const G=geo(S); if(!G||C.tl==null) return null; return C.tl*G.ag/(G.ag+G.af); }
-function swTip(S,C){ const G=geo(S), uf=ufSayi(S), sf=SF_ALFA*uf/SF_HE; return "Sfw = (Sfg·Ag + Sff·Af)/(Ag+Af) = ("+f(C.g,2)+"×"+f(G.ag,3)+" + "+f(sf,3)+"×"+f(G.af,3)+") / "+f(G.ag+G.af,3)+" · Sff = αf·Uf/he = 0,4×"+f(uf,2)+"/25 (XP P50-777)"; }
+function swTip(S,C){ const G=geo(S), uf=ufSayi(S,C), sf=SF_ALFA*uf/SF_HE; return "Sfw = (Sfg·Ag + Sff·Af)/(Ag+Af) = ("+f(C.g,2)+"×"+f(G.ag,3)+" + "+f(sf,3)+"×"+f(G.af,3)+") / "+f(G.ag+G.af,3)+" · Sff = αf·Uf/he = 0,4×"+f(uf,2)+"/25 (XP P50-777)"; }
 function tlwTip(S,C){ const G=geo(S); return "Tlw = Tlg·σ, σ = Ag/(Ag+Af) = "+f(G.ag,3)+" / "+f(G.ag+G.af,3)+" = "+f(G.ag/(G.ag+G.af),3); } /* NOTASYON-SFG-TLG (26.10.2026): Sfw/Sfg pencere/cam solar faktörü, Tlw/Tlg pencere/cam ışık geçirimi; Sff kasa */
 const UGKEY={"1.1":"d","0.7":"t36","0.6":"t44"};
 const num=v=>{ v=String(v==null?"":v).trim().replace(",","."); return v===""||isNaN(+v)?null:+v; };
@@ -325,6 +325,7 @@ const f=(v,d)=>v==null?"–":(+v).toFixed(d).replace(".",","); /* SERI-BICIM (12
 const AHSAP_AD={cam:"Çam / Lareks",mese:"Meşe / Okaliptüs"};
 const sAd=r=>r.S.s+(r.ah?" "+AHSAP_AD[r.ah]:""); /* URUN-KONFIG-58F-AGAC (19.10.2026): 58f ağaç türüne göre iki seri (seçim + tablo) */ /* URUN-KONFIG-AHSAP: 58f her cam için iki ahşap satırı */
 function ufHesap(S,C,ah){
+  if(C.y==="Üçlü"&&S.uf3!=null) return S.uf3; /* UW-90S-PHI */
   if(S.uf!=="ahsap") return S.uf;
   const t=UF58[ah||"cam"]; if(C.y==="Üçlü") return t.u; return C.k<30?t.c24:t.c36;
 }
@@ -534,7 +535,7 @@ function ciz(){
 }
 function seriTablo(){
   const u58=a=>{ const t=UF58[a]; return AHSAP_AD[a]+": "+f(t.c24,2)+" / "+f(t.c36,2)+" / "+f(t.u,2); };
-  const rows=SERI.map(S=>{ const uf=S.uf==="ahsap"?u58("cam")+"<br>"+u58("mese")+" <span style='color:#8a97a4'>(24 / 36 mm / üçlü)</span>":(S.uf==null?"–":(typeof S.uf==="number"?f(S.uf,2):esc(S.uf)));
+  const rows=SERI.map(S=>{ const uf=S.uf==="ahsap"?u58("cam")+"<br>"+u58("mese")+" <span style='color:#8a97a4'>(24 / 36 mm / üçlü)</span>":(S.uf==null?"–":(typeof S.uf==="number"?f(S.uf,2)+(S.uf3!=null?" · üçlü cam "+f(S.uf3,2):""):esc(S.uf)));
     const dbs=CAM.map(C=>C.db[S.s]).filter(v=>v!=null);
     return '<tr><td class="l seri">'+esc(S.s)+'</td><td class="l"><span class="etk '+esc(S.a)+'">'+esc(S.a)+'</span></td>'
       +'<td title="'+esc(S.maxNot||"")+'">'+(S.max==null?"–":f(S.max,0))+(S.maxNot?" *":"")+'</td><td class="l">'+uf+'</td>'
@@ -882,7 +883,7 @@ window.addEventListener("scroll",smKapat,true);
    bu serinin belgeleri; Görüntüle / İndir = Storage 'dokumanlar' imzalı bağlantı (1 saat); 50 MB üstü -> OneDrive paylaşım klasörü.
    Seri eşlemesi: satırın seri adındaki kod(lar) (78t-a … -> 78t + 78a; "58f Çam / Lareks" -> 58f). Satırın Ürün Rw+Ctr / Hesaplanan-sertifika Uw değerini adında taşıyan belge ★ ile üstte. */
 const SERT_OD="https://1drv.ms/f/c/67beba4c65f73a19/IgDZFFLVqDQ9T4RgpLw9iM3FAQPNaSwzfdMuMhNSbxgMAbw?e=Gz3Hbj";
-function sertKodlar(r){ const n=String(r&&r.S&&r.S.s||""); const m=/^(\d{2})([a-z])(?:-([a-z]))?/i.exec(n); if(!m) return [];
+function sertKodlar(r){ const n=String(r&&r.S&&r.S.s||""); if(n==="MR") return ["MR"]; /* SERT-BAG-14 (24.12.2026): Cephe raporu 1001 dokuman_cam'dan */ const m=/^(\d{2})([a-z])(?:-([a-z]))?/i.exec(n); if(!m) return [];
   const k=[m[1]+m[2].toLowerCase()]; if(m[3]) k.push(m[1]+m[3].toLowerCase()); return k; }
 let _SERT=null;
 async function sertYukle(){ if(_SERT) return _SERT;
@@ -910,7 +911,8 @@ async function sertAc(r){
   document.body.appendChild(p);
   let L; try{ L=await sertYukle(); }catch(e){ p.querySelector(".gv").innerHTML='<div class="bos">Okunamadı: '+esc(e.message||e)+'</div>'; return; }
   const kod68=kod.flatMap(sertEk), kodT=[...kod,...kod68], kendi=d=>[d.seri,d.seri2,d.seri3,d.seri4].some(x=>kod.includes(String(x||"").toLowerCase())); /* SERT-68S-78S-90S */
-  L=L.filter(d=>[d.seri,d.seri2,d.seri3,d.seri4].some(x=>kodT.includes(String(x||"").toLowerCase())));
+  const bagNr=new Set((window._DCAM||[]).filter(x=>x.seri===r.S.s).map(x=>x.nr)); /* SERT-BAG-14 */
+  L=L.filter(d=>bagNr.has(d.nr)||[d.seri,d.seri2,d.seri3,d.seri4].some(x=>kodT.includes(String(x||"").toLowerCase())));
   const ESN=new Map(); (window._DCAM||[]).forEach(x=>{ if((x.seri===r.S.s||(x.seri==="78t-a Side"&&/Side Hung/.test(r.S.s))||(x.seri==="78t-a Top"&&/Top Swing/.test(r.S.s))||kodT.includes(String(x.seri||"").toLowerCase()))&&nrmAd2(x.cam)===nrmAd2(r.C.c)) ESN.set(x.nr,(kod68.includes(String(x.seri||"").toLowerCase())?"68s testi, "+r.S.s+" için de geçerli · ":"")+(x.not_||"")); }); /* URUN-KONFIG-SERT-ESLEME */ /* URUN-KONFIG-SERT-ESLEME2 (20.10.2026): seri tam adla da eşleşir (78t-a Side); akustik rapor YALNIZ eşleme tablosundan — addaki dB çoğu raporda Rw, Rw+Ctr değil */
   /* URUN-KONFIG-SERT-CAM (20.10.2026, Melih): yalnız bu camın bu seriyle test edildiği belge(ler) */
   { const Kc=(!r.C.liste&&r.C.db)?r.C:CAM.find(x=>nrmAd2(x.c)===nrmAd2(r.C.c)&&x.ug===r.C.ug)||CAM.find(x=>nrmAd2(x.c)===nrmAd2(r.C.c)); /* URUN-KONFIG-SERT-CAM2 */
