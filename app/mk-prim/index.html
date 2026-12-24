@@ -793,11 +793,14 @@ try{ sb.from("form_erisim").select("yol,ad,sira,kisiler,herkes").order("sira").t
   const es=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const tl=(v,p)=>v==null?"–":(+v).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2})+(p==="GBP"?" £":" €");
   const zm=d=>d?new Date(d).toLocaleString("tr-TR",{dateStyle:"short",timeStyle:"short"}):"–";
+  const AD={fr:["Total livré sur chantier","Livré sur chantier"],en:["Total Delivered to Site","Delivered to site"],de:["Gesamt frei Baustelle","Lieferung frei Baustelle"]}; /* app/soum tt / DE_T ile aynı */
+  const ad=r=>{ const a=AD[r.dil]||AD.fr; return r.genel!=null?a[0]:a[1]+" (indirim öncesi)"; };
   let L=[], P=null;
   async function yukle(){
-    const {data,error}=await sb.from("soum_teklif").select("id,kaynak_id,proje,firma,ref,toplam,genel,para_birimi,urun_adet,olusturma,olusturan_kisi,duzenleyen,rev_not,gecerli,form_yolu").eq("durum","yonetim").order("id");
+    const {data,error}=await sb.from("soum_teklif").select("id,kaynak_id,proje,firma,ref,toplam,genel,para_birimi,urun_adet,olusturma,olusturan_kisi,duzenleyen,rev_not,gecerli,form_yolu,dil,yd_satir_id").eq("durum","yonetim").order("id");
     if(error){ b.title="Teklifler okunamadı: "+error.message; return; }
     const D=(data||[]).filter(r=>r.gecerli!==false&&r.form_yolu), ust=new Set(D.map(r=>r.kaynak_id)); L=D.filter(r=>!ust.has(r.id));
+    const en=L.filter(r=>r.dil==="en"&&r.yd_satir_id); if(en.length){ try{ const u=await sb.from("satis_yd_akis").select("id,ulke").in("id",en.map(r=>r.yd_satir_id)); (u.data||[]).forEach(y=>{ if(/^\s*(almanya|deutschland|germany|allemagne|de|deu)\s*$/i.test(y.ulke||"")) en.forEach(r=>{ if(r.yd_satir_id===y.id) r.dil="de"; }); }); }catch(e){} } /* teklif dili: ülke Almanya → Almanca (app/soum ULKE_DE ile aynı) */
     b.disabled=!L.length; b.classList.toggle("var",L.length>0); b.textContent="Teklif Onayı Ver"+(L.length>1?" ("+L.length+")":"");
     b.title=L.length?L.length+" teklif yönetim onayı bekliyor":"Onay bekleyen teklif yok";
   }
@@ -806,7 +809,7 @@ try{ sb.from("form_erisim").select("yol,ad,sira,kisiler,herkes").order("sira").t
     if(P) P.remove(); P=document.createElement("div"); P.id="tkoPop";
     const s=(a,c)=>'<tr><td>'+a+'</td><td>'+c+'</td></tr>';
     P.innerHTML='<div class="k"><div class="h"><b>Teklif Onayı</b><button type="button" class="x" title="Kapat">✕</button></div>'+(mesaj?'<div class="s'+(hata?' e':'')+'" style="margin:0 0 8px">'+es(mesaj)+'</div>':'')
-      +(L.length?L.map(r=>'<div class="r" data-id="'+r.id+'"><table>'+s("Proje",'<b>'+es(r.proje||"–")+'</b> · Ref '+es(r.ref||"–")+' · Form F-'+r.id)+s("Müşteri",es(r.firma||"–"))+s(r.genel!=null?"Total livré sur chantier":"Livré sur chantier (prorata ve indirim hariç)",'<b>'+tl(r.genel!=null?r.genel:r.toplam,r.para_birimi)+'</b>'+(r.urun_adet!=null?' · '+r.urun_adet+' adet':''))
+      +(L.length?L.map(r=>'<div class="r" data-id="'+r.id+'"><table>'+s("Proje",'<b>'+es(r.proje||"–")+'</b> · Ref '+es(r.ref||"–")+' · Form F-'+r.id)+s("Müşteri",es(r.firma||"–"))+s(ad(r),'<b>'+tl(r.genel!=null?r.genel:r.toplam,r.para_birimi)+'</b>'+(r.urun_adet!=null?' · '+r.urun_adet+' adet':''))
         +s("Son kayıt",zm(r.olusturma)+' · '+es(r.duzenleyen||r.olusturan_kisi||"–"))+s("Revize notu",'<span style="white-space:pre-wrap">'+es(r.rev_not||"–")+'</span>')+'</table>'
         +'<div class="b"><button type="button" data-o>Teklifi Onayla</button><a href="../soum/?teklif='+r.id+'" target="_blank">Teklifi Aç</a></div></div>').join(""):(mesaj?'':'<div class="r">Onay bekleyen teklif yok.</div>'))+'</div>';
     document.body.appendChild(P);
