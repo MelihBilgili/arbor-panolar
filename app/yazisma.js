@@ -93,6 +93,7 @@
    +"#yz .yt{font:inherit;font-size:11px;border:1px solid #9fb4c9;background:#fff;color:#16324f;border-radius:10px;padding:1px 8px;cursor:pointer}"
    +"#yz .arac{display:flex;gap:4px;align-items:center;flex-wrap:wrap;border:1px solid #cfd8e2;border-bottom:0;border-radius:8px 8px 0 0;background:#f4f7fa;padding:4px 6px;margin-top:8px}"
    +"#yz .arac button{font:inherit;min-width:28px;height:26px;border:1px solid transparent;background:none;border-radius:5px;cursor:pointer;color:#16324f}#yz .arac button:hover{border-color:#9fb4c9;background:#fff}#yz .arac select{padding:2px 4px;height:26px;font-size:12px}#yz .arac input[type=color]{width:30px;height:26px;padding:0 2px;border-radius:5px}#yz .arac .ay{width:1px;height:18px;background:#cfd8e2;margin:0 3px}"
+   +"#yz .gb{position:fixed;z-index:5;outline:2px solid #2f6fad;pointer-events:none}#yz .gb i{position:absolute;bottom:-7px;width:13px;height:13px;background:#2f6fad;border:2px solid #fff;border-radius:3px;box-sizing:border-box;pointer-events:auto;touch-action:none}#yz .gb i[data-kose=sag]{right:-7px;cursor:nwse-resize}#yz .gb i[data-kose=sol]{left:-7px;cursor:nesw-resize}#yz .gba{position:fixed;z-index:6;gap:3px;align-items:center;background:#fff;border:1px solid #cfd8e2;border-radius:8px;box-shadow:0 3px 12px rgba(0,0,0,.18);padding:4px 6px;font-size:12px;white-space:nowrap}#yz .gba button{border:1px solid #cfd8e2;background:#f6f8fa;border-radius:5px;padding:2px 7px;font-size:12px;cursor:pointer;color:#1c2430}#yz .gba span{color:#5a6b7d;margin-left:4px}"
    +"#yz [data-metin]{flex:1;min-height:340px;border:1px solid #cfd8e2;border-radius:0 0 8px 8px;padding:12px 14px;overflow:auto;outline:none;font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.4;background:#fff}#yz [data-metin] img{max-width:100%;height:auto}#yz [data-metin]:focus{border-color:#6f93b8}"
    +"#yz .birak{border:2px dashed #b9c8d8;border-radius:8px;padding:8px 10px;color:#5a6b7d;font-size:12px;cursor:pointer;background:#fafcfe}#yz .birak.uzr{border-color:#2e7d54;background:#eef6ee;color:#1f6b43}"
    +"#yz .cip{display:inline-block;background:#eef3f8;border:1px solid #cfd8e2;border-radius:10px;padding:1px 8px;margin:4px 4px 0 0;font-size:11.5px}"
@@ -170,7 +171,7 @@
       +'<select data-boyut title="Yazı boyutu"><option value="">Boyut</option><option value="2">Küçük</option><option value="3">Normal</option><option value="4">Büyük</option><option value="5">Daha büyük</option></select>'
       +'<input type="color" data-renk value="#c00000" title="Yazı rengi (seçili metne)"><button type="button" data-renkuy title="Son rengi seçili metne uygula" style="color:#c00000;font-weight:700">A</button><span class="ay"></span>'
       +'<button type="button" data-k="insertUnorderedList" title="Madde işaretli liste">• ≡</button><button type="button" data-k="insertOrderedList" title="Numaralı liste">1.≡</button><button type="button" data-k="removeFormat" title="Biçimi temizle">⌫ Biçim</button><span class="ay"></span>'
-      +'<button type="button" data-gorsel title="Metne görsel ekle (görseli yapıştırabilir ya da sürükleyebilirsiniz)">🖼 Görsel</button><input type="file" data-gorseldosya accept="image/*" multiple style="display:none"></div>'
+      +'<button type="button" data-gorsel title="Metne görsel ekle (görseli yapıştırabilir ya da sürükleyebilirsiniz; boyutlandırmak için görsele tıklayınız)">🖼 Görsel</button><input type="file" data-gorseldosya accept="image/*" multiple style="display:none"></div>'
       +'<div data-metin contenteditable="true" spellcheck="true" data-imla="YAZISMA-IMLA-DIL"></div>'
       +'<div style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px"><label style="display:flex;gap:4px;align-items:center;margin:0;font-weight:400"><input type="checkbox" data-imza checked style="width:auto"> İmza ekle (logolu standart imza; elle imza yazmayınız)</label><a href="#" data-imzaon>İmzayı göster</a></div><div data-imzagos style="display:none;border:1px dashed #cfd8e2;border-radius:6px;padding:6px 8px;margin-top:4px;background:#fff;overflow:auto"></div>'
       +'<label>Ekler</label><div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap"><div class="birak" data-birak style="flex:1;min-width:240px">📎 Dosyaları buraya sürükleyip bırakın ya da tıklayıp seçin — birden fazla dosya; her seçim listeye eklenir</div><input type="file" data-ek multiple style="display:none"><button class="yt" data-arsiv type="button" style="padding:4px 10px;border-radius:8px">📁 Arşivden ekle</button></div><div data-seckin></div>'
@@ -236,6 +237,27 @@
       var h=dt.getData("text/html"); if(h&&/<img/i.test(h)){ htmlKoy(temizle(h)); yabanciGorseller([]); return; }
       var ul=(dt.getData("text/uri-list")||"").split(/\r?\n/).filter(function(x){ return x&&x[0]!=="#"; }); if(ul.length&&/\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(ul[0])){ htmlKoy('<img src="'+esc(ul[0])+'">'); yabanciGorseller([]); return; }
       var t=dt.getData("text/plain"); if(t){ aralikGeri(); document.execCommand("insertText",false,t); } });
+    /* YAZISMA-GORSEL-BOYUT (24.12.2026, Melih): metindeki görsele tıklanınca çerçeve çıkar; köşeden sürükleyerek ya da − / + / % düğmeleriyle büyütülüp küçültülür (en-boy oranı korunur); genişlik mailde de geçerlidir */
+    var gbS=null, gbK=document.createElement("div"); gbK.className="gb"; gbK.style.display="none"; gbK.innerHTML='<i data-kose="sag"></i><i data-kose="sol"></i>';
+    var gbA=document.createElement("div"); gbA.className="gba"; gbA.style.display="none";
+    gbA.innerHTML='<button type="button" data-gb="-" title="Küçült">−</button><button type="button" data-gb="+" title="Büyüt">+</button><button type="button" data-gb="25" title="Metin alanı genişliğinin %25\'i">%25</button><button type="button" data-gb="50">%50</button><button type="button" data-gb="75">%75</button><button type="button" data-gb="100">%100</button><button type="button" data-gb="0" title="İlk boyutuna döndür">↺ İlk boyut</button><span></span>';
+    q(".yaz").appendChild(gbK); q(".yaz").appendChild(gbA);
+    var gbEn=function(){ var s=getComputedStyle(ed); return ed.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight); };
+    var gbKapat=function(){ gbS=null; gbK.style.display=gbA.style.display="none"; };
+    var gbCiz=function(){ if(!gbS) return; if(!ed.contains(gbS)){ gbKapat(); return; } var r=gbS.getBoundingClientRect(), e=ed.getBoundingClientRect(), gor=r.bottom>e.top+4&&r.top<e.bottom-4; gbK.style.display=gor?"block":"none"; gbA.style.display=gor?"flex":"none"; if(!gor) return;
+      gbK.style.left=r.left+"px"; gbK.style.top=r.top+"px"; gbK.style.width=r.width+"px"; gbK.style.height=r.height+"px"; gbK.style.clipPath="inset("+Math.max(-8,e.top-r.top)+"px -8px "+Math.max(-8,r.bottom-e.bottom)+"px -8px)";
+      gbA.querySelector("span").textContent=Math.round(r.width)+" × "+Math.round(r.height)+" px"; gbA.style.left=Math.max(e.left+4,Math.min(r.left,e.right-gbA.offsetWidth-20))+"px"; gbA.style.top=(r.top-e.top>gbA.offsetHeight+6?r.top-gbA.offsetHeight-6:Math.max(r.top,e.top)+6)+"px"; };
+    var gbVer=function(w){ if(!gbS) return; w=Math.round(Math.max(40,Math.min(gbEn(),w))); gbS.setAttribute("width",w); gbS.removeAttribute("height"); gbS.style.width=w+"px"; gbS.style.height="auto"; gbS.style.maxWidth="100%"; gbCiz(); };
+    ed.addEventListener("click",function(e){ if(e.target.tagName==="IMG"&&ed.isContentEditable){ gbS=e.target; gbCiz(); } else gbKapat(); });
+    ed.addEventListener("scroll",gbCiz); ed.addEventListener("input",function(){ setTimeout(gbCiz,0); }); ed.addEventListener("keydown",function(e){ if(!/^(Control|Shift|Alt|Meta)$/.test(e.key)) gbKapat(); });
+    ed.addEventListener("load",gbCiz,true); if(window.ResizeObserver) new ResizeObserver(gbCiz).observe(ed);
+    q("#yz").addEventListener("scroll",gbCiz,true); q("#yz").addEventListener("mousedown",function(e){ if(!ed.contains(e.target)&&!gbA.contains(e.target)&&!gbK.contains(e.target)) gbKapat(); });
+    gbA.addEventListener("mousedown",function(e){ e.preventDefault(); });
+    gbA.onclick=function(e){ var b=e.target.closest("[data-gb]"); if(!b||!gbS) return; var t=b.dataset.gb, w=gbS.getBoundingClientRect().width;
+      if(t==="0"){ gbS.removeAttribute("width"); gbS.style.width=""; gbCiz(); } else gbVer(t==="-"?w*0.85:t==="+"?w/0.85:gbEn()*t/100); };
+    gbK.querySelectorAll("[data-kose]").forEach(function(k){ k.addEventListener("pointerdown",function(e){ if(!gbS) return; e.preventDefault(); k.setPointerCapture(e.pointerId); var x0=e.clientX, w0=gbS.getBoundingClientRect().width, yon=k.dataset.kose==="sol"?-1:1;
+      var git=function(ev){ gbVer(w0+yon*(ev.clientX-x0)); }, bit=function(){ k.removeEventListener("pointermove",git); k.removeEventListener("pointerup",bit); k.removeEventListener("pointercancel",bit); };
+      k.addEventListener("pointermove",git); k.addEventListener("pointerup",bit); k.addEventListener("pointercancel",bit); }); });
     q("[data-gorsel]").onclick=function(){ q("[data-gorseldosya]").click(); };
     q("[data-gorseldosya]").onchange=function(){ gEkle([].slice.call(this.files)); this.value=""; };
     /* YAZISMA-EK-SURUKLE (15.12.2026, Melih): ekler sürükle-bırak; her seçim listeye eklenir (klasör gerekmez) */
@@ -395,7 +417,7 @@
       try{ for(var i=0;i<fs.length;i++) ekler.push(await depoYukle(fs[i],CUR.yd,m));
         var GI=kl.querySelectorAll("img[data-g]");
         for(var gi=0;gi<GI.length;gi++){ var im=GI[gi], gg=CUR.gorsel[im.getAttribute("data-g")]; if(!gg){ im.remove(); continue; } var ge=await depoYukle(gg.file,CUR.yd,m); ge.cid="g"+im.getAttribute("data-g")+"@arbor"; if(!ekler.some(function(x){ return x.cid===ge.cid; })) ekler.push(ge);
-          im.removeAttribute("data-g"); im.setAttribute("src","cid:"+ge.cid); im.setAttribute("alt","Görsel"); im.setAttribute("style","max-width:100%;height:auto"); } /* YAZISMA-GORSEL */
+          im.removeAttribute("data-g"); im.setAttribute("src","cid:"+ge.cid); im.setAttribute("alt","Görsel"); var gw=parseInt(im.style.width,10)||0; if(gw) im.setAttribute("width",gw); else im.removeAttribute("width"); im.setAttribute("style",(gw?"width:"+gw+"px;":"")+"max-width:100%;height:auto"); } /* YAZISMA-GORSEL */
       }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent=String(e.message||e); return; }
       if(!YT.test(kl.textContent||"")) sariTemizle(kl); var konuG=q("input[data-konu]").value;
       var html='<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">'+kl.innerHTML+'</div>';
