@@ -402,7 +402,7 @@ const sertMi=(S,C)=>!C.liste&&(C.db[S.s]!=null||(C.ref&&S.uw[C.ref]!=null));
    Büyük serinin kendi değeri varsa o; yoksa küçük serilerin en yükseği (78s ← 68s; 90s ← 78s, 68s). r.dbS = değerin geldiği seri. */
 const SERI_MIRAS={"78s":["68s"],"90s":["78s","68s"]};
 /* SERT-68S-78S-90S (24.12.2026, Melih; kural #51): 68s'in BÜTÜN test sertifikaları (akustik, hava-su-rüzgar, mekanik, güvenlik, yangın, CE) 78s ve 90s için de geçerli; tersi değil. Sertifika özeti, Yangın/Güvenlik elemesi ve sağ tık belge listesi bunu uygular. */
-const SERT_68S=["78s","90s"], sertEk=k=>SERT_68S.includes(String(k).toLowerCase())?["68s"]:[];
+let SERT_68S=["78s","90s"]; const sertEk=k=>SERT_68S.includes(String(k).toLowerCase())?["68s"]:[]; /* SERT-OZET-CANLI (24.12.2026): liste sertifika_gecerlik tablosundan okunur, buradaki yedek */
 function dbOf(S,C){ if(!C.db) return null; if(C.db[S.s]!=null) return {v:C.db[S.s],s:null};
   let b=null; (SERI_MIRAS[S.s]||[]).forEach(k=>{ const v=C.db[k]; if(v!=null&&(b==null||v>b.v)) b={v,s:k}; }); return b; }
 function satirlar(genis){
@@ -624,8 +624,9 @@ const SD_KOL=[
   {g:"Yangın",b:"Yangın",p:["Yangın"]},{g:"CE",b:"CE",p:["CE beyanı"],v:true},{g:"Teknik değ.",b:"Teknik değ.",p:["Belge"]}];
 const SD_ON={"Tekrarlı açma-kapama":"Tekr. ","Darbe":"Darbe ","Statik":"Statik ","Ud":"Ud "};
 async function sdYukle(cli){ const out=[]; let from=0;
-  while(true){ const q=await cli.from("sertifika_deger").select("nr,seri,urun_tipi,acilim,alt_kategori,parametre,deger").order("nr").range(from,from+999);
+  while(true){ const q=await cli.from("sertifika_deger_gecerli").select("id,nr,seri,urun_tipi,acilim,alt_kategori,parametre,deger").is("kaynak_seri",null).order("nr").order("id").range(from,from+999); /* SERT-OZET-CANLI: arşivdeki belge girmez */
     if(q.error) throw q.error; out.push(...q.data); if(q.data.length<1000) break; from+=1000; }
+  const gq=await cli.from("sertifika_gecerlik").select("seri").eq("kaynak_seri","68s"); if(!gq.error&&gq.data) SERT_68S=gq.data.map(x=>String(x.seri).toLowerCase());
   const nrs=[...new Set(out.map(x=>x.nr))], dk=[];
   for(let i=0;i<nrs.length;i+=300){ const q=await cli.from("dokuman").select("nr,ad,gecerlilik,depo_yolu,dosya").in("nr",nrs.slice(i,i+300)); if(q.error) throw q.error; dk.push(...q.data); }
   dk.forEach(r=>DOKM.set(r.nr,r)); SD=out; SD_OK=true; }
@@ -731,6 +732,10 @@ soMenu.addEventListener("click",e=>{ const b=e.target.closest("button[data-ac]")
   modelYukle().then(listeKur).then(ciz); /* URUN-KONFIG-LISTE */
   sdYukle(ARB_ACTIVE).then(ciz).catch(e=>{ const k=$("soIc"); if(k) k.innerHTML='<div class="bos">Sertifika özeti okunamadı: '+esc(e.message||e)+'</div>'; }); /* SERT-OZET-KONF2 */
   soYukle(ARB_ACTIVE).then(ciz).catch(e=>{ const k=$("soIc"); if(k) k.innerHTML='<div class="bos">Sertifika özeti okunamadı: '+esc(e.message||e)+'</div>'; }); /* SERT-OZET */
+  /* SERT-OZET-CANLI (24.12.2026, Melih): sayfa açıkken sertifika verisi değişirse özet ve eleme kendiliğinden yenilenir (60 sn'de bir / sekmeye dönünce) */
+  { let imza=null, sur=false; const canli=async()=>{ if(sur||document.hidden) return; sur=true;
+      try{ const q=await ARB_ACTIVE.rpc("sert_ozet_imza"); if(!q.error){ if(imza!==null&&q.data!==imza){ await Promise.all([sdYukle(ARB_ACTIVE),soYukle(ARB_ACTIVE)]); ciz(); } imza=q.data; } }catch(e){} finally{ sur=false; } };
+    canli(); setInterval(canli,60000); document.addEventListener("visibilitychange",canli); }
 })();
 /* SERI-AKTAR (12.10.2026): satıra sağ tık -> "Cam konfigürasyona aktar": Cam Konfigürasyon formu yeni sekmede açılır,
    bu satırın camının değerleri URL ile aktarılır — SERI-AKTAR2 (12.10.2026): yalnız Ug ≤, LT ≥, g ≤, Rw+Ctr ≥ (camın kendi Rw+Ctr'si — AKTAR-CAM-RWCTR); yapı/kalınlık/PVB/akustik aktarılmaz. */
