@@ -163,6 +163,15 @@ table{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1
     <div class="msg" id="m4"></div>
    </div>
 
+   <!-- EK-TEKLIF-OB-DEVIS (25.12.2026, Melih): ek teklif talebinin devisle (TS satırı, ob_avenant) ilişkilendirilmesi ÖB'nin işidir; Teklif birimi yalnız teklif detaylarını girer ve «Tamamlandı»ya basar. Bağ: ek_teklif_devis; yazma yalnız RPC ek_teklif_devis_bagla / ek_teklif_devis_gerekmez. -->
+   <div class="card" id="ekTeklif">
+    <style>#ekTeklif td{vertical-align:top;padding:6px 7px}#ekTeklif .uz{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto}#ekTeklif a{color:#1f5f99}#ekTeklif .bg{display:inline-flex;align-items:center;gap:2px;background:#eaf6f1;border:1px solid #9fd0bf;border-radius:6px;padding:2px 4px 2px 8px;margin:0 4px 4px 0;font-weight:600}#ekTeklif .dg{border:1px solid #c9d3dd;background:#fff;border-radius:6px;padding:4px 9px;font:inherit;cursor:pointer;margin-top:5px}#ekTeklif .hz{color:#0a6b3f;font-weight:700}#ekTeklif .bk{color:#8a6100}#ekTeklif tr.kp td{color:#7d8b99}</style>
+    <div class="chd"><h2>Ek Teklif Talepleri <span class="cnt" id="c10"></span></h2><label style="font-size:12.5px;color:#4a5a6b"><input type="checkbox" id="ekHep"> Tamamlananları da göster</label></div>
+    <div class="hint" style="margin:0 2px 6px">Teklif birimi teklif detaylarını girer ve «Tamamlandı»ya basar. Devisi aşağıdaki TS tablosuna işledikten sonra burada ilgili satırı seçiniz; bir talebe birden çok devis bağlanabilir.</div>
+    <div class="scroll"><table style="min-width:1050px"><thead><tr><th style="width:42px">No</th><th style="width:150px">Proje</th><th style="width:26%">Talep</th><th style="width:28%">Teklif detayları</th><th style="width:130px">Teklif birimi</th><th>Devis (TS)</th></tr></thead><tbody id="t10"><tr><td colspan="6">Yükleniyor…</td></tr></tbody></table></div>
+    <div class="msg" id="m10"></div>
+   </div>
+
    <!-- OB-DPGF (2026-09-24, Melih): DPGF-Situation bloğu — sol DPGF (ob_dpgf), sağ Situation (ob_situation). Tutarlar €; ay = Tarih. ÖB performans primine esas. -->
    <div class="card" id="dsCard">
     <div class="chd"><h2>DPGF's  -  Situations  -  Avenants - PV's de Réception</h2><span id="a5"></span></div>
@@ -1044,14 +1053,14 @@ document.head.insertAdjacentHTML("beforeend","<style>.carit{display:inline-block
             alert("Durum \"Avenant geldi\" yapılamaz.\n\nÖnce İlerleme No (Situ) sütununda bu TS'in bağlı olduğu situation'ı seçiniz."); el.value=el.dataset.onceki||""; return; } }
         const body={updated_at:new Date().toISOString()}; body[f]=val(f,el);
         const {error}=await sb.from(tbl).update(body).eq("id",id);
-        if(error){ bmsg("Hata: "+error.message,false,tbl); el.value=el.dataset.onceki||""; } else { el.dataset.onceki=el.value; bmsg("Kaydedildi.",true,tbl); if(f==="tarih"||(tbl==="ob_pv_reception"&&f==="proje")||(tbl==="ob_avenant"&&f==="proje")) load(tbl); } }; }); /* OB-PVR: proje değişince kontrat tutarı yenilenir */
+        if(error){ bmsg("Hata: "+error.message,false,tbl); el.value=el.dataset.onceki||""; } else { el.dataset.onceki=el.value; bmsg("Kaydedildi.",true,tbl); if(tbl==="ob_avenant"&&(f==="no"||f==="icerik")&&window.EK_TEKLIF_YENILE) EK_TEKLIF_YENILE(); if(f==="tarih"||(tbl==="ob_pv_reception"&&f==="proje")||(tbl==="ob_avenant"&&f==="proje")) load(tbl); } }; }); /* OB-PVR: proje değişince kontrat tutarı yenilenir */
       tr.querySelector(".del").onclick=async()=>{ if(!confirm("Bu satır silinsin mi?")) return;
         const {error}=await sb.from(tbl).delete().eq("id",id); if(error) bmsg("Hata: "+error.message,false,tbl); else load(tbl); };
     });
     eskiKapat(t.tb,"tarih",tbl==="ob_situation"?7:(tbl==="ob_avenant"?9:5)); /* OB-TS-SITU-NO: 9 */ /* OB-TS-261006 */ /* ESKI-KAPAT */
     cariBanner(t.tb,"Cari Ay Toplam EUR"+(tbl==="ob_situation"?" <span style=\"font-weight:400;font-size:12px\">(İptal Edildi hariç)</span>":(tbl==="ob_avenant"?" <span style=\"font-weight:400;font-size:12px\">(yalnız Avenant geldi)</span>":"")),
       R.filter(r=>cariAyMi(r.tarih)&&!(tbl==="ob_situation"&&r.onay_durumu==="İptal Edildi")&&!(tbl==="ob_avenant"&&(r.durum!=="Avenant geldi"||r.aktarim))).reduce((a,r)=>a+(Number(r.tutar_eur!=null?r.tutar_eur:r.tutar)||0),0),"€"); /* CARI-TOPLAM */ /* OB-PARA-BIRIMI: € karşılığı */
-    if(tbl==="ob_avenant"){ tsBar(R); tsFiltre(true); } /* OB-TS-FILTRE-261006 */
+    if(tbl==="ob_avenant"){ tsBar(R); tsFiltre(true); if(window.EK_TEKLIF_YENILE) EK_TEKLIF_YENILE(); /* EK-TEKLIF-OB-DEVIS */ } /* OB-TS-FILTRE-261006 */
   }
   /* OB-TS-FILTRE-261006: TS filtre çubuğu (Proje · Durum · No/İçerik/Açıklama arama) */
   function tsBar(R){
@@ -1085,6 +1094,53 @@ document.head.insertAdjacentHTML("beforeend","<style>.carit{display:inline-block
     $("tsFs").textContent=n+" satır · toplam "+nf(t)+" € · Avenant geldi "+nf(g)+" €";
   }
   load("ob_dpgf"); load("ob_situation"); load("ob_avenant"); load("ob_pv_reception"); load("ob_tahsilat"); /* OB-PVR */ /* OB-TAHSILAT-260930 */
+})();
+
+/* ===== EK-TEKLIF-OB-DEVIS (25.12.2026, Melih): ek teklif talepleri + TS satırıyla ilişkilendirme ===== */
+(function(){
+  const $=id=>document.getElementById(id);
+  const e=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  const gun=d=>d?new Date(d).toLocaleDateString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
+  const kelime=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ı/g,"i").split(/[^a-z0-9]+/).filter(w=>w.length>3);
+  const kim=()=>{ try{ if(ARB_ACTIVE===ARB_MB_SB) return "Melih Bilgili"; const k=ARB_KISI_AL(ARB_ROLE_EMAIL); return (k&&(k.ad||k.kod))||"Özgül Bedestenci"; }catch(x){ return ""; } };
+  const msg=(t,ok)=>{ const m=$("m10"); m.className="msg "+(ok?"ok":"err"); m.textContent=t; if(ok) setTimeout(()=>{ if(m.textContent===t) m.textContent=""; },3500); };
+  let L=[],B=[],TS=[],EK=[];
+  const tsAd=a=>[a.no||"No yok",a.proje,a.icerik].filter(Boolean).join(" · ");
+  const bagli=x=>B.filter(b=>b.talep_id===x.id);
+  const bitti=x=>x.durum==="tamamlandi"&&(x.devis_gerekmez||bagli(x).length>0);
+  function secenek(x){
+    const W=kelime(x.proje), v=new Set(bagli(x).map(b=>b.avenant_id)), puan=a=>{ const K=kelime(a.proje); return W.filter(w=>K.includes(w)).length; };
+    const A=TS.filter(a=>!v.has(a.id)&&(a.no||a.icerik)), op=a=>'<option value="'+a.id+'">'+e(tsAd(a).slice(0,110))+'</option>';
+    const ay=A.filter(a=>puan(a)>0).sort((a,b)=>puan(b)-puan(a)), ot=A.filter(a=>puan(a)===0);
+    return '<option value="">'+(v.size?"Başka devis bağla…":"Devis seçiniz…")+'</option>'+(ay.length?'<optgroup label="Aynı proje">'+ay.map(op).join("")+'</optgroup>':'')+'<optgroup label="Diğer projeler">'+ot.map(op).join("")+'</optgroup>'; }
+  function ciz(){
+    const hep=$("ekHep").checked, S=L.filter(x=>x.durum!=="iptal"&&(hep||!bitti(x)));
+    const sira=x=>bitti(x)?2:(x.durum==="tamamlandi"?0:1); S.sort((a,b)=>sira(a)-sira(b)||a.id-b.id);
+    const bek=L.filter(x=>x.durum==="tamamlandi"&&!bitti(x)).length, haz=L.filter(x=>x.durum==="bekliyor").length;
+    $("c10").textContent="("+bek+" devis bekliyor · "+haz+" Teklif biriminde)";
+    $("t10").innerHTML=S.map(x=>'<tr data-id="'+x.id+'"'+(bitti(x)?' class="kp"':'')+'><td>#'+x.id+'</td><td><b>'+e(x.proje)+'</b><br>'+e([x.musteri,x.blok].filter(Boolean).join(" · "))+'</td>'
+      +'<td><div class="uz">'+e(x.talep)+'</div><div class="hint" style="margin:4px 0 0">'+e(x.isteyen_ad)+' · '+gun(x.created_at)+'</div></td>'
+      +'<td><div class="uz">'+(e(x.teklif_detay)||'–')+'</div>'+EK.filter(k=>k.talep_id===x.id).map(k=>'<div><a href="#" data-ek="'+k.id+'">'+e(k.dosya_adi)+'</a></div>').join("")+'</td>'
+      +'<td>'+(x.durum==="tamamlandi"?'<span class="hz">Tamamlandı</span><br>'+gun(x.kapandi_at)+(x.kapatan?'<br>'+e(x.kapatan):''):'<span class="bk">Çalışıyor</span>')+'</td>'
+      +'<td>'+bagli(x).map(b=>{ const a=TS.find(t=>t.id===b.avenant_id); return '<span class="bg" title="'+e(a?tsAd(a):"")+'">'+e(a?(a.no||"No yok"):"#"+b.avenant_id)+'<button type="button" class="del" data-coz="'+b.avenant_id+'" title="Bağı kaldır">✕</button></span>'; }).join("")
+        +(x.devis_gerekmez?'Devis gerekmiyor<br><button type="button" class="dg" data-dg="0">Geri al</button>':'<select data-bag>'+secenek(x)+'</select>'+(bagli(x).length?'':'<button type="button" class="dg" data-dg="1">Devis gerekmiyor</button>'))+'</td></tr>').join("")
+      ||'<tr><td colspan="6">Bekleyen ek teklif talebi yok.</td></tr>'; }
+  async function yukle(){
+    const r=await Promise.all([sb.from("ek_teklif_talep").select("*").order("id",{ascending:false}).limit(500), sb.from("ek_teklif_devis").select("talep_id,avenant_id"),
+      sb.from("ob_avenant").select("id,no,proje,icerik,tarih").order("tarih",{ascending:false,nullsFirst:false}).order("id",{ascending:false}), sb.from("ek_teklif_ek").select("id,talep_id,dosya_adi,yol").is("silindi_at",null).order("id")]);
+    const h=r.find(x=>x.error); if(h){ msg("Ek teklif talepleri yüklenemedi: "+h.error.message,false); return; }
+    L=r[0].data||[]; B=r[1].data||[]; TS=r[2].data||[]; EK=r[3].data||[]; ciz(); }
+  async function yaz(ad,p,ok){ const {error}=await sb.rpc(ad,Object.assign({p_kim:kim()},p)); await yukle(); if(error) msg("Hata: "+error.message,false); else msg(ok,true); }
+  $("ekHep").onchange=ciz;
+  $("t10").addEventListener("change",ev=>{ const s=ev.target.closest("[data-bag]"); if(!s||!s.value) return; s.disabled=true; yaz("ek_teklif_devis_bagla",{p_id:+s.closest("tr").dataset.id,p_avenant:+s.value,p_bagla:true},"Devis bağlandı."); });
+  $("t10").addEventListener("click",async ev=>{ const tr=ev.target.closest("tr[data-id]"); if(!tr) return; const id=+tr.dataset.id; let b;
+    if((b=ev.target.closest("[data-coz]"))){ b.disabled=true; yaz("ek_teklif_devis_bagla",{p_id:id,p_avenant:+b.dataset.coz,p_bagla:false},"Bağ kaldırıldı."); }
+    else if((b=ev.target.closest("[data-dg]"))){ b.disabled=true; yaz("ek_teklif_devis_gerekmez",{p_id:id,p_deger:b.dataset.dg==="1"},"Kaydedildi."); }
+    else if((b=ev.target.closest("[data-ek]"))){ ev.preventDefault(); const k=EK.find(k=>k.id===+b.dataset.ek), d=await sb.storage.from("soum-teklif").download(k.yol); if(d.error){ msg("İndirilemedi: "+d.error.message,false); return; }
+      const a=document.createElement("a"); a.href=URL.createObjectURL(d.data); a.download=k.dosya_adi; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000); } });
+  window.EK_TEKLIF_YENILE=yukle; /* TS satırı eklenince / değişince seçenekler yenilenir */
+  yukle().then(()=>{ if(location.hash==="#ekTeklif") $("ekTeklif").scrollIntoView(); });
+  window.addEventListener("focus",()=>{ if(!$("ekTeklif").contains(document.activeElement)) yukle(); });
 })();
 
 /* PSEL-260930: Proje/PGD hücreleri Sel-Arb projelerinden seçilir — input[data-sap="1"] tek, "m" çoklu (" + " ile birleşir).
