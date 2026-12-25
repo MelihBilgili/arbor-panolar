@@ -1350,7 +1350,9 @@ async function grSaRev(){
 async function grEkt(){
   const b=grEl("gr-ekt"); if(!b) return;
   const {data,error}=await sb.rpc("teklif_bekleyen_sayi"); if(error||!data){ b.style.display="none"; return; }
-  b.textContent="Bekleyen ek teklif: YD1: "+data.ek1+" · YD2: "+data.ek2; b.style.display="flex";
+  /* EKT-SIFIR-GIRIS (25.12.2026, Melih): sıfır olan kırmızı yazılmaz; kutu beyaz olduğu için beyaz yerine koyu */
+  const r=(t,n)=>+n?t:'<span style="color:#1c2430">'+t+'</span>';
+  b.innerHTML='<span>'+r("Bekleyen ek teklif:",+data.ek1||+data.ek2)+' '+r("YD1: "+(+data.ek1),data.ek1)+' · '+r("YD2: "+(+data.ek2),data.ek2)+'</span>'; b.style.display="flex";
 }
 /* GM-TAKIP-UYARI (24.12.2026, Melih): OB'nin G.Menkul'e yazdığı, MB'nin henüz görmediği takip notu sayısı; ek teklif kutusuyla aynı biçim, yoksa gizli. Tıklayınca G.Menkul açılır; pano elle açılınca görüldü sayılır (rpc gm_takip_yeni) */
 async function grGmNot(){
