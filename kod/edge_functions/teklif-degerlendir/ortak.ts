@@ -1,6 +1,7 @@
 // teklif-degerlendir ortak (musteri-yazisma/ortak.ts'den kısaltılmış; kimlik aynı: @arbor.com.tr oturumu ya da x-key sistem_anahtar 'yazisma')
 export const URL = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-export const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-key", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+// AYK-CORS (25.12.2026): supabase-js functions.invoke «x-client-info» gönderir; izin listesinde yoksa tarayıcı isteği hiç göndermez («Failed to send a request to the Edge Function»)
+export const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-key", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 export const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 export const H = { apikey: SRK, Authorization: `Bearer ${SRK}`, "Content-Type": "application/json" };
 export const AH = { apikey: SRK, Authorization: `Bearer ${SRK}` };
