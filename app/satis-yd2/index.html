@@ -228,7 +228,8 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
       <label class="ydb-cip" id="ydm-alan" style="display:none" title="Gönderilen teklif maili: müşteriye gönderdiğiniz teklif mailini Outlook'ta Gönderilmiş Öğeler'den buraya sürükleyin ya da tıklayıp .msg / .eml seçin. Teklif PDF'i tek başına bırakılmaz. Outlook web / Yeni Outlook'ta maili önce kaydedip bırakın.">&#9993; Teklif maili<input type="file" id="ydm-dosya" accept=".msg,.eml" multiple></label>
       <label class="ydb-cip" id="ydt-alan" title="İlk temas maili: müşterinin size gelen ilk mailini ORİJİNAL hâliyle (Gelen Kutusu'ndan, iletmeden) buraya sürükleyin ya da .msg / .eml seçin. İletilen (FW), yanıtlanan, taslak ya da düzenlenmiş mail geçersizdir. Claude proje satırını açar.">&#128233; İlk temas<input type="file" id="ydt-dosya" accept=".msg,.eml" multiple></label>
       <button type="button" class="ydb-cip" id="ydb-ihale" title="İhale duyurusu: kamu ihalesi için ilk temas maili yerine duyuru bilgilerini girin (ihale linki zorunlu); satır hemen açılır.">&#127963; İhale duyurusu</button>
-      <label class="ydb-cip" id="ytt-alan" title="Toplantı transkripti: Teams toplantısının transkriptini (.docx / .vtt) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar.">&#127908; Transkript<input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt"></label>
+      <label class="ydb-cip" id="ytt-alan" title="Toplantı transkripti ya da tutanağı: Teams transkriptini (.docx / .vtt) veya müşterinin tutanağı yazdığı maili (.msg / .eml) buraya sürükleyin ya da tıklayıp seçin; ardından projeyi ve toplantı türünü seçip gönderin. Claude tutanağı toplantı dilinde + Türkçe hazırlar.">&#127908; Transkript<input type="file" id="ytt-dosya" accept=".docx,.vtt,.txt,.msg,.eml"></label>
+      <button type="button" class="ydb-cip" id="ytt-yap" title="Müşteri tutanağı mailin içinde gönderdiyse: mailin metnini kopyalayıp buraya yapıştırın; dosya gerekmez. Claude tutanağı hazırlar.">&#128221; Tutanak maili</button><!-- TT-MAIL-TUTANAK -->
       <span class="ydm-durum" id="ydm-durum"></span><span class="ydm-durum" id="ytt-durum"></span>
       <button type="button" class="ydb-son" id="ydb-son" title="Bırakılan mailler, ihale duyuruları ve transkriptler — sonuçlar, uyarılar ve sorular">Son bırakılanlar<b id="ydb-say"></b> &#9662;</button>
     </span>
@@ -238,6 +239,7 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
   <!-- YD-BIRAK-BANT (04.12.2026, Melih): bırakma düğmeleri lacivert bantta (#ydb); liste, transkript seçimi, sürükleme hedefleri ve ihale penceresi açılır katmanlarda -->
   <div class="ydm-sor ydb-sec" id="ytt-sec" style="display:none">
     <span id="ytt-ad" style="font-weight:600;color:#16324f"></span>
+    <textarea id="ytt-metin" placeholder="Müşterinin tutanak mailini buraya yapıştırınız (Ctrl+V)…" style="display:none;flex:1 1 100%;width:min(760px,90vw);height:min(260px,40vh);box-sizing:border-box;padding:6px;font:inherit;resize:vertical"></textarea>
     <input type="text" id="ytt-proje" list="ytt-pl" placeholder="Proje seçiniz…" autocomplete="off" style="width:min(420px,100%)"><datalist id="ytt-pl"></datalist>
     <select id="ytt-tur"><option value="teklif">Teklif toplantısı</option><option value="satis">Satış toplantısı</option></select>
     <input type="date" id="ytt-tarih" style="width:auto" title="Toplantı tarihi">
@@ -252,7 +254,7 @@ tr.ydm-u td{background:#fff5f5} /* YD-MAIL-ANLADIM */ .ydm-anl{margin-left:8px;f
   <div class="ydb-ov" id="ydb-ov">
     <div class="ydb-hd" data-hedef="teklif" style="display:none"><!-- YD-TEKLIF-FORM (15.12.2026, Melih): teklif maili bırakma kapandı; teklif Proje yazışmaları'ndan arşivden seçilerek gönderilir --><b>&#9993; Gönderilen teklif maili</b><span>Müşteriye gönderdiğiniz teklif maili — Outlook'ta <b>Gönderilmiş Öğeler</b>'den. Teklif PDF'i mailin ekinde olmalı.</span></div>
     <div class="ydb-hd" data-hedef="temas"><b>&#128233; İlk temas maili</b><span>Müşterinin size gelen <b>ilk</b> maili — orijinal hâliyle, <b>Gelen Kutusu</b>'ndan. İletilen (FW), yanıtlanan ya da düzenlenen mail geçersizdir. Claude proje satırını açar.</span></div>
-    <div class="ydb-hd" data-hedef="transkript"><b>&#127908; Toplantı transkripti</b><span>Teams transkripti (.docx / .vtt). Ardından projeyi ve toplantı türünü seçersiniz; Claude tutanağı hazırlar.</span></div>
+    <div class="ydb-hd" data-hedef="transkript"><b>&#127908; Toplantı transkripti</b><span>Teams transkripti (.docx / .vtt) ya da müşterinin tutanak maili (.msg / .eml). Ardından projeyi ve toplantı türünü seçersiniz; Claude tutanağı hazırlar.</span></div>
   </div>
   <div class="ydb-mod" id="ydb-ih-mod">
     <div class="ydb-kutu">
@@ -1792,7 +1794,9 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
   const alan=document.getElementById("ytt-alan"), inp=document.getElementById("ytt-dosya"), dur=document.getElementById("ytt-durum"), lst=document.getElementById("ytt-lst"),
         sec=document.getElementById("ytt-sec"), pr=document.getElementById("ytt-proje"), pl=document.getElementById("ytt-pl");
   if(!alan) return;
-  let DOSYA=null, TMR=null;
+  /* TT-MAIL-TUTANAK (25.12.2026, MN talebi): müşteri tutanağı mail içinde gönderince .msg/.eml bırakılır ya da metin yapıştırılır */
+  const ymt=document.getElementById("ytt-metin"), YAP_AD="Müşteri tutanak maili (yapıştırılan).txt";
+  let DOSYA=null, TMR=null, YAPIS=false;
   const DURUM_AD={bekliyor:"Claude hazırlıyor",islendi:"Tutanak hazır",uyari:"Uyarı"};
   const tarih=v=>{ if(!v) return ""; const d=new Date(v); return d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   const bugun=()=>{ const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
@@ -1811,19 +1815,25 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
   }
   function hazirla(f){
     const n=(f.name||"").toLowerCase();
-    if(!/\.(docx|vtt|txt)$/.test(n)){ mesaj("Yalnız Teams transkripti (.docx / .vtt / .txt) bırakılır; "+f.name+" alınmadı.","#a31515"); return; }
+    if(!/\.(docx|vtt|txt|msg|eml)$/.test(n)){ mesaj("Teams transkripti (.docx / .vtt / .txt) ya da tutanak maili (.msg / .eml) bırakılır; "+f.name+" alınmadı.","#a31515"); return; }
     if(f.size>50*1024*1024){ mesaj("Dosya 50 MB'tan büyük.","#a31515"); return; }
-    DOSYA=f; document.getElementById("ytt-ad").textContent=f.name;
+    DOSYA=f; ac(f.name,false,/\.(msg|eml)$/.test(n));
+  }
+  function ac(ad,yapis,mail){
+    YAPIS=yapis; ymt.value=""; ymt.style.display=yapis?"":"none"; document.getElementById("ytt-ad").textContent=ad;
     const rs=(typeof ROWS!=="undefined"?ROWS:[]).filter(r=>r&&r.id&&r.durum!=="İptal");
     pl.innerHTML=rs.map(r=>'<option value="'+esc(etiket(r))+'">').join("");
-    pr.value=""; document.getElementById("ytt-tarih").value=bugun();
-    sec.style.display="flex"; /* YD-BIRAK-BANT: seçim penceresi bandın altında açılır */ mesaj("Projeyi ve toplantı türünü seçip Gönder'e basınız."); setTimeout(()=>pr.focus(),30);
+    pr.value=""; document.getElementById("ytt-tarih").value=mail?"":bugun(); if(mail) document.getElementById("ytt-tur").value="satis";
+    sec.style.display="flex"; /* YD-BIRAK-BANT: seçim penceresi bandın altında açılır */ mesaj(mail?"Projeyi, toplantı türünü ve toplantının tarihini seçip Gönder'e basınız.":"Projeyi ve toplantı türünü seçip Gönder'e basınız."); setTimeout(()=>(yapis?ymt:pr).focus(),30);
   }
-  document.getElementById("ytt-vazgec").onclick=()=>{ DOSYA=null; sec.style.display="none"; mesaj(""); };
+  document.getElementById("ytt-yap").onclick=()=>{ DOSYA=null; ac("Müşterinin tutanak maili",true,true); };
+  document.getElementById("ytt-vazgec").onclick=()=>{ DOSYA=null; YAPIS=false; ymt.value=""; sec.style.display="none"; mesaj(""); };
   document.getElementById("ytt-gonder").onclick=async function(){
+    if(YAPIS){ const t=ymt.value.trim(); if(t.length<40){ mesaj("Tutanak mailinin metnini yapıştırınız.","#a31515"); ymt.focus(); return; } DOSYA=new File([t],YAP_AD,{type:"text/plain"}); }
     if(!DOSYA) return;
-    const m=/^#(\d+)/.exec(pr.value.trim()), row=m&&ROWS.find(x=>x.id===+m[1]);
+    const nz=s=>String(s||"").replace(/\s+/g," ").trim(), v=nz(pr.value), row=v&&ROWS.find(x=>x&&x.id&&nz(etiket(x))===v); /* numaralı projede etiket # ile başlamaz */
     if(!row){ mesaj("Listeden bir proje seçiniz.","#a31515"); pr.focus(); return; }
+    if((YAPIS||/\.(msg|eml)$/i.test(DOSYA.name))&&!document.getElementById("ytt-tarih").value){ mesaj("Toplantının tarihini seçiniz (mailin tarihi değil).","#a31515"); document.getElementById("ytt-tarih").focus(); return; }
     this.disabled=true; mesaj("Yükleniyor: "+DOSYA.name);
     const uz=(DOSYA.name.match(/\.[a-z0-9]+$/i)||[".docx"])[0].toLowerCase();
     const yol=BLOK+"/"+Date.now()+"_"+Math.random().toString(36).slice(2,8)+uz;
@@ -1833,7 +1843,7 @@ function PAN_AC(){ const p=document.getElementById("ydb-pan"); if(p) p.classList
       dosya_yolu:yol,dosya_adi:DOSYA.name,boyut:DOSYA.size,yukleyen_kod:ARB_EKLEYEN||null}).select("id").single();
     this.disabled=false;
     if(ins.error){ mesaj("Kaydedilemedi: "+ins.error.message,"#a31515"); return; }
-    DOSYA=null; sec.style.display="none"; mesaj("Okunuyor…"); await liste();
+    DOSYA=null; YAPIS=false; ymt.value=""; sec.style.display="none"; mesaj("Okunuyor…"); await liste();
     let cv=null; try{ cv=(await sb.functions.invoke("tutanak-transkript-coz",{body:{id:ins.data.id}})).data; }catch(e){} /* TT-TRANSKRIPT-COZ */
     if(cv&&cv.durum==="uyari") mesaj(cv.mesaj||"Transkript okunamadı.","#a31515"); else mesaj("Alındı. Claude tutanağı hazırlayıp size bildirecek.","#1d6b40"); liste();
   };
