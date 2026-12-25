@@ -402,9 +402,9 @@ async function listeKur(){
 const sertMi=(S,C)=>!C.liste&&(C.db[S.s]!=null||(C.ref&&S.uw[C.ref]!=null));
 /* URUN-KONFIG-SERI-MIRAS (01.12.2026, Melih): 68s, 78s, 90s detayları çok yakın seriler — küçük serinin sertifika değeri (ör. akustik Ürün Rw+Ctr) büyük seri için de geçerli sayılır.
    Büyük serinin kendi değeri varsa o; yoksa küçük serilerin en yükseği (78s ← 68s; 90s ← 78s, 68s). r.dbS = değerin geldiği seri. */
-const SERI_MIRAS={"78s":["68s"],"90s":["78s","68s"]};
+const SERI_MIRAS={"78s":["68s"],"90s":["78s","68s"],"68k":["68s"]}; /* SERT-68S-68K (25.12.2026, Melih; kural #57): 68s'in bütün değerleri 68k için de kullanılır; tersi değil */
 /* SERT-68S-78S-90S (24.12.2026, Melih; kural #51): 68s'in BÜTÜN test sertifikaları (akustik, hava-su-rüzgar, mekanik, güvenlik, yangın, CE) 78s ve 90s için de geçerli; tersi değil. Sertifika özeti, Yangın/Güvenlik elemesi ve sağ tık belge listesi bunu uygular. */
-let SERT_68S=["78s","90s"]; const sertEk=k=>SERT_68S.includes(String(k).toLowerCase())?["68s"]:[]; /* SERT-OZET-CANLI (24.12.2026): liste sertifika_gecerlik tablosundan okunur, buradaki yedek */
+let SERT_68S=["78s","90s","68k"]; const sertEk=k=>SERT_68S.includes(String(k).toLowerCase())?["68s"]:[]; /* SERT-OZET-CANLI (24.12.2026): liste sertifika_gecerlik tablosundan okunur, buradaki yedek */
 /* DB-RAPORSUZ (24.12.2026, Melih «1b 2b»): kayıtlı dB kalır, ama dayanağı olan test raporu bulunamadı; hücrede * ve açıklama. Rapor gelince satır buradan silinir. */
 const DB_RAPORSUZ={"78t Top Swing":["10/16/44.2","6/16/4","44.2/16/4"],"78a Top Swing":["10/16/44.2","6/16/4","44.2/16/4"],"78t Side Hung":["10/16/44.2"],"78a Side Hung":["10/16/44.2"]};
 const raporsuz=(S,C)=>!!C&&(DB_RAPORSUZ[S.s]||[]).includes(String(C.c||"").split(", Ug=")[0].replace(/ar-we|low-e|\s/gi,""));
@@ -642,8 +642,10 @@ function sdNorm(c,x){ let v=String(x.deger||"").trim();
   if(c.g==="Mekanik") v=v.replace(/^(\d)$/,"Sınıf $1");
   return (SD_ON[x.parametre]||"")+v; }
 function sdGec(nr){ const r=DOKM.get(nr); return !r||!r.gecerlilik||new Date(r.gecerlilik+"T23:59:59")>=new Date(); }
+/* SERT-YENILECEK (25.12.2026, Melih): süresi dolan ya da 30 gün içinde dolacak değer üstü çizilmez; turuncu yazılır, hücrenin altına «yenilenecek» notu konur */
+function sdYen(N){ return !N.some(n=>{ const r=DOKM.get(n); return !r||!r.gecerlilik||new Date(r.gecerlilik+"T23:59:59")-new Date()>30*864e5; }); }
 function sdHucre(L,c){
-  const M=new Map();
+  let yenN=false; const M=new Map();
   L.forEach(x=>{ if(!c.p.includes(x.parametre)) return; if(c.f&&!c.f.test(x.deger||"")) return;
     const v=c.v?"✓":sdNorm(c,x); if(!M.has(v)) M.set(v,new Set()); M.get(v).add(x.nr); });
   if(!M.size) return '<td class="so-yok">–</td>';
@@ -651,10 +653,10 @@ function sdHucre(L,c){
   const K=[...M.keys()].sort((a,b)=>{ const A=sayi(a),B=sayi(b);
     if(!isNaN(A)&&!isNaN(B)&&A!==B) return c.t==="u"?A-B:c.t==="db"?B-A:sdTrc(a,b); return sdTrc(a,b); });
   const ad=n=>{ const r=DOKM.get(n); return n+(r?" – "+r.ad+(r.gecerlilik?" (geçerlilik "+sdTarih(r.gecerlilik)+")":""):""); };
-  const sp=K.map(v=>{ const N=[...M.get(v)].sort((a,b)=>a-b), dol=!N.some(sdGec);
-    return '<span class="so-v'+(dol?" so-dv":"")+'" data-nr="'+N.join(",")+'" title="'+esc(v+"\n"+N.map(ad).join("\n")+(dol?"\nsüresi dolmuş":""))+'">'+esc(v)+'</span>'; });
+  const sp=K.map(v=>{ const N=[...M.get(v)].sort((a,b)=>a-b), dol=!N.some(sdGec), yen=sdYen(N); if(yen) yenN=true;
+    return '<span class="so-v'+(yen?" so-dv":"")+'" data-nr="'+N.join(",")+'" title="'+esc(v+"\n"+N.map(ad).join("\n")+(dol?"\nsüresi dolmuş, yenilenecek":yen?"\nsüresi yakında doluyor, yenilenecek":""))+'">'+esc(v)+'</span>'; });
   const tum=K.map(v=>v+"  →  belge "+[...M.get(v)].sort((a,b)=>a-b).join(", ")).join("\n");
-  return '<td class="so-h" title="'+esc(c.b+":\n"+tum)+'">'+sp.join(", ")+'</td>'; }
+  return '<td class="so-h" title="'+esc(c.b+":\n"+tum)+'">'+sp.join(", ")+(yenN?'<div class="so-ye">yenilenecek</div>':"")+'</td>'; }
 function sdEtiket(t,a){ if(t==="Pencere") return a||"Pencere";
   if(!a||a===t||(t==="Cephe"&&a==="Sabit")) return t; return t+" · "+a; }
 const SD_AC=["Tilt-Turn","Çift Kanat"/* SERT-CIFT-KANAT 01.12.2026 */,"Side Hung","Top Hung","Side Swing","Top Swing","Giyotin","Sabit","Sürme",""];
@@ -680,7 +682,7 @@ function soCizK(){ const k=$("soIc"); if(!k) return; if(!SD_OK){ return; }
       +G.map(g=>g.n>1?'<th colspan="'+g.n+'" class="so-g">'+esc(g.g)+'</th>':'<th rowspan="2">'+esc(SD_KOL.find(c=>c.g===g.g).b)+'</th>').join("")+'</tr><tr>'
       +SD_KOL.filter(c=>G.find(g=>g.g===c.g).n>1).map(c=>'<th>'+esc(c.b)+'</th>').join("")+'</tr></thead><tbody>'+gov+'</tbody></table></div>'; }
   else h+='<div class="bos">Seçili serilerde ürün sertifikası verisi yok.</div>';
-  k.innerHTML=h+soGenelHtml()+'<div class="so-not">Hücrede tüm değerler; değere tıklayınca sertifika açılır (aynı değer birden çok belgedeyse belge seçilir). Üzerine gelince tüm içerik ve belge numaraları. – sertifika yok · üstü çizili: süresi dolmuş. Konfigürasyon tablosundaki Uw, Sfg/Tlg ve Rw+Ctr değerleri cama göre aşağıda.</div>';
+  k.innerHTML=h+soGenelHtml()+'<div class="so-not">Hücrede tüm değerler; değere tıklayınca sertifika açılır (aynı değer birden çok belgedeyse belge seçilir). Üzerine gelince tüm içerik ve belge numaraları. – sertifika yok · turuncu, «yenilenecek»: süresi dolmuş ya da 30 gün içinde dolacak. Konfigürasyon tablosundaki Uw, Sfg/Tlg ve Rw+Ctr değerleri cama göre aşağıda.</div>';
   sdDaralt(); }
 function sdDaralt(){ const t=$("soIc").querySelector(".so-t2"); if(!t||!t.offsetWidth) return; const r=t.querySelector("tbody tr.so-ilk"); if(!r) return;
   const w=[...r.cells].map(c=>c.getBoundingClientRect().width), cg=document.createElement("colgroup");
@@ -705,7 +707,7 @@ $("soKart").addEventListener("click",e=>{
 soMenu.addEventListener("click",e=>{ const b=e.target.closest("button[data-ac]"); if(!b) return; soMenu.style.display="none"; soAc(+b.dataset.ac); });
 (function(){ const s=document.createElement("style"); s.textContent=".so-t2 td{vertical-align:top;overflow:hidden;text-overflow:ellipsis}.so-t2 td.so-h{max-width:150px}.so-t2 th{white-space:normal;overflow:hidden;padding:3px 3px}.so-t2 td{padding:3px 4px}"
   +".so-t2 th{text-align:center}.so-t2 th.so-g{border-bottom:1px solid #c9d6e3}.so-t2 tr.so-ilk td{border-top:2px solid #dde6f0}.so-t2 td.so-s{background:#f7f9fb}"
-  +".so-t2 td.so-at{color:#3b4a5a}.so-v{cursor:pointer;color:#0b1622;font-weight:600}.so-v:hover{text-decoration:underline;color:#1f5f99}.so-v.so-dv{color:#9a3a00;text-decoration:line-through}.so-cip[data-nr]:not([data-nr=\"\"]){cursor:pointer}"
+  +".so-t2 td.so-at{color:#3b4a5a}.so-v{cursor:pointer;color:#0b1622;font-weight:600}.so-v:hover{text-decoration:underline;color:#1f5f99}.so-v.so-dv{color:#9a3a00}.so-ye{color:#9a3a00;font-size:10px;font-weight:600}.so-cip[data-nr]:not([data-nr=\"\"]){cursor:pointer}"
   +"#soMenu{display:none;position:fixed;z-index:60;background:#fff;border:1px solid #c9d6e3;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:4px;max-width:520px;max-height:320px;overflow:auto;font-size:12px}"
   +"#soMenu .mb{color:#6b7a89;padding:4px 8px}#soMenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:5px 8px;border-radius:5px;cursor:pointer;color:#0b1622}#soMenu button:hover{background:#eef3f8}#soMenu button.dv{color:#9a3a00;text-decoration:line-through}";
   document.head.appendChild(s); })();
