@@ -359,7 +359,7 @@ async function sdYukle(){ const out=[]; let from=0;
     if(q.error) throw q.error; out.push(...q.data); if(q.data.length<1000) break; from+=1000; }
   SDD=new Map(out.map(x=>[x.nr,x])); SD=out; SD_OK=true; }
 /* SERT-OZET-CANLI (24.12.2026, Melih): özet her zaman son durumu gösterir. Kaynak view sertifika_deger_gecerli: arşive alınan / yanlış dosya işaretli belge
-   özete girmez; sertifika_gecerlik tablosundaki seri kuralı (#51: 68s testleri 78s ve 90s için de geçerli) uygulanır (kaynak_seri dolu satır, mavi eğik).
+   özete girmez; sertifika_gecerlik tablosundaki seri kuralı (#51: 68s testleri 78s ve 90s için, #57: 68s değerleri 68k için de geçerli) uygulanır (kaynak_seri dolu satır, mavi eğik).
    Sayfa açıkken 60 sn'de bir ve sekmeye dönünce sert_ozet_imza() sorulur; değişmişse özet kendiliğinden yenilenir. */
 var SDD=new Map(), SO_IMZA=null, SO_KONTROL=null, SO_SURE=false;
 async function soCanli(){ if(SO_SURE||!SD_OK||document.hidden) return; SO_SURE=true;
@@ -377,8 +377,10 @@ function sdNorm(c,x){ let v=String(x.deger||"").trim();
   if(c.g==="Mekanik") v=v.replace(/^(\d)$/,"Sınıf $1");
   return (SD_ON[x.parametre]||"")+v; }
 function sdGec(nr){ const r=SDD.get(nr)||ROWS.find(z=>z.nr===nr); return !r||!r.gecerlilik||gun(r.gecerlilik)>=0; }
+/* SERT-YENILECEK (25.12.2026, Melih): süresi dolan ya da 30 gün içinde dolacak değer üstü çizilmez; turuncu yazılır, hücrenin altına «yenilenecek» notu konur */
+function sdYen(N){ return !N.some(n=>{ const r=SDD.get(n)||ROWS.find(z=>z.nr===n); return !r||!r.gecerlilik||gun(r.gecerlilik)>30; }); }
 function sdHucre(L,c){
-  const M=new Map(), KS=new Map(); /* KS: değerin kendi belgesi yoksa geldiği seri */
+  let yenN=false; const M=new Map(), KS=new Map(); /* KS: değerin kendi belgesi yoksa geldiği seri */
   L.forEach(x=>{ if(!c.p.includes(x.parametre)) return; if(c.f&&!c.f.test(x.deger||"")) return;
     const v=c.v?"✓":sdNorm(c,x); if(!M.has(v)) M.set(v,new Set()); M.get(v).add(x.nr); if(!x.kaynak_seri) KS.set(v,null); else if(!KS.has(v)) KS.set(v,x.kaynak_seri); });
   if(!M.size) return '<td class="so-yok">–</td>';
@@ -386,10 +388,10 @@ function sdHucre(L,c){
   const K=[...M.keys()].sort((a,b)=>{ const A=sayi(a),B=sayi(b);
     if(!isNaN(A)&&!isNaN(B)&&A!==B) return c.t==="u"?A-B:c.t==="db"?B-A:trc(a,b); return trc(a,b); });
   const ad=n=>{ const r=SDD.get(n)||ROWS.find(z=>z.nr===n); return n+(r?" – "+r.ad+(r.gecerlilik?" (geçerlilik "+tarih(r.gecerlilik)+")":""):""); };
-  const sp=K.map(v=>{ const N=[...M.get(v)].sort((a,b)=>a-b), dol=!N.some(sdGec);
-    return '<span class="so-v'+(dol?" so-dv":"")+(KS.get(v)?" so-mi":"")+'" data-nr="'+N.join(",")+'" title="'+esc(v+"\n"+N.map(ad).join("\n")+(dol?"\nsüresi dolmuş":"")+(KS.get(v)?"\n"+KS.get(v)+" testi; bu seri için de geçerli":""))+'">'+esc(v)+'</span>'; });
+  const sp=K.map(v=>{ const N=[...M.get(v)].sort((a,b)=>a-b), dol=!N.some(sdGec), yen=sdYen(N); if(yen) yenN=true;
+    return '<span class="so-v'+(yen?" so-dv":"")+(KS.get(v)?" so-mi":"")+'" data-nr="'+N.join(",")+'" title="'+esc(v+"\n"+N.map(ad).join("\n")+(dol?"\nsüresi dolmuş, yenilenecek":yen?"\nsüresi yakında doluyor, yenilenecek":"")+(KS.get(v)?"\n"+KS.get(v)+" testi; bu seri için de geçerli":""))+'">'+esc(v)+'</span>'; });
   const tum=K.map(v=>v+"  →  belge "+[...M.get(v)].sort((a,b)=>a-b).join(", ")+(KS.get(v)?" ("+KS.get(v)+" testi)":"")).join("\n");
-  return '<td class="so-h" title="'+esc(c.b+":\n"+tum)+'">'+sp.join(", ")+'</td>'; }
+  return '<td class="so-h" title="'+esc(c.b+":\n"+tum)+'">'+sp.join(", ")+(yenN?'<div class="so-ye">yenilenecek</div>':"")+'</td>'; }
 function sdEtiket(t,a){ if(t==="Pencere") return a||"Pencere";
   if(!a||a===t||(t==="Cephe"&&a==="Sabit")) return t; return t+" · "+a; }
 const SD_AC=["Tilt-Turn","Çift Kanat"/* SERT-CIFT-KANAT 01.12.2026 */,"Side Hung","Top Hung","Side Swing","Top Swing","Giyotin","Sabit","Sürme",""];
@@ -420,7 +422,7 @@ function soCiz(){ const k=$("soIc"); if(!k||!SD_OK) return;
       +G.map(g=>g.n>1?'<th colspan="'+g.n+'" class="so-g">'+esc(g.g)+'</th>':'<th rowspan="2">'+esc(SD_KOL.find(c=>c.g===g.g).b)+'</th>').join("")+'</tr><tr>'
       +SD_KOL.filter(c=>G.find(g=>g.g===c.g).n>1).map(c=>'<th>'+esc(c.b)+'</th>').join("")+'</tr></thead><tbody>'+gov+'</tbody></table></div>'; }
   else h+='<div class="bos">Seçime uyan ürün sertifikası verisi yok.</div>';
-  h+=soGenelHtml()+'<div class="so-not">Hücrede tüm değerler; değere tıklayınca sertifika açılır (aynı değer birden çok belgedeyse belgeler aşağıda listelenir). Hücrenin üzerine gelince tüm içerik ve belge numaraları. – sertifika yok · üstü çizili: süresi dolmuş · <span class="so-mi">mavi eğik</span>: başka serinin testi, bu seri için de geçerli. '
+  h+=soGenelHtml()+'<div class="so-not">Hücrede tüm değerler; değere tıklayınca sertifika açılır (aynı değer birden çok belgedeyse belgeler aşağıda listelenir). Hücrenin üzerine gelince tüm içerik ve belge numaraları. – sertifika yok · <span style="color:#9a3a00">turuncu, «yenilenecek»</span>: süresi dolmuş ya da 30 gün içinde dolacak · <span class="so-mi">mavi eğik</span>: başka serinin testi, bu seri için de geçerli. '
     +isl+' / '+top+' ürün sertifikasından değer okundu; yeni, değişen, arşive alınan ya da silinen sertifika birkaç dakika içinde özete kendiliğinden yansır. <span id="soSaat">'+soSaat()+'</span></div>';
   k.innerHTML=h; sdDaralt(); }
 /* v3: ilk iki sütun hariç tüm sütunlar doğal genişliğin %70'i (tablo kapalıyken ölçülemez; açılınca yeniden çizilir) */
@@ -444,7 +446,7 @@ $("soKart").addEventListener("click",e=>{
 $("temizle").addEventListener("click",()=>{ SO_NR=null; soCiz(); ciz(); });
 (function(){ const s=document.createElement("style"); s.textContent=".so-t2 td{vertical-align:top;overflow:hidden;text-overflow:ellipsis}.so-t2 td.so-h{max-width:150px}.so-t2 th{white-space:normal;overflow:hidden;padding:3px 3px}.so-t2 td{padding:3px 4px}"
   +".so-t2 th{text-align:center}.so-t2 th.so-g{border-bottom:1px solid #c9d6e3}.so-t2 tr.so-ilk td{border-top:2px solid #dde6f0}.so-t2 td.so-s{background:#f7f9fb}"
-  +".so-t2 td.so-at{color:#3b4a5a}.so-v{cursor:pointer;color:#0b1622;font-weight:600}.so-v:hover{text-decoration:underline;color:#1f5f99}.so-mi{color:#1f5f99;font-style:italic}.so-v.so-mi{color:#1f5f99;font-weight:500}.so-v.so-dv{color:#9a3a00;text-decoration:line-through}";
+  +".so-t2 td.so-at{color:#3b4a5a}.so-v{cursor:pointer;color:#0b1622;font-weight:600}.so-v:hover{text-decoration:underline;color:#1f5f99}.so-mi{color:#1f5f99;font-style:italic}.so-v.so-mi{color:#1f5f99;font-weight:500}.so-v.so-dv{color:#9a3a00}.so-ye{color:#9a3a00;font-size:10px;font-weight:600}";
   document.head.appendChild(s); })();
 (async()=>{ try{ await Promise.all([soYukle(sb),sdYukle()]); }catch(e){ $("soIc").innerHTML='<div class="bos">Özet okunamadı: '+esc(e.message||e)+'</div>'; return; }
   const bekle=()=>{ if(!ROWS.length) return setTimeout(bekle,300); if($("f_tur").value==="Sertifika") $("soKart").open=true; soCiz(); soCanli(); }; bekle(); })();
