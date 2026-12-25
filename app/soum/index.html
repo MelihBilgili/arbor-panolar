@@ -822,6 +822,9 @@ async function gorselSinif(url,olc){
   if(!r.tip&&kanatlar.length&&kanatlar.every(o=>o.s.t==="ucgen"&&o.s.ust&&!o.s.alt&&!o.s.sol&&!o.s.sag)) Object.assign(r,{tip:"vasistas",en:"Tilt window",tr:kanatlar.length>=2?"İki kanatlı vasistas":"Vasistas"}); /* SOUM-261123-MKB4-VAS (23.11.2026, Melike Başaran): mavi alanda tepesi üstte üçgen = vasistas kanat; birden çok kanat yan yana da vasistas (FR Soufflet, EN Tilt window) */
   if(r.tip!=="giyotinGor"&&kanatlar.length){ const ky0=Math.min(...kanatlar.map(o=>o.y0)), ky1=Math.max(...kanatlar.map(o=>o.y1)); r.ust=sabitler.some(o=>o.cy<ky0); r.alt=sabitler.some(o=>o.cy>ky1);
     /* SOUM-YAN-SABIT (16.11.2026, Melike Başaran): kanadın solunda/sağında (aynı yükseklikte) sabit cam → sol/sağ sabit */ const kx0=Math.min(...kanatlar.map(o=>o.x0)), kx1=Math.max(...kanatlar.map(o=>o.x1)), yy=o=>o.cy>=ky0&&o.cy<=ky1; r.solS=sabitler.some(o=>yy(o)&&o.x1<=kx0+3); r.sagS=sabitler.some(o=>yy(o)&&o.x0>=kx1-3); }
+  /* SOUM-261225-PAS68S: tek kanatta kanat dış ölçüsü (cam + 130 mm, WIL 520945-1 oranı) ve en geniş sabit cam, mm */
+  if(kanatlar.length===1&&olc&&olc.L>300&&olc.H>300){ const m=(a,b)=>[Math.min(...C.map(o=>o[a])),Math.max(...C.map(o=>o[b]))], [mx0,mx1]=m("x0","x1"), [my0,my1]=m("y0","y1"), fx=(olc.L-240)/(mx1-mx0+1), fy=(olc.H-240)/(my1-my0+1), k=kanatlar[0];
+    r.knL=Math.round((k.x1-k.x0+1)*fx+130); r.knH=Math.round((k.y1-k.y0+1)*fy+130); r.sbL=Math.round(Math.max(0,...sabitler.map(o=>(o.x1-o.x0+1)*fx))); }
   return r; }
 const gsAd=p=>p.gs?[p.gs.arched?"Kemerli":"",p.gs.tr||"tip belirsiz",p.gs.ust?"üst ışıklık":"",p.gs.alt?"alt sabit":"",p.gs.solS?"sol sabit":"",p.gs.sagS?"sağ sabit":""].filter(Boolean).join(" · ")+" · "+p.gs.kanat+" kanat":"";
 
@@ -1550,9 +1553,14 @@ function pas24(p){ if(!S.pas||!S.pas.length) return ""; const tip=p.pf?"Balkon K
   const s=String(p.seri||"").toLowerCase(); const r=S.pas.find(x=>s.startsWith(String(x.seri).toLowerCase())&&x.urun_tipi===tip&&(!x.acilim||x.acilim===ac)); return r?r.deger:""; }
 /* SOUM-261225-MKB66 (25.12.2026, Melike Başaran; Melih onayı): seri ve açılım PAS 24 sertifikalı, cam sertifikadaki camı karşılıyor, ölçü test ölçüsünü aşmıyor ve pozda kilitli kol varsa not işaretlemeden yazılır. Cam ve ölçüsü raporda açık olmayan seriler (78a, 78t, kapılar, 68p) yalnız elle işaretlenir. */
 const PAS_SART={"58f":{L:1120,H:1620,kat:3,mm:6},"68f":{L:1100,H:1600,kat:5,mm:4}}; /* 58f: Nr 1000, 6T/14/6T · 68f: Nr 70, 4T/20/4/20/4T */
-function pasOto(p){ const k=Object.keys(PAS_SART).find(x=>String(p.seri||"").toLowerCase().startsWith(x)), s=PAS_SART[k]; if(!s||!p.ob||p.pf||!pas24(p)||!(+p.L>0&&+p.L<=s.L&&+p.H>0&&+p.H<=s.H)) return false;
+/* SOUM-261225-PAS68S (25.12.2026, Melih): 68s pencere yalnız test edilen tipte (Nr 9048, WIL 520945-1): içe açılan tek yan kanat + tek yanında sabit cam; kasa 1675×2360, kanat 525×2235, sabit cam eni 938; cam dışta en az 6 mm, içte temperli 44.2 lamine; kilitli kol. Üst/alt sabit, kemer, çift açılım ve 78s/90s kapsam dışı. */
+function pasOto68s(p){ const G=p.gs; if(p.ob||p.pf||!G||G.tip!=="tek"||G.kanat!==1||G.sabitN!==1||!!G.solS===!!G.sagS||G.ust||G.alt||G.arched||disaMi(p)||!pas24(p)) return false;
+  if(!(+p.L>0&&+p.L<=1675&&+p.H>0&&+p.H<=2360&&G.knL>0&&G.knL<=525&&G.knH<=2235&&G.sbL<=938)) return false;
+  const K=csKat(String(p.camPdf||p.camFr||"").split(", Ug=")[0]); if(K.length!==3||!(csDisMm(K[0])>=6)) return false; const m=/(\d{2,3})[.,](\d)/.exec(K[2]); return !!m&&+m[1]>=44&&+m[2]>=2&&/temper|tough|tremp/i.test(K[2])&&pasKol(p); }
+const pasKol=p=>{ const i=S.poz.indexOf(p); return (S.ekstra||[]).some(e=>/\b(kilitli|anahtarli)\b.*\bkol|\bkol.*\b(kilitli|anahtarli)\b/.test(nrmTxt(e.ad))&&ekTik(e,i)); };
+function pasOto(p){ if(/^68s/i.test(String(p.seri||"").trim())) return pasOto68s(p); const k=Object.keys(PAS_SART).find(x=>String(p.seri||"").toLowerCase().startsWith(x)), s=PAS_SART[k]; if(!s||!p.ob||p.pf||!pas24(p)||!(+p.L>0&&+p.L<=s.L&&+p.H>0&&+p.H<=s.H)) return false;
   const K=csKat(String(p.camPdf||p.camFr||"").split(", Ug=")[0]), ok=t=>{ const m=/(\d+)(?:[.,](\d))?/.exec(t||""); if(!m) return false; if(m[2]!=null&&m[1].length>=2) return true; return +m[1]>=s.mm&&/temper|tough|tremp/i.test(t); }; if(K.length!==s.kat||!ok(K[0])||!ok(K[K.length-1])) return false;
-  const i=S.poz.indexOf(p); return (S.ekstra||[]).some(e=>/\b(kilitli|anahtarli)\b.*\bkol|\bkol.*\b(kilitli|anahtarli)\b/.test(nrmTxt(e.ad))&&ekTik(e,i)); }
+  return pasKol(p); }
 const kapsam=k=>{ const e=document.getElementById("f_k_"+k); return !e||e.value!=="0"; };
 const kSecL=k=>[...document.querySelectorAll("#f_k_"+k+" input:checked")].map(x=>x.value); /* SOUM-KAPSAM-COK (05.11.2026, Melike Başaran): denizlik/pervaz/söve çoklu seçim */
 const kSet=(k,L)=>document.querySelectorAll("#f_k_"+k+" input").forEach(x=>x.checked=L.includes(x.value));
