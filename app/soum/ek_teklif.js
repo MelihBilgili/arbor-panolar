@@ -3,7 +3,8 @@
    «Bekleyen teklif» = satis_yd_akis.durum 'Teklif Bekleniyor'. arbmain EKT.baslat({sb,kisi,acik}) ile başlatır; ?ekteklif=1 pencereyi açar.
    EK-TEKLIF-ALAN (24.12.2026, Melih; ÖB'nin formundan): ilgili pozlar, talebin kaynağı, montaj, söküm (boşsa bir kez uyarır), devis onayı (zorunlu; beklenmeyecekse sebep de zorunlu).
    EK-TEKLIF-OB-MAIL + EK-TEKLIF-EXCEL (24.12.2026, ÖB; Melih): detay kaydedilince ve «Tamamlandı» yapılınca ÖB'ye mail (işlemi yapan ÖB ise gitmez; RPC gönderir, true döner); her talebe Excel eklenir: depo soum-teklif ek-teklif/<talep>/, tablo ek_teklif_ek, RPC ek_teklif_ek_ekle / ek_teklif_ek_sil.
-   EK-TEKLIF-DOKUMAN (24.12.2026, ÖB; Melih «a»): «Excel ekle» → «Doküman ekle»; Excel, PDF, Word ve görsel (JPG, PNG). Uzantı listesi RPC ek_teklif_ek_ekle ile aynı tutulur. */
+   EK-TEKLIF-DOKUMAN (24.12.2026, ÖB; Melih «a»): «Excel ekle» → «Doküman ekle»; Excel, PDF, Word ve görsel (JPG, PNG). Uzantı listesi RPC ek_teklif_ek_ekle ile aynı tutulur.
+   EK-TEKLIF-OB-DEVIS (25.12.2026, Melih): Teklif birimi yalnız detay girer ve «Tamamlandı»ya basar, devis no sorulmaz; devisle ilişkilendirme ÖB Faaliyet formunda (app/ob-rapor). */
 (function(){
   var O=null, YD=null, ov=null;
   var es=function(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); };
@@ -37,7 +38,7 @@
       +'<div><label>İlgili pozlar</label><input data-z placeholder="Ör. P01, P04"></div><div><label>Talebin kaynağı</label><select data-kn><option value=""></option><option>MOE</option><option>Müşteri</option><option>Şantiye</option></select></div><div><label>Montaj</label><select data-mo><option value=""></option><option>Dahil</option><option>Dahil değil</option></select></div><div><label>Söküm (dépose)</label><select data-so><option value=""></option><option>Dahil</option><option>Dahil değil</option></select></div>'
       +'<div><label>Devis onayı *</label><select data-o><option value=""></option><option value="1">Onay beklenecek</option><option value="0">Onay beklenmeden işlem yapılacak</option></select></div><div class="ne" hidden><label>Onay beklenmeme sebebi *</label><input data-on></div></div>'
       +'<div class="alt"><button type="button" class="ana" data-g>Talebi kaydet</button><span style="color:#5d6b7a">Kaydedilince Orhan Bulut\'a mail gider.</span><span class="il" role="status"></span></div>'
-      +'<div class="lb"><span data-bs>Bekleyen talepler</span><label><input type="checkbox" data-h>Kapananları da göster</label></div><div class="tw" data-l>Yükleniyor…</div></div>';
+      +'<div class="lb"><span data-bs>Bekleyen talepler</span><label><input type="checkbox" data-h>Kapananları da göster</label><span style="font-weight:400;color:#5d6b7a">Teklif detaylarını giriniz, işiniz bitince «Tamamlandı»ya basınız. Devis numarası gerekmez; devisi Özgül Bedestenci kendi formundan bağlar.</span></div><div class="tw" data-l>Yükleniyor…</div></div>';
     document.body.appendChild(ov);
     var q=function(s){ return ov.querySelector(s); }, P=q("[data-p]"), M=q("[data-m]"), B=q("[data-b]"), T=q("[data-t]"), A=q("[data-a]"), G=q("[data-g]"), Z=q("[data-z]"), KN=q("[data-kn]"), MO=q("[data-mo]"), SO=q("[data-so]"), OY=q("[data-o]"), ON=q("[data-on]"), bosTamam=false, ln=q(".ln"), il=q(".il"), benim=ov;
     var ileti=function(t,c){ il.textContent=t; il.className="il "+(c||""); };
@@ -88,7 +89,7 @@
     q("[data-l]").addEventListener("click",async function(e){ var b=e.target.closest("[data-dk]"); if(!b) return; var R=b.closest("tr"), id=+R.dataset.did, s=R.querySelector("[data-di]"); b.disabled=true; s.className=""; s.textContent="Kaydediliyor…";
       var h=await detayYaz(id); if(h){ b.disabled=false; s.className="h"; s.textContent="Kaydedilemedi: "+h; return; } if(/^Kaydedilmemiş teklif/.test(il.textContent)) ileti("",""); await yukle(); var y=q('tr[data-did="'+id+'"] [data-di]'); if(y&&TS[id]==null){ y.className="t"; y.innerHTML="Kaydedildi · "+damga(bul(id)); } });
     q("[data-l]").addEventListener("click",async function(e){ var b=e.target.closest("[data-d]"); if(!b) return; var R=b.closest("tr"), id=+R.dataset.id, d=b.dataset.d, td=b.parentNode;
-      if(d!=="bekliyor"&&!b.dataset.son){ td.innerHTML='<input data-s placeholder="'+(d==="iptal"?"İptal nedeni":"Devis no / açıklama")+'" style="min-width:150px;margin-bottom:5px"><br><button type="button" class="b" data-d="'+d+'" data-son="1">'+(d==="iptal"?"İptal et":"Tamamla")+'</button><button type="button" class="b" data-v>Vazgeç</button>'; td.querySelector("input").focus(); td.querySelector("[data-v]").onclick=ciz; return; }
+      if(d!=="bekliyor"&&!b.dataset.son){ td.innerHTML=(d==="iptal"?'<input data-s placeholder="İptal nedeni" style="min-width:150px;margin-bottom:5px"><br>':'')+'<button type="button" class="b" data-d="'+d+'" data-son="1">'+(d==="iptal"?"İptal et":"Tamamla")+'</button><button type="button" class="b" data-v>Vazgeç</button>'; (td.querySelector("input")||td.querySelector("button")).focus(); td.querySelector("[data-v]").onclick=ciz; return; }
       var s=td.querySelector("[data-s]"), sv=s?s.value.trim():null; if(d==="iptal"&&!sv){ s.style.borderColor="#b40000"; s.focus(); return; }
       td.querySelectorAll("button,input").forEach(function(x){ x.disabled=true; });
       var dh=await detayYaz(id,d!=="tamamlandi"); /* Tamamlandı maili detayı da taşır: iki mail gitmesin */ if(dh){ ileti("Teklif detayları kaydedilemedi: "+dh,"h"); il.scrollIntoView({block:"nearest"}); ciz(); return; } /* yazılmış ama kaydedilmemiş detay kapanışta kaybolmaz */
