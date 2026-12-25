@@ -3483,7 +3483,7 @@ function syExcel(kutu){ if(kutu.__exc) return; kutu.__exc=1; let tut=null, kay=n
     const bit=()=>{ document.removeEventListener("mousemove",git); document.removeEventListener("mouseup",bit); const L=hed, v=kay.value; hed=[]; boya(); kay=null; if(!L.length) return; L.forEach(i=>{ i.value=v; i.dispatchEvent(new Event("input",{bubbles:true})); }); L[L.length-1].dispatchEvent(new Event("change",{bubbles:true})); syCamPlan(); durum(L.length+" hücreye «"+esc(v||"boş")+"» kopyalandı; kalıcı olması için Formu kaydet'e basınız.","ok"); };
     document.addEventListener("mousemove",git); document.addEventListener("mouseup",bit); }); }
 function syBosS(){ const R=(S.sayim||[]).filter(r=>r&&String(r.poz||"").trim()); if(!R.length) return ""; return SY_DAR.filter(k=>!syPh(k)&&R.every(r=>!syDeg(r,k)&&!syPz(r,k))).join(); }
-function sySigdir(kutu){ const t=kutu&&kutu.querySelector("table"); if(!t) return; if(!kutu.__ro&&window.ResizeObserver){ kutu.__ro=new ResizeObserver(()=>{ if(kutu.clientWidth!==kutu.__gen) sySigdir(kutu); }); kutu.__ro.observe(kutu); } if(!kutu.clientWidth) return; t.style.zoom=1; const z=Math.floor(kutu.clientWidth/t.offsetWidth*1000)/1000; t.style.zoom=z<1?Math.max(.55,z):1; kutu.__gen=kutu.clientWidth; }
+function sySigdir(kutu){ const t=kutu&&kutu.querySelector("table"); if(!t) return; if(!kutu.__ro&&window.ResizeObserver){ kutu.__ro=new ResizeObserver(()=>{ if(kutu.clientWidth!==kutu.__gen) sySigdir(kutu); }); kutu.__ro.observe(kutu); } if(!kutu.clientWidth) return; { const iz=kutu.clientWidth+"|"+[...t.querySelectorAll("[data-syb2]")].map(x=>x.__iz||"").join("~")+"|"+[...t.rows].map(x=>x.style.display?0:1).join(""); if(t.__sgIz===iz&&t.style.zoom) return; t.__sgIz=iz; } /* SOUM-261225-DONMA: her hesapta yeniden ölçülmez (≈0,65 sn) */ t.style.zoom=1; const z=Math.floor(kutu.clientWidth/t.offsetWidth*1000)/1000; t.style.zoom=z<1?Math.max(.55,z):1; kutu.__gen=kutu.clientWidth; }
 /* SOUM-261224-SFW-SFG (24.12.2026, Okan Altun talebi; Melih «b»): Sayım'da müşterinin pencere değerleri Sfw / Tlw (yönüyle: «≤ 0,38», «≥ 50»); camın Sfg / Tlg'si boşsa pozun kendi ölçüsü, serisi ve kanat bölünmesiyle hesaplanır.
    Sfg = (Sfw − Sff·(1−σ)) / σ, Tlg = Tlw / σ, σ = Ag / Aw, Sff = αf·Uf/25 (XP P50-777, ters çevrilmiş). Hesap veriye yazılmaz (hücrede placeholder), açıklaması ⓘ'de. Müşterinin yazdığı cam değeri varsa o geçerlidir. */
 /* SOUM-261224-SFF-RENK (24.12.2026, Melih): Sff = αf·Uf/25; αf dış yüzey rengine göre — Règles Th-Bât, Fascicule parois vitrées (20.12.2017) s. 91, Formule 113 ve XP P50-777 Ek D: açık 0,4 · orta 0,6 · koyu 0,8 · çok koyu 1,0.
@@ -3584,8 +3584,8 @@ async function syCamDoldur(){ if(SYCAM_IS){ syCamPlan(); return; } const R=(S.sa
   const hedef=r=>["uw","ug","sg","tl","db"].some(k=>sySay(r[k])!=null)||[syHes(r)].some(o=>o&&((o.sw&&o.sw.kul)||(o.tw&&o.tw.kul))); if(!R.some(hedef)) return;
   SYCAM_IS=true; try{ const w=await csCerceve(); const D=csD(), arWe=D.arWe!==false;
     const K=new Map(); R.forEach(r=>{ if(!hedef(r)) return; const h=syCamH(r), k=JSON.stringify(h); if(!K.has(k)) K.set(k,{h,R:[]}); K.get(k).R.push(r); });
-    const iz=[...K.keys()].sort().join("|")+"#"+arWe+"#"+(D.sertsiz?1:0)+"#"+(($("f_bolge")||{}).value||""); 
-    if(iz!==SYCAM_IZ){ const KK=[...K.keys()], son=csCoz(w,KK.map(k=>({h:K.get(k).h})),arWe,true)||{satir:[]}; SYCAM_V=new Map(); SYCAM_N=new Map();
+    const izF=()=>[...K.keys()].sort().join("|")+"#"+arWe+"#"+(D.sertsiz?1:0)+"#"+(($("f_bolge")||{}).value||""), iz=izF(); 
+    if(iz!==SYCAM_IZ){ const KK=[...K.keys()], son=await csCozAdim(w,KK.map(k=>({h:K.get(k).h})),arWe,true,()=>izF()===iz&&csD()===D&&(S.sayim||[]).includes(R[0])); if(!son){ syCamPlan(); return; } /* SOUM-261225-DONMA */ SYCAM_V=new Map(); SYCAM_N=new Map();
       KK.forEach((k,i)=>{ const r0=son.satir[i], x=r0&&r0.aday&&r0.aday[r0.sec]; SYCAM_V.set(k,x?x.c:"uygun cam yok"); const h=K.get(k).h; if(["g","tl","sw","tw"].some(q=>h[q])) SYCAM_N.set(k,x?csKisa(h,x):"Listemizde hedeflerin hepsini karşılayan cam yok ("+csHedefOzet({uw:h.uw,ug:h.ug,db:h.db,g:h.g,tl:h.tl,sw:h.sw,tw:h.tw,seri:h.seri})+")."); }); SYCAM_IZ=iz; }
     K.forEach((g,k)=>{ const v=SYCAM_V.get(k); if(v==null) return; g.R.forEach(r=>{ const cur=String(r.cam||"").trim(); if(!cur||cur===r.camOto||cur==="uygun cam yok") r.cam=v; r.camOto=v; const nt=SYCAM_N.get(k); if(nt) SYCAM_NOT.set(r,nt); else SYCAM_NOT.delete(r); }); }); R.forEach(r=>{ if(!hedef(r)) SYCAM_NOT.delete(r); });
     R.forEach(r=>{ if(!hedef(r)&&r.camOto&&String(r.cam||"").trim()===r.camOto){ r.cam=""; delete r.camOto; } });
@@ -4327,17 +4327,25 @@ async function csFiyat(i){ const D=csD(), r0=D.sonuc&&D.sonuc.satir&&D.sonuc.sat
   catch(e){ gizle(); durum("Cam fiyatı penceresi açılamadı: "+esc(e.message||e),"hata"); } }
 /* Ürün Konfigürasyonu kodu gizli çerçevede (tek kaynak); oturum Teklif Hazırlama'nınki (ARB_ACTIVE) */
 let CS_P=null;
+/* SOUM-261225-DONMA (25.12.2026, Melih; Villejuif 11520-1): Sayım «Camlar» ve «Camları öner» hesabı tek parçada 30 sn'yi aşıp sayfayı donduruyordu («Sayfa Yanıt Vermiyor»).
+   csCozAdim: her adımda EN ÇOK BİR csAdaylar0 (Ürün Konfigürasyonu ciz()) hesaplanır, sonuç CS_ADIM.m'de saklanır, sonra tarayıcıya nefes verilir; hepsi hazır olunca csCoz aynı sonucu üretir.
+   csCoz / csAdaylar doğrudan ve uzun döngüde ÇAĞRILMAZ; yeni toplu hesap csCozAdim ile yapılır. csNefes: MessageChannel (arka sekmede yavaşlamaz). */
+const CS_DUR={dur:1}; let CS_ADIM=null;
+const csNefes=()=>new Promise(r=>{ const c=new MessageChannel(); c.port1.onmessage=()=>{ c.port1.close(); r(); }; c.port2.postMessage(0); });
+async function csCozAdim(w,C,arWe,nedenYok,gecerli){ const A={m:new Map(),sat:null,n:0};
+  for(;;){ if(gecerli&&!gecerli()) return null; A.n=1; CS_ADIM=A; try{ return csCoz(w,C,arWe,nedenYok); }catch(e){ if(e!==CS_DUR) throw e; } finally{ CS_ADIM=null; } await csNefes(); } }
 function csCerceve(){ if(CS_P) return CS_P;
   CS_P=(async()=>{ const t=await (await fetch("../seri-secim/index.html",{cache:"no-store"})).text();
     let hm=t.replace(/<script>\/\* SERT-YENILE \*\/[\s\S]*?<\/script>/,"");
     const a=hm.indexOf('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>'), b=hm.indexOf('<script type="text/plain" id="arbmain">');
     if(a<0||b<a) throw new Error("Ürün Konfigürasyonu sayfası çözülemedi");
-    hm=hm.slice(0,a)+'<script>var ARB_ACTIVE=parent.ARB_ACTIVE, ARB_GATE_SB=ARB_ACTIVE, ARB_EMAIL="int@arbor.com.tr"; addEventListener("DOMContentLoaded",function(){ (0,eval)(document.getElementById("arbmain").textContent.replace("const TAVAN=400","window._SRT=ok.slice(); const TAVAN=400").replace("const CFO_KISI=()=>{","const CFO_KISI=()=>{ try{ const pk=parent.ARB_KISI_AL&&parent.ARB_KISI_AL(parent.ARB_EMAIL); if(pk&&pk.kod) return {kod:pk.kod,ad:pk.ad}; }catch(e){} /* CFO-TALEP-SOUM */")+";window.__cs={get CAMM(){return CAMM},get LISTE(){return LISTE}};"); }); /* SOUM-261130-MKB20B: let CAMM/LISTE dolaylı eval kapsamında kalıyordu; __cs ile dışarı açılır */<\/script>'+hm.slice(b);
+    hm=hm.slice(0,a)+'<script>var ARB_ACTIVE=parent.ARB_ACTIVE, ARB_GATE_SB=ARB_ACTIVE, ARB_EMAIL="int@arbor.com.tr"; addEventListener("DOMContentLoaded",function(){ (0,eval)(document.getElementById("arbmain").textContent.replace("function ciz(){","function ciz(){ if(!window.__csAc) return; ").replace("const TAVAN=400","window._SRT=ok.slice(); const TAVAN=window.__csAc===2?0:400").replace("const CFO_KISI=()=>{","const CFO_KISI=()=>{ try{ const pk=parent.ARB_KISI_AL&&parent.ARB_KISI_AL(parent.ARB_EMAIL); if(pk&&pk.kod) return {kod:pk.kod,ad:pk.ad}; }catch(e){} /* CFO-TALEP-SOUM */")+";window.__cs={get CAMM(){return CAMM},get LISTE(){return LISTE}};"); }); /* SOUM-261130-MKB20B: let CAMM/LISTE dolaylı eval kapsamında kalıyordu; __cs ile dışarı açılır */<\/script>'+hm.slice(b);
     const f=document.createElement("iframe"); f.setAttribute("aria-hidden","true"); f.tabIndex=-1; f.style.cssText="position:absolute;left:-10000px;top:0;width:1200px;height:800px;visibility:hidden;border:0";
     document.body.appendChild(f); f.srcdoc=hm;
     const w=await new Promise((ok,no)=>{ const t0=Date.now(); const bak=()=>{ let r=false; try{ r=f.contentWindow.eval("!!window.__cs&&!!__cs.CAMM&&!!__cs.LISTE&&__cs.LISTE.length>0&&typeof ciz==='function'"); }catch(e){}
       if(r) ok(f.contentWindow); else if(Date.now()-t0>90000) no(new Error("Ürün Konfigürasyonu verisi (cam listesi / cam fiyat modeli) yüklenemedi")); else setTimeout(bak,400); }; bak(); });
     try{ const o=[...w.document.getElementById("f_seri").options].map(x=>[x.value,x.textContent]); if(o.length>1){ CS_SERI_OPS=o; } }catch(e){}
+    { let t=performance.now(); for(const C of [...w.__cs.LISTE]){ try{ w.camFiyat(C); }catch(e){} if(performance.now()-t>25){ await csNefes(); t=performance.now(); } } } /* SOUM-261225-DONMA: cam fiyatları (≈10 sn) dilim dilim */
     return w; })();
   CS_P.catch(()=>{ CS_P=null; }); return CS_P; }
 const csSat=ad=>/satin|kumlu|buzlu|frost/i.test(ad), csEm=ad=>/emay|emal|enamel|opak|opaque|spandrel/i.test(ad);
@@ -4355,7 +4363,10 @@ function csAdaylar(w,h,arWe,solarYok){ const L=csAdaylarS(w,h,arWe,solarYok), do
   const L2=csAdaylarS(w,Object.assign({},h,{tl:"",tw:""}),arWe,solarYok); if(!L2.length||(L.length&&L2.disAcik)) return L; L2.isikAcik=true; return L2; }
 function csAdaylarS(w,h,arWe,solarYok){ const dene=d6=>{ const L=csAdaylar0(w,h,arWe,solarYok,d6); if(!L.length&&solarYok&&!h.sat){ const L2=csAdaylar0(w,h,arWe,false,d6); if(L2.length){ L2.solarAcik=true; return L2; } } return L; };
   if(!csFr()) return dene(false); const L=dene(true); if(L.length) return L; const L2=dene(false); if(L2.length) L2.disAcik=true; return L2; }
-function csAdaylar0(w,h,arWe,solarYok,d6){ const fr=csFr(), d=w.document, set=(id,v)=>{ const e=d.getElementById(id); if(e) e.value=v==null?"":String(v); };
+function csAdaylar0(w,h,arWe,solarYok,d6){ const A=CS_ADIM; if(!A){ w.__csAc=1; try{ return csAdaylarH(w,h,arWe,solarYok,d6); } finally{ w.__csAc=0; } }
+  const k=JSON.stringify([h,!!arWe,!!solarYok,!!d6,csFr(),!!csD().sertsiz]), v=A.m.get(k); if(v){ w._SO_EL=v.so; return v.L.slice(); } if(A.n<=0) throw CS_DUR; A.n--;
+  const st=w.satirlar; w.satirlar=g=>A.sat||(A.sat=st(g)); w.__csAc=2; let L; try{ L=csAdaylarH(w,h,arWe,solarYok,d6); } finally{ w.satirlar=st; w.__csAc=0; } A.m.set(k,{L,so:(w._SO_EL||[]).slice()}); return L.slice(); } /* SOUM-261225-DONMA */
+function csAdaylarH(w,h,arWe,solarYok,d6){ const fr=csFr(), d=w.document, set=(id,v)=>{ const e=d.getElementById(id); if(e) e.value=v==null?"":String(v); };
   CS_AL.forEach(([k,,id])=>{ if(id) set(id,csTers(k,h[k])?"":String(h[k]==null?"":h[k]).replace(/^\s*[≤≥<>]\s*/,"")); }); const yz=v=>{ const n=csNum(v); return n==null?null:n>0&&n<=1?n*100:n; }, hSw=h.sat?null:yz(h.sw), hTw=h.sat?null:yz(h.tw); /* SOUM-261216-MKB59-SWTW */ CS_SEC.forEach(([k,,id])=>set(id,h[k]||(k==="dog"?"pencere":""))); CS_EB.forEach(([k,,id,v0])=>set(id,h[k]||v0));
   w._SRT=[]; { const D0=csD(), so=w.soEle; if(D0.sertsiz&&typeof so==="function") w.soEle=()=>new Set(); try{ w.eval("ciz()"); } finally { if(D0.sertsiz&&typeof so==="function") w.soEle=so; } } /* SOUM-261208-MKB53-SERTSIZ: işaretliyken seri sertifikası (yangın/güvenlik) elemesi uygulanmaz */ const fyF=w.eval("camFiyat"), M=w.__cs.CAMM, m=new Map();
   (w._SRT||[]).filter(r=>r&&r.ok).forEach(r=>{ let sw=null, tw=null; try{ sw=w.swHesap(r.S,r.C); tw=w.tlwHesap(r.S,r.C); if(sw!=null) sw=Math.round((sw<=1?sw*100:sw)*10)/10; if(tw!=null) tw=Math.round((tw<=1?tw*100:tw)*10)/10; }catch(e){} if(hSw!=null&&(sw==null||(csTers("sw",h.sw)?sw<hSw-0.05:sw>hSw+0.05))) return; if(hTw!=null&&(tw==null||(csTers("tw",h.tw)?tw>hTw+0.05:tw<hTw-0.05))) return; { const yd=v=>v==null?null:v<=1?v*100:v, a=yd(r.C.g), b=yd(r.C.tl); if(csTers("g",h.g)&&!h.sat&&(a==null||a<yz(h.g)-0.05)) return; if(csTers("tl",h.tl)&&!h.sat&&(b==null||b>yz(h.tl)+0.05)) return; } /* SOUM-261224-SFW-SFG */ const C=r.C, ad=String(C.komb||C.c||""), adG=String(C.c||ad).split(", Ug=")[0];
@@ -4384,10 +4395,10 @@ function csNeden(w,h,arWe,solarYok){ const E=[], ad={uw:"Uw",ug:"Ug",db:"Ürün 
 /* SOUM-261221-MKB62-CAMLAR: Cam Seçimi hesabının çekirdeği (csBitir ve Sayım «Camlar» sütunu ortak) */
 function csCoz(w,C,arWe,nedenYok){ let son=null;
   const solarYok=c=>csSolarYok(c.h);
-  const L=C.map(c=>{ try{ return csAdaylar(w,c.h,arWe,solarYok(c)); }catch(e){ console.warn("cam seçimi",e); return []; } });
+  const L=C.map(c=>{ try{ return csAdaylar(w,c.h,arWe,solarYok(c)); }catch(e){ if(e===CS_DUR) throw e; console.warn("cam seçimi",e); return []; } });
   const muaf=C.map((c,i)=>!!c.h.sat||(L[i].length>0&&L[i].every(a=>csSat(a.c)||csEm(a.c)))||(solarYok(c)&&L[i].length>0/* SOUM-261217-MKB60-SOLAR (17.12.2026, Melike Başaran): solar değeri girilmemişse, yalnız solar kaplamalı cam bulunsa da Sfg/Tlg eşitlenmez */?"sol":false)); /* SOUM-261210-MKB54 (10.12.2026, Melike Başaran): «Sfg ve Tlg aynı» eşitlemesi yalnız solar kaplamalı camlarda; solar hedefi yoksa (öneriler solar kaplamasız) her cam kendi en ucuzu */
   const uy=[], satir=C.map((c,i)=>({sec:0,aday:L[i].slice(0,40),muaf:muaf[i],yok:!L[i].length}));
-  satir.forEach((r,i)=>{ if(!r.yok) return; let nd=""; try{ if(!nedenYok) nd=csNeden(w,C[i].h,arWe,solarYok(C[i])); }catch(e){} r.neden=nd; uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(arWe?" (ekle Ar-We işaretli)":"")+(nd?" — "+nd:"")+"."); }); /* SOUM-261130-MKB24-NEDEN */
+  satir.forEach((r,i)=>{ if(!r.yok) return; let nd=""; try{ if(!nedenYok) nd=csNeden(w,C[i].h,arWe,solarYok(C[i])); }catch(e){ if(e===CS_DUR) throw e; } r.neden=nd; uy.push("Cam "+(i+1)+": hedefleri ve süzgeçleri tam karşılayan cam yok"+(arWe?" (ekle Ar-We işaretli)":"")+(nd?" — "+nd:"")+"."); }); /* SOUM-261130-MKB24-NEDEN */
   L.forEach((a,i)=>{ if(a&&a.solarAcik) uy.push("Cam "+(i+1)+": solar kaplamasız uygun cam olmadığından solar kaplamalı camlar da değerlendirildi (yangın camlarının çoğu solar kaplamalıdır)."); }); /* SOUM-261201-MKB35-KURAL */
   L.forEach((a,i)=>{ if(a&&a.isikAcik) uy.push("Cam "+(i+1)+": solar hedefle birlikte istenen Tlg / Tlw'yi de tutan cam yok; solar hedefe göre seçildi."); }); /* SOUM-261224-SFW-SFG */
   L.forEach((a,i)=>{ if(a&&a.disAcik) uy.push("Cam "+(i+1)+": dış camı en az 6 mm olan uygun cam yok; daha ince dış camlı camlar gösterildi."); }); /* SOUM-261217-OKA-CAM6 */
@@ -4410,7 +4421,7 @@ async function csBitir(el){ CS_OTO_BEKLE=true; /* CFO-TALEP-SOUM */ const D=csD(
   dur.textContent="Ürün Konfigürasyonu verisi yükleniyor…"; let w;
   try{ w=await csCerceve(); }catch(e){ dur.textContent=""; durum("Cam Seçimi: "+esc(e.message||e),"hata"); return; }
   dur.textContent="Camlar hesaplanıyor…"; await new Promise(r=>setTimeout(r,30));
-  D.sonuc=csCoz(w,D.camlar.map(c=>(c.yok||[]).length?Object.assign({},c,{h:csEtkin(c)}):c),D.arWe!==false); /* SOUM-261221-MKB62-CAMLAR */
+  { const izF=()=>csD()===D?JSON.stringify([D.camlar.map(c=>[c.h,c.yok||[]]),D.arWe!==false,!!D.sertsiz]):"", iz=izF(), son=await csCozAdim(w,D.camlar.map(c=>(c.yok||[]).length?Object.assign({},c,{h:csEtkin(c)}):c),D.arWe!==false,false,()=>izF()===iz); if(!son){ dur.textContent=""; if(csD()===D) durum("Hesap sürerken hedefler değişti; «Camları öner»e yeniden basınız.","uyari"); return; } D.sonuc=son; } /* SOUM-261221-MKB62-CAMLAR · SOUM-261225-DONMA */
   ((D.sonuc&&D.sonuc.satir)||[]).forEach((r,i)=>{ const e=ESKI_SEC[i]; if(!r||!e||!r.aday) return; const j=r.aday.findIndex(a=>a.c===e.c); if(j>=0){ r.sec=j; r.secAd=e.c; if(e.onayCam===e.c){ r.onay=e.onay; r.onayCam=e.onayCam; } } }); /* SOUM-261207-MKB51-SEC: yeniden «Bitir»de elle seçilen cam korunur */
   csCiz(); durum("Cam önerileri hazır (Teknik Bilgiler › Cam seçimi).","ok"); }
 setTimeout(()=>{ try{ csCiz(); }catch(e){ console.warn(e); } },0);
