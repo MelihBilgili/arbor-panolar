@@ -227,6 +227,9 @@ function eksikSay(p){ let n=0; satirlar(p).forEach(r=>ZORUNLU.forEach(c=>{ if(r[
 function onDeg(r,c){ const o=r._oneri; return o&&o[c]!=null&&o[c]!==""&&(r[c]==null||r[c]==="")?o[c]:""; }
 function onSay(S){ let n=0; S.forEach(r=>{ if(r._oneri) for(const c in r._oneri) if(onDeg(r,c)!=="") n++; }); return n; }
 function onOnayla(){ const S=satirlar(CUR).filter(r=>!SEC.size||SEC.has(r["POZ NO"])); clearTimeout(kayTm); S.forEach(r=>{ if(r._oneri) for(const c in r._oneri){ const v=onDeg(r,c); if(v!==""&&DUZ.has(c)) duz(r["POZ NO"],c,v,true); } }); kaydet(); pdCiz(); }
+/* PGD-DAIRE-KAT (26.12.2026, Orly 2,5): daire no'nun kat rakamı (A21, B.4.15) çoğunluk katıyla aynıyken tek satır başka kattaysa uyar */
+function daireKat(S){ const G={}, U=[]; S.forEach(r=>{ const d=String(r["DAİRE"]||"").trim(), m=d.match(/^[A-Z]\d?[.\- ]?(\d)/i), k=katSira(r["KAT"]); if(m&&k<100) (G[(r["BİNA"]||"")+"|"+d]=G[(r["BİNA"]||"")+"|"+d]||{d,n:0,L:[]}).L.push({r,k}); if(m&&k<100) G[(r["BİNA"]||"")+"|"+d].n=+m[1]; });
+  Object.values(G).forEach(g=>{ const dg=g.L.filter(x=>x.k===g.n), bk=g.L.filter(x=>x.k!==g.n); if(dg.length>=3&&bk.length===1) U.push({poz:bk[0].r["POZ NO"],alan:"DAİRE-KAT",not:g.d+" dairesinin diğer "+dg.length+" penceresi "+dg[0].r["KAT"]+" katında, bu satır "+bk[0].r["KAT"]+". Katı kontrol ediniz."}); }); return U; }
 async function listele(){
   const {data,error}=await sb.from("pgd_hazirlik").select("id,yd_satir_id,soum_teklif_id,blok,proje,musteri,ulke,dil,yd_durum,durum,eksik,isil_kirilma,hazirlama_at,hazirlama_hata,updated_at,updated_by").order("id",{ascending:false});
   if(error){ $("msg").className="msg err"; $("msg").textContent="Liste alınamadı: "+error.message; return; }
@@ -266,7 +269,7 @@ async function semaYukle(tb){
   im.forEach(i=>{ const u=SEMA_URL[i.dataset.s]; if(u){ i.src=u; i.onclick=()=>window.open(u,"_blank"); } });
 }
 function pdCiz(){
-  const p=CUR, S=satirlar(p), u=(p.eksik&&p.eksik.ust)||{}, uy=(p.eksik&&p.eksik.uyari)||[];
+  const p=CUR, S=satirlar(p), u=(p.eksik&&p.eksik.ust)||{}, uy=((p.eksik&&p.eksik.uyari)||[]).concat(daireKat(S));
   const eks={}; S.forEach(r=>ZORUNLU.forEach(c=>{ if(r[c]===""||r[c]==null) eks[c]=(eks[c]||0)+1; }));
   const ekL=Object.entries(eks).map(([c,n])=>'<span class="pill kir">'+esc(c)+': '+n+'</span>').join(" ");
   $("pd").innerHTML='<div class="bas"><div><h3>'+esc(p.proje)+'</h3><div class="alt">'+esc([p.blok+" "+(window.ARB_YDNO?ARB_YDNO.ad(p.yd_satir_id):"#"+p.yd_satir_id),p.musteri,p.ulke,"YD: "+(p.yd_durum||""),p.soum_teklif_id?"Teklif #"+p.soum_teklif_id+(u.teklif_ref?" (Ref "+u.teklif_ref+")":""):(u.kaynak||"Teklif bağlı değil")].filter(Boolean).join(" · "))+'</div></div>'
