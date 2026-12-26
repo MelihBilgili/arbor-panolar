@@ -296,7 +296,7 @@ function pdCiz(){
     $("pd-xl").onclick=()=>excel(CUR); $("pd-ik").onclick=()=>isilExcel(CUR.id);
     const tb=$("pd").querySelector("table.g:not(.gt) tbody"); /* PGD-POZ-ETUT-TB: tip özeti tablosu değil, ana tablo */
     semaYukle(tb); /* PGD-SEMA-GOR */
-    tb.addEventListener("change",e=>{ const i=e.target.closest("input[data-c]"); if(i){ duz(+i.closest("tr").dataset.n,i.dataset.c,i.value); i.closest("td").classList.toggle("bos",ZORUNLU.includes(i.dataset.c)&&!i.value); return; }
+    tb.addEventListener("change",e=>{ const i=e.target.closest("input[data-c]"); if(i){ const es=pgdEsBul(+i.closest("tr").dataset.n,i.dataset.c); duz(+i.closest("tr").dataset.n,i.dataset.c,i.value); pgdEsSor(es,i.dataset.c,i.value); i.closest("td").classList.toggle("bos",ZORUNLU.includes(i.dataset.c)&&!i.value); return; }
       if(e.target.classList.contains("cs")){ const n=+e.target.closest("tr").dataset.n; e.target.checked?SEC.add(n):SEC.delete(n); e.target.closest("tr").classList.toggle("sec",e.target.checked); $("pd-sn").textContent=SEC.size; } });
     $("pd-hep").onchange=e=>{ S.forEach(r=>e.target.checked?SEC.add(r["POZ NO"]):SEC.delete(r["POZ NO"])); pdCiz(); };
     $("pd-tum").onclick=()=>{ S.forEach(r=>SEC.add(r["POZ NO"])); pdCiz(); };
@@ -309,6 +309,12 @@ function pdCiz(){
     surukle(tb);
   }
 }
+/* PGD-TEK-DUZELTME (26.12.2026, Melih): bir hücre düzeltilince aynı tipte ve aynı eski değerdeki satırlar tek tıkla aynı yapılır; yere özgü sütunlarda sorulmaz */
+const PGD_YER=/^(POZ NO|PART|BİNA|KAT|DAİRE|MAHAL|CEPHE|MÜŞTERİ POZ NO|REPER NUMARASI|MİKTAR)$/;
+function pgdEsBul(n,c){ if(PGD_YER.test(c)) return {L:[]}; const S=satirlar(CUR), r=S.find(x=>x["POZ NO"]===n); if(!r) return {L:[]}; const e=String(r[c]==null?"":r[c]).trim(), t=x=>x["REPER NUMARASI"]+"|"+x["_poz"]; return {e,tip:r["REPER NUMARASI"],L:S.filter(x=>x["POZ NO"]!==n&&t(x)===t(r)&&String(x[c]==null?"":x[c]).trim()===e).map(x=>x["POZ NO"])}; }
+function pgdEsSor(es,c,v){ const o=$("pd-es"); if(o) o.remove(); if(!es.L.length||String(v).trim()===es.e) return; const p=CUR, d=document.createElement("div"); d.id="pd-es"; d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#16324f;color:#fff;border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:13px;max-width:92vw";
+  d.innerHTML='<span>'+esc(es.tip||"Aynı tip")+' tipindeki '+es.L.length+' satırda daha '+esc(c)+' «'+esc(es.e||"boş")+'». Onlar da «'+esc(v||"boş")+'» olsun mu?</span><button class="b g" data-e>Uygula</button><button class="b" data-h>Hayır</button>'; document.body.appendChild(d);
+  d.onclick=e=>{ if(e.target.closest("[data-e]")){ d.remove(); if(CUR!==p) return; clearTimeout(kayTm); es.L.forEach(n=>duz(n,c,v,true)); kaydet(); pdCiz(); } else if(e.target.closest("[data-h]")) d.remove(); }; setTimeout(()=>{ if(d.isConnected) d.remove(); },20000); }
 function duz(n,c,v,topl){ const d=CUR.duzeltme=CUR.duzeltme||{}; const r=(CUR.satirlar||[]).find(x=>x["POZ NO"]===n); if(!r) return;
   d[n]=d[n]||{}; if(String(r[c]==null?"":r[c])===String(v)) delete d[n][c]; else d[n][c]=v; if(!Object.keys(d[n]).length) delete d[n];
   if(!topl){ clearTimeout(kayTm); kayTm=setTimeout(kaydet,600); } }
