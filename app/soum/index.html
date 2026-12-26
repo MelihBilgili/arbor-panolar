@@ -4606,7 +4606,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,900); }); else setTimeout(basla,900);
 })();
 </script>
-<script src="deger_fark.js?v=261223b"></script><script src="tek_duzeltme.js?v=261226"></script><!-- TK-DEGER-FARK -->
+<script src="deger_fark.js?v=261223b"></script><script src="toplu_onay.js?v=261227"></script><script src="tek_duzeltme.js?v=261226"></script><!-- TK-DEGER-FARK -->
 <script>/* SOUM-261211-DEGER-DUGME (11.12.2026, Melih): her teklif bilgisi kutusunda ⓘ · Onayla · Düzelt (TK-YENI-ISLEYIS).
    Değerler tk_proje_deger (kim=claude) — rpc tk_teklif_deger_liste / tk_deger_i / tk_deger_onay / tk_deger_duzelt / tk_kayit_bildir.
    Claude değeri olan alan salt-okunur; ⓘ açılmadan Onayla/Düzelt kapalı; Düzelt önce sebep türü + açıklama ister (tk_sebep_hata), sonra yeni değer.
@@ -4681,7 +4681,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
   async function yukle(){ var c=sb(), y=yd(); if(!c||!y){ R={}; ID={}; P=[]; HO={}; YD=y; boya(); pozCiz(); return; } YUK=true;
     try{ var r=await c.rpc("tk_teklif_deger_liste",{p_yd:+y}); R={}; ID={}; P=[]; (r.data||[]).forEach(function(x){ ID[x.id]=x; if(!x.poz) R[x.alan]=x; else P.push(x); }); }catch(e){ R={}; ID={}; P=[]; } HO={}; try{ var ho=await c.rpc("tk_hucre_onay_liste",{p_yd:+y}); (Array.isArray(ho.data)?ho.data:[]).forEach(function(x){ HO[x.alan+"|"+(x.poz||"")]=x; }); }catch(e){} YD=y; YUK=false;
     if(R.sayim&&typeof claudeSayimYukle==="function"){ try{ claudeSayimYukle(JSON.parse(R.sayim.deger||"[]"),y); }catch(_e){} } /* SOUM-261215-CLAUDE-SAYIM */
-    boya(); pozCiz(); syBar(); try{ pgCiz(); }catch(_e){} }
+    boya(); pozCiz(); syBar(); try{ pgCiz(); }catch(_e){} TO.yukle(); }
   function kilit(el,ac){ if(!el) return; if(el.tagName==="SELECT"){ el.disabled=!ac; } else { el.readOnly=!ac; } el.style.background=ac?"":"#f4f7fa"; var w=el.closest&&el.closest("[data-vy]"), n=w&&w.querySelector("[data-vyn]"); if(n){ n.readOnly=!ac; n.style.background=ac?"":"#f4f7fa"; } }
   function boya(){ try{ syBar(); }catch(_e){} document.querySelectorAll(".tbd").forEach(function(g){ var el=alanEl(g), a=alanAd(el), x=R[a], b=g.querySelectorAll("button");
       if(g.classList.contains("tbd-p")) return; g.dataset.alan=a; g.classList.remove("bek","onay","duz");
@@ -4700,7 +4700,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
       if(el&&x.durum==="duzeltildi"&&/^pn_(padres|musteri|firma)$/.test(x.alan)&&x.deger&&el.__kmU!==x.id+x.deger&&!gonderildi()){ el.__kmU=x.id+x.deger; if(el.value!==x.deger) kmElle(x.alan,x.deger); } /* düzeltme form kaydedilmeden kapanmışsa geri gelir */
       if(el&&!el.__tkdElB){ el.__tkdElB=1; el.addEventListener("input",function(e){ if(e.isTrusted) el.__tkdEl=1; }); }
       if(x.durum!=="duzeltildi"&&el&&!el.__tkdAc){ kilit(el,false); el.__tkdKl=1; } else if(x.durum==="duzeltildi"&&el&&el.__tkdKl&&!g.closest("[data-kimlik]")){ el.__tkdKl=0; kilit(el,true); }
-    }); hBoya(); FK.ciz(); }
+    }); hBoya(); FK.ciz(); try{ TO.ciz(); }catch(_e){} }
   function pencere(html){ var o=document.getElementById("tkdv-bg"); if(o) o.remove(); o=document.createElement("div"); o.id="tkdv-bg";
     o.style.cssText="position:fixed;inset:0;background:rgba(10,20,35,.4);z-index:20000;display:flex;align-items:center;justify-content:center";
     o.innerHTML='<div style="background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.3);width:min(620px,94vw);max-height:86vh;overflow:auto;padding:16px 18px;font-size:13px">'+html+'</div>';
@@ -4736,6 +4736,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
       if(!m){ w.location=l; return; } var u=await sb().storage.from("tk-arsiv").createSignedUrl(m[1],900); if(u.error) throw u.error; w.location=u.data.signedUrl+(m[2]||""); }
     catch(e){ try{ w.close(); }catch(_){} alert("Dosya açılamadı: "+(e.message||e)); } }
   var FK=window.arbFark?arbFark({R:function(){ return R; },PJAY:PJAY,gonderildi:gonderildi,esc:esc,durKim:durKim,sb:sb,kisi:kisi,boya:boya,pozCiz:pozCiz,sebepPencere:sebepPencere}):{al:function(){ return []; },ciz:function(){},git:function(){}}; /* TK-DEGER-FARK */
+  var TO=window.arbToplu?arbToplu({R:function(){ return R; },PJAY:PJAY,FK:FK,gonderildi:gonderildi,esc:esc,sb:sb,yd:yd,kisi:kisi,boya:function(){ boya(); },pozCiz:function(){ pozCiz(); },pencere:pencere,linkAc:linkAc,yenile:function(){ yukle(); }}):{yukle:function(){},ciz:function(){}}; /* TK-TOPLU-ONAY */
   async function onayla(g){ var x=ID[g.dataset.id]; if(!x) return; var fk=FK.al().filter(function(y){ return y.x===x; }); if(fk.length){ FK.git(fk); return; } var r=await sb().rpc("tk_deger_onay",{p_id:x.id,p_kisi:kisi()}); if(r.error){ alert(r.error.message); return; } x.durum="onaylandi"; x.onay_kim=kisi(); x.onay_at=new Date().toISOString(); boya(); pozCiz(); }
   function duzelt(g){ var x=ID[g.dataset.id], a=x?(x.alan+(x.poz?" · poz "+x.poz:"")):"", el=x&&x.poz?null:alanEl(g); if(!x) return;
     var o=pencere('<div style="display:flex;align-items:center;margin-bottom:10px"><b style="font-size:15px;color:#16324f">Düzelt — '+esc(x.etiket||a)+'</b><span style="flex:1"></span><button data-kapat style="border:0;background:none;font-size:18px;cursor:pointer">✕</button></div>'
@@ -4922,7 +4923,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
     kayitSonrasi:function(no){ var y=yd(); if(!y||!sb()) return; sb().rpc("tk_kayit_bildir",{p_yd:+y,p_soum_id:no?+no:null,p_kisi:kisi()}).then(function(){}); },
     yenile:yukle };
   var tm=null; function planla(){ clearTimeout(tm); tm=setTimeout(tara,400); }
-  function basla(){ tara(); yukle(); new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var n=ms[i].target; if(!(n&&n.closest&&n.closest(".tbd,#tkdv-bg,#tkp,#tkfark"))){ planla(); return; } } }).observe(document.body,{childList:true,subtree:true});
+  function basla(){ tara(); yukle(); new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var n=ms[i].target; if(!(n&&n.closest&&n.closest(".tbd,#tkdv-bg,#tkp,#tkfark,#tktoplu"))){ planla(); return; } } }).observe(document.body,{childList:true,subtree:true});
     setInterval(function(){ var y=yd(); if(String(y||"")!==String(YD||"")&&!YUK) yukle(); },2000); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(basla,800); }); else setTimeout(basla,800);
 })();

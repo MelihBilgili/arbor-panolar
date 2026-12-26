@@ -392,9 +392,14 @@
           if(T.deg_durum==="hazir"&&T.oneri_html&&(ed.innerHTML===CUR.oto||!ed.innerText.trim())){ ed.innerHTML=T.oneri_html; CUR.oto=ed.innerHTML; if(T.oneri_konu&&(!q("input[data-konu]").value.trim()||q("input[data-konu]").value===CUR.otoKonu)){ q("input[data-konu]").value=T.oneri_konu; CUR.otoKonu=T.oneri_konu; } }
           CUR.taslak=T; degCiz(T); },10000); };
         degCiz(TS); if(TS.deg_durum!=="hazir"){ if(TS.deg_durum==="bekliyor") degFn({islem:"hazirla",taslak_id:TS.id}); izle(); } } }catch(e){ console.warn(e); }
+    /* YD-SORU: üst banttan «Soruları mail taslağı yap» ile açıldıysa sorulmamış sorular müşterinin dilinde numaralı yazılır */
+    var SQ=null; if(SRS===yd){ SRS=null; try{ SQ=await rest("yd_soru?yd_satir_id=eq."+yd+"&durum=eq.sorulmadi&select=*&order=id"); }catch(e){}
+      if(SQ&&SQ.length&&!CUR.taslak){ var sD=SQ[0].dil||"fr", sG={fr:"Afin de finaliser notre offre, pourriez-vous nous apporter les précisions suivantes ?",en:"To finalise our offer, could you please clarify the following points?",de:"Für die Fertigstellung unseres Angebots bitten wir um Klärung der folgenden Punkte:",tr:"Teklifimizi tamamlayabilmemiz için aşağıdaki konularda bilginizi rica ederiz:"};
+        q("[data-dil]").value=sD; q("[data-tur]").value="yazisma"; turDegis(); ed.innerHTML=temizle("<p>"+SAB[dil()].selam+"</p><p>"+(sG[sD]||sG.en)+"</p><ol>"+SQ.map(function(x){ return "<li>"+esc(x.soru_musteri)+"</li>"; }).join("")+"</ol>"); CUR.oto=null; q("input[data-konu]").value=CUR.proje||row.proje||""; CUR.otoKonu=null; try{ imlaDil(); }catch(_e){}
+        q("[data-baslik]").textContent="Taslak — müşteriye sorulacaklar"; } else SQ=null; }
     /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): metraj, şartname ya da çizim eksikse müşteriye gidecek mail taslak olarak hazır gelir; göndermeye satış görevlisi karar verir */
     CUR.eks=null;
-    if(!CUR.taslak) try{ var EK=(await rest("yd_dosya_eksik?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
+    if(!CUR.taslak&&!SQ) try{ var EK=(await rest("yd_dosya_eksik?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
       if(EK){ CUR.eks=EK; if(EK.dil) q("[data-dil]").value=EK.dil; q("[data-tur]").value="yazisma"; turDegis(); ed.innerHTML=temizle(EK.govde_html); CUR.oto=null; q("input[data-konu]").value=EK.konu; CUR.otoKonu=null; try{ imlaDil(); }catch(_e){}
         q("[data-baslik]").textContent="Taslak — eksik dosya isteği";
         q("[data-uy]").insertAdjacentHTML("beforeend",'<div data-ekuy style="background:#fff7e6;border:1px solid #f3d9a4;color:#7a4b00;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:12.5px">📎 Müşteriden gelen dosyalarda eksik: <b>'+esc(EK.eksik)+'</b>. İsteyen mail hazır; düzeltip <b>Gönder</b>\'e basabilirsiniz. <button type="button" class="yt" data-ekyok>Gerek yok, uyarıyı kapat</button> <span data-ekmsg></span></div>');
@@ -466,6 +471,7 @@
       if(r.teklif&&!r.teklif.hata&&typeof window.ydYenile==="function") try{ window.ydYenile(); }catch(_e){}
       if(CUR.taslak&&tkGonder&&r.teklif&&!r.teklif.hata){ yama("yazisma_taslak?id=eq."+CUR.taslak.id+"&durum=eq.bekliyor",{durum:"gonderildi",kapanis_at:new Date().toISOString()}); CUR.taslak=null; var tu=q("[data-tsuy]"); if(tu) tu.remove(); try{ tslYukle(); }catch(_e){} } /* YAZISMA-TASLAK-TEKLIF */
       if(CUR.eks&&(konuG===CUR.eks.konu||(function(){ var d=document.createElement("div"); d.innerHTML=CUR.eks.govde_html; var li=d.querySelector("li"); return !!li&&(kl.textContent||"").indexOf(li.textContent.trim())>=0; })())){ var ekO=await eksKapat(CUR.eks.yd_satir_id,"gonderildi"); if(ekO){ CUR.eks=null; var eu=q("[data-ekuy]"); if(eu) eu.remove(); eksYukle(); } } /* YD-DOSYA-EKSIK */
+      try{ sruGitti(CUR.yd,Array.from(kl.querySelectorAll("li,p,div")).map(function(e){ return e.textContent; }).join(" ")+" "+kl.textContent); }catch(e){ console.warn(e); } /* YD-SORU */
       CUR.gorsel={}; CUR.arsiv=[]; CUR.dosya=[]; seckinCiz(); CUR.yanit=null; CUR.yanitIid=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; q("[data-tur]").value="yazisma"; q("[data-teklif]").value=""; turDegis(); sablonUygula(true); await liste(q);
     };
   }
@@ -590,6 +596,37 @@
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(tslYukle,4200); setInterval(tslYukle,120000);
     window.addEventListener("click",function(e){ var sp=e.target&&e.target.closest&&e.target.closest(".yz-ts"); if(!sp) return; e.preventDefault(); e.stopImmediatePropagation(); var x=TSL[sp.dataset.yz]; if(x) ac(x.yd_satir_id,x.blok,x.proje); },true);
     var tslT=null; new MutationObserver(function(){ clearTimeout(tslT); tslT=setTimeout(tslCiz,320); }).observe(document.documentElement,{childList:true,subtree:true}); }
+  /* YD-SORU (27.12.2026, Melih): teklif talebinden müşteriye sorulacak sorular — üstte ayrı ayrı «sorulmamış» ve «cevaplanmamış» sayısı; tıklanınca proje proje liste.
+     Soruları Claude hazırlıkta yazar (tablo yd_soru, talimat A1g); soru metni giden mailde geçiyorsa kendiliğinden «soruldu» olur, müşterinin cevabını Claude işler. */
+  var SRU=[], SRP=null, SRS=null;
+  async function sruRpc(ad,g){ try{ var r=await fetch(SB+"/rest/v1/rpc/"+ad,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(g)}); return r.ok?await r.json():null; }catch(e){ return null; } }
+  function sruIsaret(ids,durum,cevap){ return sruRpc("yd_soru_isaret",{p_ids:ids,p_durum:durum,p_kisi:kisi()||null,p_cevap:cevap||null}); }
+  function sruBlok(){ return /satis-yd1/.test(location.pathname)?"YD1":/satis-yd2/.test(location.pathname)?"YD2":null; }
+  function sruPrj(L){ var o={}; L.forEach(function(x){ o[x.yd_satir_id]=1; }); return Object.keys(o).length; }
+  function sruTar(t){ return t?new Date(t).toLocaleDateString("tr-TR",{day:"2-digit",month:"2-digit"}):""; }
+  function sruCiz(){ var bant=document.getElementById("yz-sru"); if(!SRU.length){ if(bant) bant.remove(); SRP=null; return; }
+    if(!bant){ bant=document.createElement("div"); bant.id="yz-sru"; bant.style.cssText="position:sticky;top:0;z-index:7996;background:#eaf2fb;border-bottom:2px solid #5b8fc7;padding:6px 12px;font:13px 'Segoe UI',system-ui,sans-serif;color:#16324f"; document.body.insertBefore(bant,document.body.firstChild); }
+    var A=SRU.filter(function(x){ return x.durum==="sorulmadi"; }), B=SRU.filter(function(x){ return x.durum==="soruldu"; }), ym=B.filter(function(x){ return x.yeni_mail; }).length;
+    var dg=function(k,ad,L,r,ek){ return '<button type="button" data-srk="'+k+'" aria-expanded="'+(SRP===k)+'" style="font:inherit;font-weight:700;cursor:pointer;border-radius:8px;padding:3px 11px;margin-right:8px;border:1px solid '+r+';background:'+(SRP===k?r:"#fff")+';color:'+(SRP===k?"#fff":r)+'">'+ad+': '+L.length+(L.length?' <span style="font-weight:400">('+sruPrj(L)+' proje'+(ek||'')+')</span>':'')+'</button>'; };
+    var h=dg("sorulmadi","❓ Sorulmamış soru",A,"#b00020")+dg("soruldu","⏳ Cevaplanmamış soru",B,"#8a4b00",ym?", "+ym+" soruda yeni müşteri maili var":"")+'<span data-srm style="color:#b00020"></span>';
+    if(SRP){ var L=SRP==="sorulmadi"?A:B, G=[], g={}; L.forEach(function(x){ if(!g[x.yd_satir_id]) G.push(g[x.yd_satir_id]={x:x,L:[]}); g[x.yd_satir_id].L.push(x); });
+      h+='<div style="max-height:46vh;overflow:auto;margin-top:6px;background:#fff;border:1px solid #c9d9ea;border-radius:8px;padding:4px 12px">'+(G.length?"":'<div style="padding:6px 0;color:#5a6b7d">Soru yok.</div>')+G.map(function(p){ var x=p.x;
+        return '<div style="padding:7px 0;border-top:1px solid #e4ebf3"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+esc(x.proje||("#"+x.yd_satir_id))+(x.proje_no?' ['+esc(x.proje_no)+']':'')+'</b>'+(x.teslim?'<span style="color:#5a6b7d">teklif teslim '+esc(String(x.teslim).split("-").reverse().join("."))+'</span>':'')
+          +(SRP==="sorulmadi"?'<button type="button" class="yt" data-srt="'+x.yd_satir_id+'">✉ Soruları mail taslağı yap</button>':'<button type="button" class="yt" data-sry="'+x.yd_satir_id+'">✉ Yazışmaları aç</button>')+'</div>'
+          +p.L.map(function(s,i){ var b=function(d,ad){ return '<button type="button" class="yt" data-srd="'+d+'" data-sri="'+s.id+'">'+ad+'</button> '; };
+            return '<div style="display:flex;gap:8px;align-items:baseline;padding:3px 0"><span style="flex:1" title="'+esc(s.soru_musteri||"")+'">'+(i+1)+'. '+esc(s.soru)+(s.durum==="soruldu"?' <span style="color:#5a6b7d">· '+sruTar(s.soruldu_at)+' soruldu</span>':'')+(s.yeni_mail?' <span style="color:#1f6b43;font-weight:600">📨 müşteriden mail geldi</span>':'')+'</span><span style="white-space:nowrap">'+(s.durum==="sorulmadi"?b("soruldu","Soruldu"):b("sorulmadi","Sorulmadı"))+b("cevaplandi","Cevaplandı")+b("gerek_yok","Gerek yok")+'</span></div>'; }).join("")+'</div>'; }).join("")+'</div>'; }
+    if(bant.dataset.sig===h) return; var ic=bant.querySelector("div"), kay=ic?ic.scrollTop:0; bant.dataset.sig=h; bant.innerHTML=h; ic=bant.querySelector("div"); if(ic) ic.scrollTop=kay;
+    bant.onclick=async function(e){ var b=e.target.closest("button"); if(!b) return; e.preventDefault(); var d=b.dataset;
+      if(d.srk){ SRP=SRP===d.srk?null:d.srk; sruCiz(); return; }
+      var x=SRU.filter(function(y){ return String(y.yd_satir_id)===(d.srt||d.sry); })[0];
+      if(d.srt||d.sry){ if(!x) return; SRS=d.srt?+d.srt:null; SRP=null; sruCiz(); ac(x.yd_satir_id,x.blok,x.proje); return; }
+      if(d.srd){ var cv=null; if(d.srd==="cevaplandi"){ cv=prompt("Müşterinin cevabı:",""); if(cv==null) return; if(!cv.trim()){ bant.querySelector("[data-srm]").textContent="Cevabı yazınız."; return; } }
+        b.disabled=true; var n=await sruIsaret([+d.sri],d.srd,cv); if(!n){ b.disabled=false; bant.querySelector("[data-srm]").textContent="Kaydedilemedi; tekrar deneyiniz."; return; } sruYukle(); } }; }
+  async function sruYukle(){ var blok=sruBlok(); if(!blok||!token()) return; var L=await sruRpc("yd_soru_liste",{p_blok:blok}); if(!Array.isArray(L)) return; SRU=L; sruCiz(); }
+  function sruSade(t){ return String(t||"").replace(/[\s\u00a0\u202f]+/g," ").replace(/[’‘]/g,"'").trim().toLowerCase(); }
+  /* giden mail metninde geçen sorular «soruldu» olur (taslaktan ya da elle yazılmış olsun) */
+  async function sruGitti(yd,metin){ var t=sruSade(metin), L=await rest("yd_soru?yd_satir_id=eq."+yd+"&durum=eq.sorulmadi&select=id,soru_musteri"), ids=(L||[]).filter(function(x){ var s=sruSade(x.soru_musteri); return s&&t.indexOf(s)>=0; }).map(function(x){ return x.id; }); if(ids.length) await sruIsaret(ids,"soruldu"); sruYukle(); }
+  if(sruBlok()){ setTimeout(sruYukle,4900); setInterval(sruYukle,120000); }
   /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): eksik müşteri dosyası — üstte bant + No altında «📎 Eksik»; tıklanınca hazır mail taslağıyla yazışmalar açılır (tablo yd_dosya_eksik) */
   var EKS={};
   async function eksKapat(yd,durum){ try{ var r=await fetch(SB+"/rest/v1/rpc/yd_dosya_eksik_kapat",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify({p_yd:yd,p_durum:durum,p_kisi:kisi()||null})}); return r.ok&&(await r.json())===true; }catch(e){ return false; } }
@@ -610,7 +647,7 @@
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(eksYukle,4700); setInterval(eksYukle,120000);
     window.addEventListener("click",function(e){ var sp=e.target&&e.target.closest&&e.target.closest(".yz-ek"); if(!sp) return; e.preventDefault(); e.stopImmediatePropagation(); var x=EKS[sp.dataset.yz]; if(x) ac(x.yd_satir_id,x.blok,x.proje); },true);
     var eksT=null; new MutationObserver(function(){ clearTimeout(eksT); eksT=setTimeout(eksCiz,340); }).observe(document.documentElement,{childList:true,subtree:true}); }
-  window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle,taslaklar:tslYukle,eksikler:eksYukle};
+  window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle,taslaklar:tslYukle,eksikler:eksYukle,sorular:sruYukle};
   /* Teklif Hazırlama: YD seçiliyken «✉ Yazışmalar» */
   if(/\/app\/soum\//.test(location.pathname)){
     var fab=document.createElement("button"); fab.id="yz-fab"; fab.textContent="✉ Proje yazışmaları"; fab.onclick=function(){ try{ var y=ydId(); if(y) ac(y,null,null); }catch(e){} };
