@@ -46,7 +46,7 @@
   table.g td{border-bottom:1px solid #eef1f5;padding:1px 3px;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
   table.g td input{font:inherit;width:120px;border:1px solid transparent;border-radius:4px;padding:2px 4px;background:transparent}
   table.g td input:focus{border-color:#7aa7d6;background:#fff;outline:0}
-  table.g td.bos input{background:#fff3f3} table.g tr.sec td{background:#e8f0f8}
+  table.g td.bos input{background:#fff3f3}table.g td.on input{background:#efe6fb;color:#4a2c82} table.g tr.sec td{background:#e8f0f8}
 </style>
 </head>
 <body>
@@ -223,6 +223,10 @@ let L=[], CUR=null, SEC=new Set(), kayTm=null;
 function satirlar(p){ const d=(p&&p.duzeltme)||{}; return ((p&&p.satirlar)||[]).map(r=>{ const o=Object.assign({},r), e=d[r["POZ NO"]]; if(e) Object.assign(o,e); return o; }); }
 function eksikSay(p){ let n=0; satirlar(p).forEach(r=>ZORUNLU.forEach(c=>{ if(r[c]===""||r[c]==null) n++; })); return n; }
 
+/* PGD-ONERI (26.12.2026, Melih): Claude'un müşteri dosyasından okuduğu değerler satırda _oneri olarak gelir; mor görünür, yanlış olan düzeltilir, kalanlar tek düğmeyle onaylanır. Onaylanana kadar eksik sayılır, Excel'e girmez. */
+function onDeg(r,c){ const o=r._oneri; return o&&o[c]!=null&&o[c]!==""&&(r[c]==null||r[c]==="")?o[c]:""; }
+function onSay(S){ let n=0; S.forEach(r=>{ if(r._oneri) for(const c in r._oneri) if(onDeg(r,c)!=="") n++; }); return n; }
+function onOnayla(){ const S=satirlar(CUR).filter(r=>!SEC.size||SEC.has(r["POZ NO"])); clearTimeout(kayTm); S.forEach(r=>{ if(r._oneri) for(const c in r._oneri){ const v=onDeg(r,c); if(v!==""&&DUZ.has(c)) duz(r["POZ NO"],c,v,true); } }); kaydet(); pdCiz(); }
 async function listele(){
   const {data,error}=await sb.from("pgd_hazirlik").select("id,yd_satir_id,soum_teklif_id,blok,proje,musteri,ulke,dil,yd_durum,durum,eksik,isil_kirilma,hazirlama_at,hazirlama_hata,updated_at,updated_by").order("id",{ascending:false});
   if(error){ $("msg").className="msg err"; $("msg").textContent="Liste alınamadı: "+error.message; return; }
@@ -278,13 +282,14 @@ function pdCiz(){
     +(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
     +(uy.length?'<details class="eks"><summary>Teyit edilecekler ('+uy.length+')</summary>'+uy.map(x=>'<div>'+esc(x.poz)+' — '+esc(x.alan)+': '+esc(x.not)+'</div>').join("")+'</details>':'')
     +'<div class="eks" id="pd-ynot" style="background:#f6f2fb;border-color:#d9cdea"></div>' /* YAZISMA-URETIM-NOTU: yazışma notları PGD eki olarak */
+    +(onSay(S)?'<div class="eks" style="background:#f4effc;border-color:#cdbbea"><b>'+onSay(S)+' öneri</b> (mor hücreler) müşteri dosyasından okundu. Yanlış olanı düzeltin, sonra onaylayın. Satır seçiliyse yalnız seçililer onaylanır. <button class="b g" id="pd-on">Önerileri onayla</button></div>':'')
     +(S.length?tipOzet(S):'')
     +(S.length?'<div class="row" style="margin:8px 0">Seçili <b id="pd-sn">0</b> satıra: <select class="t" id="pd-col">'+[...DUZ].map(c=>'<option>'+c+'</option>').join("")+'</select>'
       +'<input class="t" id="pd-val" placeholder="değer" style="width:200px"><button class="b" id="pd-uyg">Uygula</button>'
       +'<button class="b" id="pd-tum">Tümünü seç</button><button class="b" id="pd-poz">Seçililerin pozlarını seç</button><button class="b" id="pd-sil">Seçimi kaldır</button></div>'
       +'<div class="sc"><table class="g"><thead><tr><th title="Sürükleyerek sırala">↕</th><th><input type="checkbox" id="pd-hep"></th>'+(S.some(r=>r["ŞEMA"])?'<th>Şema</th>':'')+GORUNEN.map(c=>'<th'+(ZORUNLU.includes(c)?' class="z"':'')+'>'+esc(c)+'</th>').join("")+'</tr></thead><tbody>'
-      +S.map(r=>'<tr data-n="'+r["POZ NO"]+'" class="'+(SEC.has(r["POZ NO"])?'sec ':'')+({ek:'ek',fazla:'fz',olcu:'ol'}[r._etut]||'')+'"><td class="tu" draggable="true" title="'+esc({ek:'Soum\'da karşılığı yok (eklenen)',fazla:'Soum adedini aşıyor',olcu:'Ölçüyle eşlendi',eslesti:'Etüt PGD\'siyle eşlendi'}[r._etut]||'Sürükleyerek taşı')+'">⋮⋮</td><td><input type="checkbox" class="cs"'+(SEC.has(r["POZ NO"])?' checked':'')+'></td>'+(S.some(x=>x["ŞEMA"])?'<td class="sm">'+(r["ŞEMA"]?'<img alt="" data-s="'+esc(r["ŞEMA"])+'">':'')+'</td>':'')+GORUNEN.map(c=>{ const v=r[c]==null?"":r[c], bos=ZORUNLU.includes(c)&&v==="";
-        return DUZ.has(c)?'<td class="'+(bos?'bos':'')+'"><input data-c="'+esc(c)+'" value="'+esc(v)+'" title="'+esc(v)+'"></td>':'<td>'+esc(v)+'</td>'; }).join("")+'</tr>').join("")
+      +S.map(r=>'<tr data-n="'+r["POZ NO"]+'" class="'+(SEC.has(r["POZ NO"])?'sec ':'')+({ek:'ek',fazla:'fz',olcu:'ol'}[r._etut]||'')+'"><td class="tu" draggable="true" title="'+esc({ek:'Soum\'da karşılığı yok (eklenen)',fazla:'Soum adedini aşıyor',olcu:'Ölçüyle eşlendi',eslesti:'Etüt PGD\'siyle eşlendi'}[r._etut]||'Sürükleyerek taşı')+'">⋮⋮</td><td><input type="checkbox" class="cs"'+(SEC.has(r["POZ NO"])?' checked':'')+'></td>'+(S.some(x=>x["ŞEMA"])?'<td class="sm">'+(r["ŞEMA"]?'<img alt="" data-s="'+esc(r["ŞEMA"])+'">':'')+'</td>':'')+GORUNEN.map(c=>{ const v=r[c]==null?"":r[c], on=onDeg(r,c), bos=ZORUNLU.includes(c)&&v==="";
+        return DUZ.has(c)?'<td class="'+(on!==""?'on':bos?'bos':'')+'"><input data-c="'+esc(c)+'" value="'+esc(on!==""?on:v)+'" title="'+esc(on!==""?"Öneri (onaylanmadı): "+on:v)+'"></td>':'<td>'+esc(v)+'</td>'; }).join("")+'</tr>').join("")
       +'</tbody></table></div>':'')
     +'</div>';
   { const yk=()=>{ const el=$("pd-ynot"); if(!el) return; if(window.ARB_YNOT) ARB_YNOT.panel(el,p.proje,{yazisma:false}); else setTimeout(yk,400); }; yk(); } /* YAZISMA-URETIM-NOTU */
@@ -296,10 +301,11 @@ function pdCiz(){
     $("pd-xl").onclick=()=>excel(CUR); $("pd-ik").onclick=()=>isilExcel(CUR.id);
     const tb=$("pd").querySelector("table.g:not(.gt) tbody"); /* PGD-POZ-ETUT-TB: tip özeti tablosu değil, ana tablo */
     semaYukle(tb); /* PGD-SEMA-GOR */
-    tb.addEventListener("change",e=>{ const i=e.target.closest("input[data-c]"); if(i){ const es=pgdEsBul(+i.closest("tr").dataset.n,i.dataset.c); duz(+i.closest("tr").dataset.n,i.dataset.c,i.value); pgdEsSor(es,i.dataset.c,i.value); i.closest("td").classList.toggle("bos",ZORUNLU.includes(i.dataset.c)&&!i.value); return; }
+    tb.addEventListener("change",e=>{ const i=e.target.closest("input[data-c]"); if(i){ const es=pgdEsBul(+i.closest("tr").dataset.n,i.dataset.c); duz(+i.closest("tr").dataset.n,i.dataset.c,i.value); pgdEsSor(es,i.dataset.c,i.value); i.closest("td").classList.remove("on"); i.closest("td").classList.toggle("bos",ZORUNLU.includes(i.dataset.c)&&!i.value); return; }
       if(e.target.classList.contains("cs")){ const n=+e.target.closest("tr").dataset.n; e.target.checked?SEC.add(n):SEC.delete(n); e.target.closest("tr").classList.toggle("sec",e.target.checked); $("pd-sn").textContent=SEC.size; } });
     $("pd-hep").onchange=e=>{ S.forEach(r=>e.target.checked?SEC.add(r["POZ NO"]):SEC.delete(r["POZ NO"])); pdCiz(); };
     $("pd-tum").onclick=()=>{ S.forEach(r=>SEC.add(r["POZ NO"])); pdCiz(); };
+    if($("pd-on")) $("pd-on").onclick=onOnayla;
     $("pd-sil").onclick=()=>{ SEC.clear(); pdCiz(); };
     $("pd-poz").onclick=()=>{ const P=new Set(S.filter(r=>SEC.has(r["POZ NO"])).map(r=>r["REPER NUMARASI"]+"|"+r["_poz"])); S.forEach(r=>{ if(P.has(r["REPER NUMARASI"]+"|"+r["_poz"])) SEC.add(r["POZ NO"]); }); pdCiz(); };
     $("pd-uyg").onclick=()=>{ if(!SEC.size){ alert("Önce satır seçiniz."); return; } const c=$("pd-col").value, v=$("pd-val").value; SEC.forEach(n=>duz(n,c,v,true)); kaydet(); pdCiz(); };
@@ -311,9 +317,9 @@ function pdCiz(){
 }
 /* PGD-TEK-DUZELTME (26.12.2026, Melih): bir hücre düzeltilince aynı tipte ve aynı eski değerdeki satırlar tek tıkla aynı yapılır; yere özgü sütunlarda sorulmaz */
 const PGD_YER=/^(POZ NO|PART|BİNA|KAT|DAİRE|MAHAL|CEPHE|MÜŞTERİ POZ NO|REPER NUMARASI|MİKTAR)$/;
-function pgdEsBul(n,c){ if(PGD_YER.test(c)) return {L:[]}; const S=satirlar(CUR), r=S.find(x=>x["POZ NO"]===n); if(!r) return {L:[]}; const e=String(r[c]==null?"":r[c]).trim(), t=x=>x["REPER NUMARASI"]+"|"+x["_poz"]; return {e,tip:r["REPER NUMARASI"],L:S.filter(x=>x["POZ NO"]!==n&&t(x)===t(r)&&String(x[c]==null?"":x[c]).trim()===e).map(x=>x["POZ NO"])}; }
+function pgdEsBul(n,c){ if(PGD_YER.test(c)) return {L:[]}; const S=satirlar(CUR), r=S.find(x=>x["POZ NO"]===n); if(!r) return {L:[]}; const e=String(r[c]==null?"":r[c]).trim(), kt=/^(HSP|LENTO)$/.test(c)&&String(r["KAT"]||"").trim(), t=x=>kt?x["BİNA"]+"|"+x["KAT"]:x["REPER NUMARASI"]+"|"+x["_poz"]; /* HSP ve lento tipe değil kata bağlı */ return {e,tip:kt?[r["BİNA"],r["KAT"]].filter(Boolean).join(" ")+" katında":r["REPER NUMARASI"]?r["REPER NUMARASI"]+" tipindeki":"Aynı tipteki",L:S.filter(x=>x["POZ NO"]!==n&&t(x)===t(r)&&String(x[c]==null?"":x[c]).trim()===e).map(x=>x["POZ NO"])}; }
 function pgdEsSor(es,c,v){ const o=$("pd-es"); if(o) o.remove(); if(!es.L.length||String(v).trim()===es.e) return; const p=CUR, d=document.createElement("div"); d.id="pd-es"; d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#16324f;color:#fff;border-radius:10px;padding:10px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);font-size:13px;max-width:92vw";
-  d.innerHTML='<span>'+esc(es.tip||"Aynı tip")+' tipindeki '+es.L.length+' satırda daha '+esc(c)+' «'+esc(es.e||"boş")+'». Onlar da «'+esc(v||"boş")+'» olsun mu?</span><button class="b g" data-e>Uygula</button><button class="b" data-h>Hayır</button>'; document.body.appendChild(d);
+  d.innerHTML='<span>'+esc(es.tip)+' '+es.L.length+' satırda daha '+esc(c)+' «'+esc(es.e||"boş")+'». Onlar da «'+esc(v||"boş")+'» olsun mu?</span><button class="b g" data-e>Uygula</button><button class="b" data-h>Hayır</button>'; document.body.appendChild(d);
   d.onclick=e=>{ if(e.target.closest("[data-e]")){ d.remove(); if(CUR!==p) return; clearTimeout(kayTm); es.L.forEach(n=>duz(n,c,v,true)); kaydet(); pdCiz(); } else if(e.target.closest("[data-h]")) d.remove(); }; setTimeout(()=>{ if(d.isConnected) d.remove(); },20000); }
 function duz(n,c,v,topl){ const d=CUR.duzeltme=CUR.duzeltme||{}; const r=(CUR.satirlar||[]).find(x=>x["POZ NO"]===n); if(!r) return;
   d[n]=d[n]||{}; if(String(r[c]==null?"":r[c])===String(v)) delete d[n][c]; else d[n][c]=v; if(!Object.keys(d[n]).length) delete d[n];
