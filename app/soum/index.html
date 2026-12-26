@@ -941,6 +941,23 @@ function revNotYaz(){ try{ revNotYaz0(); }finally{ try{ revBlokCiz(); }catch(e){
 function revNotYaz0(){ const t=$("pn_rev"); if(!t||$("f_revize").value!=="1") return; const n=revNo(), not=String(($("f_revnot")||{}).value||"").trim().replace(/\s*\n\s*/g," · ")/* çok satırlı not tek satır: yoksa her tuşta satırlar çoğalıyordu */, bas="Rev-"+n+" ";
   let L=String(t.value||"").split("\n").map(x=>x.trim()).filter(Boolean); ((S.kesif&&S.kesif.rev)||[]).forEach(x=>{ if(!L.includes(x)) L.push(x); });
   L=L.filter(x=>!x.startsWith(bas)); if(n&&not) L.push(bas+"("+new Date().toLocaleDateString("tr-TR")+"): "+not); t.value=L.join("\n"); }
+/* SOUM-261226-NOT-DENET (26.12.2026, Melih «hataların tekrarını önleyici düzenleme»): müşteriye giden açıklama Pencad ile çelişiyorsa PDF/Excel durur. Gönderilmiş 40 teklifte (1.709 poz) denendi; 1,8 m'den kısa pencerede «Porte», OB/OF, VR Manuel/Motorisé, eksik/fazla panjur ve yarım kalan cümle */
+function notCeliski(p,t){ const T=String(t||"").replace(/\s+/g," "), h=[], ac=nrmTxt((p.acPdf||"")+""), g=p.gs||{}, o=p.ozl||{}, kapi=/kapi|zts/.test(ac), bos=!ac.replace(/[ ,.]|toplam/g,"");
+  const porte=/(^|[^A-Za-zÀ-ÿ])Portes?(?![A-Za-zÀ-ÿ-]| ?fen)/.test(T)||/\bdoors?\b/i.test(T.replace(/door threshold|door closer|door stopper/gi,""));
+  if(porte&&!kapi&&+p.H>0&&+p.H<1800) h.push("Açıklamada kapı yazıyor; yükseklik "+p.H+" mm ve Pencad'de kapı değil.");
+  const OB=/\bOB\b/.test(T)||/tilt and turn/i.test(T), OF=/\bOF\b/.test(T)||/side hung/i.test(T), ca=/cift acilim/.test(ac), ta=/tek acilim/.test(ac); let c="";
+  if(!kapi&&ca!==ta) c=ca?"OB":"OF"; else if(bos&&g.tip==="cift") c="OB"; else if(bos&&g.tip==="tek") c="OF";
+  if(c&&!(porte&&+p.H>=1800)&&OB!==OF&&(OB?"OB":"OF")!==c) h.push("Açıklamada "+(OB?"OB (çift açılım)":"OF (tek açılım)")+" yazıyor; Pencad'de "+(c==="OB"?"çift":"tek")+" açılım.");
+  const mot=/motoris|electric|remote/i.test(T), man=/VR Manuel|manual (roller )?shutter/i.test(T), vr=/\bVR\b|roller shutter|volet/i.test(T);
+  if(o.panjur){ if(!vr) h.push("Pencad'de panjur var; açıklamada «VR» yazmıyor."); else if(man&&!mot&&(o.motor||o.kum)) h.push("Açıklamada manuel panjur yazıyor; Pencad'de motorlu fiyatlandı."); else if(mot&&!man&&!o.motor&&!o.kum) h.push("Açıklamada motorlu panjur yazıyor; Pencad'de manuel."); } else if(o.panjur===false&&/\bVR\b|roller shutter/i.test(T)) h.push("Açıklamada panjur yazıyor; Pencad'de panjur yok.");
+  if(/\b(et|avec|and|with) ?\.(\s|$)|\b(avec|et) (Motoris|Manuel)/.test(T)) h.push("Cümle yarım ya da kelime eksik."); return h; }
+function notIz(p,t){ return String(t||"").replace(/\s+/g," ").trim()+"|"+(p.acPdf||"")+"|"+JSON.stringify(p.ozl||{}); }
+function notDur(){ try{ if(kayitKilitli()) return false; }catch(e){} const L=[]; (S.poz||[]).forEach((p,i)=>{ if(!p) return; let t=""; try{ t=notMetin(p); }catch(e){ return; } if(p.notTamam&&p.notTamam===notIz(p,t)) return; const h=notCeliski(p,t); if(h.length) L.push({p,i,t,h}); });
+  const e0=document.getElementById("notDur"); if(e0) e0.remove(); if(!L.length) return false;
+  const e=document.createElement("div"); e.id="notDur"; e.style.cssText="position:fixed;inset:0;background:rgba(15,30,45,.45);z-index:9999;display:flex;align-items:center;justify-content:center";
+  e.innerHTML='<div style="background:#fff;border-radius:10px;max-width:760px;width:94%;max-height:84vh;overflow:auto;padding:18px"><b style="font-size:16px;color:#b00020">Müşteri açıklaması Pencad ile çelişiyor</b><div class="mini" style="margin:4px 0 10px">Pozlar › Açıklamalar\'da düzeltin. Açıklama doğruysa «Doğru» ile onaylayın. PDF ve Excel bundan sonra oluşur.</div>'+L.map((x,k)=>'<div style="border-top:1px solid #e3e8ee;padding:8px 0"><b>'+esc(x.p.no)+' · '+esc(x.p.kod)+'</b> <span class="mini">'+esc(x.p.L)+' × '+esc(x.p.H)+' · '+esc(x.p.F||0)+' adet</span><div style="margin:3px 0">'+esc(String(x.t).split("\n")[0])+'</div>'+x.h.map(h=>'<div style="color:#b00020">'+esc(h)+'</div>').join("")+'<button type="button" class="btn2" data-ndt="'+k+'" style="margin-top:5px">Doğru</button></div>').join("")+'<div style="text-align:right;margin-top:10px"><button type="button" class="btn" data-ndk>Kapat, düzelteceğim</button></div></div>';
+  document.body.appendChild(e); e.querySelector("[data-ndk]").onclick=()=>e.remove(); e.querySelectorAll("[data-ndt]").forEach(b=>b.onclick=()=>{ const x=L[+b.dataset.ndt]; x.p.notTamam=notIz(x.p,x.t); b.textContent="Onaylandı"; b.disabled=true; if(![...e.querySelectorAll("[data-ndt]")].some(z=>!z.disabled)){ e.remove(); durum("Açıklamalar onaylandı; PDF ya da Excel'i yeniden oluşturunuz.","ok"); } });
+  durum(L.length+" pozda müşteri açıklaması Pencad ile çelişiyor; PDF/Excel oluşturulmadı.","hata"); return true; }
 function revEksik(){ if($("f_revize").value==="1"&&!String(($("f_revnot")||{}).value||"").trim()){ durum("«Bu revizyonda yapılanlar» kutusu zorunludur (Teklif bilgileri).","hata"); $("f_revnot").focus(); return true; } return false; }
 async function revizeAc(r){ if(!r||!r.form_yolu) return; if(!await formAc(r)) return;
   const kok=String(r.ref||"").trim().replace(/-\d+$/,""), ayni=ARSIV.filter(x=>kok&&String(x.ref||"").trim().replace(/-\d+$/,"")===kok);
@@ -1975,7 +1992,7 @@ async function hucreyeResim(buf,HC){
   z.file(CT,ct);
   return await z.generateAsync({type:"arraybuffer",compression:"DEFLATE"});
 }
-async function excelYap(){ if(xlYasakMi()) return; /* SOUM-XL-YETKI */ if(revEksik()) return; /* SOUM-REVIZE-ARSIV */
+async function excelYap(){ if(xlYasakMi()) return; /* SOUM-XL-YETKI */ if(revEksik()||notDur()) return; /* SOUM-REVIZE-ARSIV */
   if(!S.poz.length) return;
   durum("Excel hazırlanıyor…");
   try{
@@ -2937,7 +2954,7 @@ async function ydUrlAc(){ /* SOUM-YD-AC (26.11.2026, Melih): YD1/YD2 formunda sa
 /* SOUM-261130-MKB25-PDF (30.11.2026, Melike Başaran; ONAY-MKB-OTO): PDF'te logo ile OFFRE/COMMERCIAL OFFER arasında boşluk yok; Notes başlığı Unit/Total Price gibi yeşil; sertifika görseli üstteki tablo çizgilerinin devamı çerçeveli; poz adları («WE - A7») tire/boşlukta bölünmez, yalnız «/» sonrasında alt satıra geçer */
 const vgB=s=>String(s).replace(/,(?!\d)/g,",<wbr>"); /* SOUM-261202-MKB44: PDF'te virgülden sonra alt satıra geçilebilir (1,94 gibi sayılar bölünmez) */
 const refNw=s=>String(s==null?"":s).split("/").map(x=>'<span style="white-space:nowrap">'+esc(x).replace(/\([^()]*\)/g,m=>'<span class="rp">'+m+'</span>')+'</span>').join("/<wbr>"); /* SOUM-261207-AN-POZAD: parantez içi kısım .rp (sığmazsa küçültülür) */
-function pdfYap(Y){ Y=Y&&Y.yakala?Y:null; /* SOUM-PROJE-MAIL: Y.yakala → HTML yakalanır, pencere açılmaz */ if(revEksik()) return; /* SOUM-REVIZE-ARSIV */
+function pdfYap(Y){ Y=Y&&Y.yakala?Y:null; /* SOUM-PROJE-MAIL: Y.yakala → HTML yakalanır, pencere açılmaz */ if(revEksik()||notDur()) return; /* SOUM-REVIZE-ARSIV */
   if(!S.poz.length) return;
   const w=Y?{document:{open(){},write(x){ Y.html=x; },close(){}}}:window.open("","_blank"); if(!w){ durum("Açılır pencere engellendi; tarayıcıda bu siteye açılır pencere izni veriniz.","hata"); return; }
   hesapla(); const h=H; window.SOUM_PDF_TR=1; setTimeout(()=>{ window.SOUM_PDF_TR=0; },0); /* SOUM-261127-PDFVEKTOR (MKB): PDF'te sayılar ve tarih Excel gibi (1,94 · 25.11.2026) — İngilizcede de */
