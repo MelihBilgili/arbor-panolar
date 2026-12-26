@@ -9,12 +9,18 @@ var KISI=[[/celik/,"çelik doğrama"],[/mur.?rideau|cephe giydirme/,"mur rideau"
 function acTur(t){ return /soufflet|vasistas|abattant/.test(t)?"VAS":/oscillo|\bob\d?|\dv?ob\b|cift acilim|\bdk\b|tilt/.test(t)?"CA":"TA"; }
 function kanatSay(t){ var m=t.match(/(\d+) ?(?:kapi |itfaiye |ice |of |ob )?kanat/)||t.match(/(\d+) ?(?:v\b|vant)/)||t.match(/\b(?:of|ob|pf|f)(\d) ?v\b/)||t.match(/\b(\d) ?v(?:of|ob|op)/); return m?+m[1]:0; }
 function kapiMi(t){ return /porte vitree|porte d'entree|\bkapi|\bporte(?!.?fenetre)|\bpv ?\d/.test(t); }
+/* «2 vasistas 1200x1000 + 2 içe kanat 1200x1850 + sabit»: kanatlar yazılan ölçüde, kalan alan kanat genişliğinde sütunlara bölünmüş sabit sayılır */
+function olculu(ac,W,H){ var K=[], re=/(\d+)? ?([^\d+]*?)(\d{3,4}) ?x ?(\d{3,4})/g, m, i; while((m=re.exec(ac))){ var n=+(m[1]||1), w=m[3]/1000, h=m[4]/1000, t=/vasistas|soufflet/.test(m[2])?"VAS":/cift acilim|\bob\b/.test(m[2])?"CA":"TA"; if(/kapi/.test(m[2])) return {kisi:"bölme içinde kapı"}; if(n>12||w>W+.02||h>H+.02) return {kisi:"bölme ölçüleri tutmuyor"}; for(i=0;i<n;i++) K.push({t:t,n:1,w:w,h:Math.min(h,H)}); }
+  if(!K.length) return {kisi:"bölme ölçüleri ayrı"}; var S=[]; K.sort(function(x,y){return y.h-x.h;}).forEach(function(k){ var s=S.filter(function(c){ return Math.abs(c.w-k.w)<.05&&Math.abs(c.d+k.h-H)<.12; })[0]; if(s){ s.L.push(k); s.d+=k.h; } else S.push({w:k.w,d:k.h,L:[k]}); });
+  var tw=S.reduce(function(x,c){return x+c.w;},0); if(tw>W+.1) return {kisi:"bölme ölçüleri tutmuyor"}; var kal=W-tw, nk=kal>.3?Math.max(1,Math.round(kal/S[0].w)):0, B=[], R=[]; S.forEach(function(c){ c.L.forEach(function(k){ B.push(k); }); var u=H-c.d; if(u>.3){ B.push({t:"S",n:1,w:c.w,h:u}); R.push(Math.max(0,c.w-.16)); } R=R.concat(c.L.slice(1).map(function(){ return Math.max(0,c.w-.16); })); });
+  for(i=0;i<nk;i++) B.push({t:"S",n:1,w:kal/nk,h:H}); for(i=1;i<S.length+nk;i++) R.push(H-.16); return {w:W,h:H,b:B,r:R,v:["sabit bölmeler kanat genişliğine göre bölündü"],ayri:1}; }
 /* {b:[{t,n,w,h}], r:[kayıt boyu], v:[varsayımlar]} ya da {kisi:"neden"} */
 function cozumle(r,O){ O=O||{}; var tip=DUZ(r.tip), ac=DUZ(String(r.acilim||"").split(" / ")[0]), hep=tip+" | "+ac, i, V=[];
-  var W=SAY(r.L), H=SAY(r.H); if(!W||!H) return {kisi:"ölçü yok"}; W/=1000; H/=1000; if(W<.3||H<.3||W>12||H>6) return {kisi:"ölçü sınır dışı"};
+  var W=SAY(r.L), H=SAY(r.H); if(!W||!H) return {kisi:"ölçü yok"}; W/=1000; H/=1000; if(W<.3||H<.3||W>14||H>6) return {kisi:"ölçü sınır dışı"};
   for(i=0;i<KISI.length;i++) if(KISI[i][0].test(hep)) return {kisi:KISI[i][1]};
   if(!tip&&!ac) return {kisi:"açılım yazılmamış"};
   var parca=(tip.match(/\bo[bf]\d?v?\b/)&&tip.indexOf("+")>0)?tip.split("+").map(function(x){return x.trim();}):null, L=[];
+  if(/\d+ ?x ?\d+/.test(ac)) return olculu(ac,W,H);
   var kapi=kapiMi(tip)||/\(kapi\)|kapi kanadi/.test(ac), T=acTur(ac||tip); if(ac&&T==="TA") T=/\bob\b/.test(ac)?"CA":acTur(ac.indexOf("vasistas")>0&&/imposte/.test(tip)?ac.split("+")[0]:ac); if(!/\b(ob|of|vasistas|cift|kanat|yandan)\b/.test(ac)) T=acTur(tip);
   var ust=0, alt=0, ustT="S", yan=0, n=0;
   if(/imposte|ust sabit|ust vasistas/.test(hep)){ ust=1; if(/\+ ?vasistas/.test(ac)) ustT="VAS"; }
@@ -28,7 +34,7 @@ function cozumle(r,O){ O=O||{}; var tip=DUZ(r.tip), ac=DUZ(String(r.acilim||"").
     if(alt&&m&&!/lateral/.test(tip)&&/allege/.test(tip)) yan=Math.max(0,yan-1);
     if(mt){ yan=+mt[1]; n=0; } else if(!n&&/^sabit|^fixe?\b|chassis fixe|\bfixe$/.test(ac||tip)){ n=0; yan=yan||1; } else if(!n) n=/vasistas|soufflet|ouvrant|fenetre|pencere|yandan|cift acilim|porte|francaise|battante|\bob|\bof/.test(hep)?1:0;
     if(!n&&!yan) return {kisi:"açılım anlaşılamadı"}; if(n>6||yan>6) return {kisi:"çok bölmeli"};
-    if(/\d+x\d+/.test(ac)) return {kisi:"bölme ölçüleri ayrı"};
+
     if((m=tip.match(/(\d) trames?/))&&!n&&yan<+m[1]) yan=+m[1];
     for(i=0;i<n;){ if(n-i>=2&&T!=="VAS"&&!(yan>=2&&n===yan)){ L.push({t:T,n:2}); i+=2; } else { L.push({t:T,n:1}); i++; } } for(i=0;i<yan;i++) L.push({t:"S",n:1}); if(n&&yan) V.push("yan sabit genişliği eşit bölündü"); }
   if(kapi&&T==="VAS") kapi=false;
@@ -76,7 +82,7 @@ function satir(M,r,O){ O=O||{}; var gy=giyotin(M,r,O); if(gy) return gy; var c=c
   if(ev(r.pj)||String(r.pjmotor||"").trim()){ var mt=DUZ(r.pjmotor), t=/manu/.test(mt)?"Manuel":/kumanda|somfy|radio|rts|io\b/.test(mt)&&!/buton|filaire/.test(mt)?"Kumandalı":"Butonlu", b=Math.ceil(c.h*5-1e-6)*200, f=E.panjur[t][b]; if(f){ ek.panjur=f*c.w+E.panjurAdet[t]; if(!mt) V.push("panjur butonlu"); } else return {kisi:"panjur boyu listede yok"}; }
   if(ev(r.menfez)||O.menfez) ek.menfez=E.menfezKanal; if(ev(r.balu)||O.balu){ ek.denizlik=E.denizlik300*c.w; V.push("alü denizlik 300 mm"); } if(ev(r.sove)||O.sove||ek.panjur){ ek.sove=E.sove*(2*c.h+c.w); V.push("söve dahil"); } if(kar){ ek.karolaj=E.karolaj*h.m2; }
   if(ev(r.bic)||ev(r.bbois)) V.push("ahşap denizlik hariç");
-  var et=0; Object.keys(ek).forEach(function(k){ et+=ek[k]; }); return {f:h.top+et,pencere:h.top,ek:ek,parca:h,v:V,s:s,ag:ag,guven:h.zayif>=2||c.b.length>4||!sinama(M,s,c.b)?0:1}; }
+  var et=0; Object.keys(ek).forEach(function(k){ et+=ek[k]; }); return {f:h.top+et,pencere:h.top,ek:ek,parca:h,v:V,s:s,ag:ag,guven:c.ayri||h.zayif>=2||c.b.length>4||!sinama(M,s,c.b)?0:1}; }
 function sinama(M,s,b){ if(!M.sinama) return true; return b.every(function(z){ var q=M.sinama[s+" "+z.t+z.n]; return !!q&&q[0]>=3&&q[1]>=.75; }); }
 var YF={cozumle:cozumle,hesapla:hesapla,satir:satir,camBul:camBul,agacBul:agacBul,seriBul:seriBul}; if(typeof module!=="undefined"&&module.exports){ module.exports=YF; return; } window.YF=YF;
 /* ---- ekran ---- */
