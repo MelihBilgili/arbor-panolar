@@ -44,6 +44,7 @@ function birlestir(elle,oE,oY){ var t=String(elle||""), d=[], al=function(r,x){ 
     else if(!v1&&v2&&!m&&!/\bVR\b/.test(t)){ var L=t.split("\n"), i=L[0].search(/\.\s*$/); if(i>0){ L[0]=L[0].slice(0,i)+(/ avec /.test(L[0])?" et ":" avec ")+v2+"."; t=L.join("\n"); d.push(v2+" eklendi"); } }
     else if(v1&&!v2&&m&&KUCUK(m[0])===KUCUK(v1)){ t=t.replace(new RegExp("(?: et| avec|,)? "+VR.source.replace("\\b","")+"(?: ?\\([Cc]offre acoustique\\))?"),""); d.push(m[0]+" silindi"); } }
   var a1=al(AG,oE), a2=al(AG,oY); if(a1&&a2&&a1!==a2){ m=AG.exec(t); if(m&&(m[0]===a1||(a1.indexOf(m[0])===0&&!/KKK|DKD/.test(m[0])))){ t=t.replace(m[0],a2); d.push(m[0]+" → "+a2); } }
+  var on=function(x){ var m=/^((?:SIMPLIST|FLAT|CASEMENT|KLASIK|MINIMA)(?: (?:Bois Alu|Bois|[Aa]lu-clad|Timber))?) /.exec(String(x||"")); return m?m[1]:""; }, n1=on(oE), n2=on(oY); if(n1&&n2&&n1!==n2&&on(t)===n1){ t=n2+t.slice(n1.length); d.push(n1+" → "+n2); }
   var ob=function(x){ var A=(String(x||"").split("\n")[0].match(/\bO[BF]\b/g)||[]).filter(function(z,i,q){ return q.indexOf(z)===i; }); return A.length===1?A[0]:""; }, o1=ob(oE), o2=ob(oY), o3=ob(t); if(o1&&o2&&o1!==o2&&o3===o1){ var S=t.split("\n"); S[0]=S[0].replace(new RegExp("\\b"+o1+"\\b","g"),o2); t=S.join("\n"); d.push(o1+" → "+o2); }
   return {t:t,d:d}; }
 function yaz(o){ return o.t==="sil"?"«"+o.x+"» silindi":o.t==="ekle"?"«"+o.x+"» eklendi":o.e.length&&o.y.length?"«"+o.e.join(" ")+"» → «"+metin(o)+"»":o.y.length?"«"+metin(o)+"» eklendi":"«"+o.e.join(" ")+"» silindi"; }
