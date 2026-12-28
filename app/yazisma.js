@@ -123,7 +123,12 @@
   window.addEventListener("mousedown",function(e){ var n=e.target; if(n&&n.nodeType!==1) n=n.parentElement; if(n&&n.closest&&n.closest("#yz [data-metin],#yz .ms,#yz [data-imzagos]")) e.stopPropagation(); },true);
   var CUR=null, PARCA=45*1024*1024;
   function boy(n){ n=+n||0; return n>1048576?(n/1048576).toFixed(1)+" MB":n>1024?Math.round(n/1024)+" KB":(n?n+" B":""); }
-  async function depoYukle(f,yd,m){ /* tarayıcı → tk-arsiv yazisma/<yd>/giden/ (45 MB parçalar) */
+  /* YAZISMA-EK-BELLEK (28.12.2026, MN talebi; Melih onayı): seçilen dosya hemen belleğe alınır; sonradan taşınır ya da değişirse gönderim «Failed to fetch» ile durmaz. Okunamayan ek adıyla bildirilir. 100 MB üstü dosya gönderirken okunur */
+  function ekBellek(f){ if(f.size>100*1048576||typeof f.arrayBuffer!=="function") return; f.arrayBuffer().then(function(b){ var L=CUR&&CUR.dosya, i=L?L.indexOf(f):-1; if(i>=0) L[i]=new File([b],f.name,{type:f.type,lastModified:f.lastModified}); }).catch(function(){}); }
+  async function depoYukle(f,yd,m){
+    try{ await f.slice(0,1).arrayBuffer(); }catch(_e){ throw new Error("«"+f.name+"» okunamadı: dosya seçildikten sonra değişmiş ya da taşınmış. Eki listeden kaldırıp yeniden seçiniz, sonra tekrar Gönder'e basınız."); }
+    return depoYukle0(f,yd,m).catch(function(e){ throw /Failed to fetch|NetworkError|Load failed/i.test(String(e&&e.message||e))?new Error("«"+f.name+"» yüklenemedi: dosya değişmiş olabilir ya da bağlantı kesildi. Eki kaldırıp yeniden seçiniz."):e; }); }
+  async function depoYukle0(f,yd,m){ /* tarayıcı → tk-arsiv yazisma/<yd>/giden/ (45 MB parçalar) */
     var yol="yazisma/"+yd+"/giden/"+Date.now()+"_"+f.name.replace(/[^\w.\- ]/g,"_"), n=f.size>PARCA?Math.ceil(f.size/PARCA):0;
     var up=async function(y,b){ var r=await fetch(SB+"/storage/v1/object/tk-arsiv/"+y.split("/").map(encodeURIComponent).join("/"),{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"x-upsert":"true","Content-Type":n?"application/octet-stream":(f.type||"application/octet-stream")},body:b}); if(!r.ok) throw new Error(f.name+" yüklenemedi ("+r.status+")"); };
     if(!n){ m.textContent="Yükleniyor: "+f.name+"…"; await up(yol,f); }
@@ -286,7 +291,7 @@
       q("[data-seckin]").querySelectorAll("[data-dac]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); blobAc(CUR.dosya[+a.dataset.dac],CUR.dosya[+a.dataset.dac].name); }; });
       q("[data-seckin]").querySelectorAll("[data-asil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); CUR.arsiv.splice(+a.dataset.asil,1); seckinCiz(); }; });
       q("[data-seckin]").querySelectorAll("[data-dsil]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); CUR.dosya.splice(+a.dataset.dsil,1); seckinCiz(); }; }); };
-    var dosyaEkle=function(fs){ fs.forEach(function(f){ if(f&&f.size!=null&&!CUR.dosya.some(function(x){ return x.name===f.name&&x.size===f.size; })) CUR.dosya.push(f); }); seckinCiz(); };
+    var dosyaEkle=function(fs){ fs.forEach(function(f){ if(f&&f.size!=null&&!CUR.dosya.some(function(x){ return x.name===f.name&&x.size===f.size; })) { CUR.dosya.push(f); ekBellek(f); } }); seckinCiz(); };
     var bz=q("[data-birak]");
     bz.onclick=function(){ q("[data-ek]").click(); };
     q("[data-ek]").onchange=function(){ dosyaEkle([].slice.call(this.files)); this.value=""; };
