@@ -405,7 +405,10 @@
     var SQ=null; if(SRS===yd){ SRS=null; try{ SQ=await rest("yd_soru?yd_satir_id=eq."+yd+"&durum=eq.sorulmadi&select=*&order=id"); }catch(e){}
       if(SQ&&SQ.length&&!CUR.taslak){ var sD=SQ[0].dil||"fr", sG={fr:"Afin de finaliser notre offre, pourriez-vous nous apporter les précisions suivantes ?",en:"To finalise our offer, could you please clarify the following points?",de:"Für die Fertigstellung unseres Angebots bitten wir um Klärung der folgenden Punkte:",tr:"Teklifimizi tamamlayabilmemiz için aşağıdaki konularda bilginizi rica ederiz:"};
         q("[data-dil]").value=sD; q("[data-tur]").value="yazisma"; turDegis(); ed.innerHTML=temizle("<p>"+SAB[dil()].selam+"</p><p>"+(sG[sD]||sG.en)+"</p><ol>"+SQ.map(function(x){ return "<li>"+esc(x.soru_musteri)+"</li>"; }).join("")+"</ol>"); CUR.oto=null; q("input[data-konu]").value=CUR.proje||row.proje||""; CUR.otoKonu=null; try{ imlaDil(); }catch(_e){}
-        q("[data-baslik]").textContent="Taslak — müşteriye sorulacaklar"; } else SQ=null; }
+        q("[data-baslik]").textContent="Taslak — müşteriye sorulacaklar";
+        /* YD-SORU-TASLAK (28.12.2026, Melih): sorularla birlikte cevap da gidecekse hazır mail yd_soru.mail_taslak'tan gelir ({konu,kime,cc,govde_html}) */
+        var sH=(SQ.filter(function(x){ return x.mail_taslak&&x.mail_taslak.govde_html; })[0]||{}).mail_taslak;
+        if(sH){ ed.innerHTML=temizle(sH.govde_html); if(sH.konu) q("input[data-konu]").value=sH.konu; if(sH.kime) q("[data-to]").value=sH.kime; if(sH.cc) q("[data-cc]").value=sH.cc; } } else SQ=null; }
     /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): metraj, şartname ya da çizim eksikse müşteriye gidecek mail taslak olarak hazır gelir; göndermeye satış görevlisi karar verir */
     CUR.eks=null;
     if(!CUR.taslak&&!SQ) try{ var EK=(await rest("yd_dosya_eksik?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
@@ -433,6 +436,7 @@
       q("[data-to]").value=TO.length?TO.join("; ")+"; ":""; q("[data-cc]").value=CC.join("; "); q("input[data-konu]").value=/^re:/i.test(konu)?konu:"RE: "+konu; CUR.otoKonu=null; ed.innerHTML="<p>"+SAB[dil()].selam+"</p><p><br></p>"; CUR.oto=ed.innerHTML; ed.focus(); };
     q("[data-gonder]").onclick=async function(){
       var b=q("[data-gonder]"), m=q("[data-msg]"); m.textContent=""; m.style.color="#b40000";
+      if(/\[À COMPLÉTER/i.test(ed.textContent||"")){ m.textContent="Metinde doldurulmamış yer var: «[À COMPLÉTER …]». Doldurup yeniden gönderiniz."; return; } /* YD-SORU-TASLAK */
       var to=q("[data-to]").value.split(/[;,\s]+/).filter(Boolean), cc=q("[data-cc]").value.split(/[;,\s]+/).filter(Boolean), tur=q("[data-tur]").value;
       var kotu=to.concat(cc).filter(function(a){ return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a); }); if(kotu.length){ m.textContent="Geçersiz adres: "+kotu.join(", "); return; }
       if(!to.length){ m.textContent="Alıcı yazın."; return; } if(!ed.innerText.trim()&&!ed.querySelector("img")){ m.textContent="Metin boş."; return; }
