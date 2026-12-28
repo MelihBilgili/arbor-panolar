@@ -1,7 +1,7 @@
 // sayim-saydir (24.12.2026, Melih «a»: istek gönderilir gönderilmez başlasın — SOUM-261224-SAYDIR-HEMEN): Teklif Hazırlama › Sayım › «Yeniden saydır» isteğini hemen işler.
 // Çağıran: tk_sayim_istek AFTER INSERT tetikleyicisi (x-key = sistem_anahtar 'sayim_saydir'). POST {id, dene?}. dene:true → yazmaz, sonucu net._http_response'a döner.
 // Sonuç deger'e YAZILMAZ: tk_proje_deger.oneri (kullanıcı «incele ve uygula» der). Çizimden sayım / okunamayan dosya / süre aşımı → istek 'bekliyor' kalır, devir=<neden>;
-// 30 dakikalık görevler (arbor-sayim-istek :53, arbor-teklif-deger-hazirla :23) bitirir. Kurallar: claude/teklif_deger_talimat.md A1e + A3 Sayım ile birlikte değişir.
+// saatlik görev (arbor-teklif-deger-hazirla :23, hafta içi 08–18) bitirir. Kurallar: claude/teklif_deger_talimat.md A1e + A3 Sayım ile birlikte değişir.
 const URL_ = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, AK = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-sonnet-5-6", SURE = 330_000, EN_COK_DOSYA = 5, MB = 1048576;
 const j = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
@@ -66,7 +66,7 @@ const ARAC = [
   { name: "sonuc", description: "İstenen değişikliği işlemler olarak verir. İşlemler sırayla, tablonun ŞİMDİKİ satır numaralarına göre uygulanır.", input_schema: { type: "object", properties: {
     islemler: { type: "array", items: { type: "object", properties: { tur: { type: "string", enum: ["degistir", "sil", "bol", "ekle", "yeni_tablo", "birlestir"], description: "degistir: sutun+deger (bul verilirse yalnız o metin parçası); bol: tek satırı parcalar'a böler (yalnız değişen sütunlar + adet; toplam aynı kalır); ekle/yeni_tablo: parcalar = tam satırlar; birlestir: poz ve adet dışında bütün sütunları aynı olan satırları toplar" }, satirlar: { type: "array", items: { type: "integer" } }, kosul: KOS, hepsi: { type: "boolean" }, sutun: { type: "string" }, bul: { type: "string" }, deger: { type: "string" }, parcalar: { type: "array", items: { type: "object" } } }, required: ["tur"] } },
     cevap: { type: "string", description: "Türkçe tek cümle: ne yapıldı (≤200 karakter; satır/adet sayısı yazma, sistem ekler)" }, kaynak: { type: "string", description: "Dayanılan dosya ve sayfa; yoksa «kullanıcının isteği»" }, uyari: { type: "string", description: "Kullanıcının kontrol etmesi gereken tek husus; yoksa boş" } }, required: ["islemler", "cevap", "kaynak"] } },
-  { name: "goreve_birak", description: "Bu iş burada güvenilir yapılamıyor; en geç 30 dakikada çalışan ayrıntılı sayım görevine bırakılır.", input_schema: { type: "object", properties: { neden: { type: "string" } }, required: ["neden"] } },
+  { name: "goreve_birak", description: "Bu iş burada güvenilir yapılamıyor; saatte bir çalışan ayrıntılı sayım görevine bırakılır. Nedende süre ya da saat sözü verme.", input_schema: { type: "object", properties: { neden: { type: "string" } }, required: ["neden"] } },
   { name: "yapilamaz", description: "İstek anlaşılmıyor ya da sayımla ilgili değil.", input_schema: { type: "object", properties: { neden: { type: "string", description: "Türkçe; kullanıcıdan gereken bilgi" } }, required: ["neden"] } },
 ];
 const SISTEM = `Arbor (ahşap pencere üreticisi) teklif formundaki Sayım tablosunu kullanıcının isteğine göre düzeltirsin. Her turda bir araç çağır.
