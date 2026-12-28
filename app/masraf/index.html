@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><script>/* SERT-YENILE */(function(){try{var K='sy:'+location.pathname;function taze(){try{var t=+sessionStorage.getItem(K)||0;if(Date.now()-t<10000)return;sessionStorage.setItem(K,Date.now());}catch(e){}var u=new URL(location.href);u.searchParams.set('v',Date.now());location.replace(u.toString());}var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0];if(n&&n.transferSize===0)taze();addEventListener('pageshow',function(e){if(e.persisted)taze();});document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');if(!a||a.hasAttribute('download'))return;var h=a.getAttribute('href')||'';if(/^(#|javascript:|mailto:|tel:)/i.test(h))return;var u=new URL(a.href,location.href);if(u.origin!==location.origin||!/(\/|\.html?)$/i.test(u.pathname))return;u.searchParams.set('v',Date.now());a.href=u.toString();},true);}catch(e){}})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masraf Girişi</title>
+<style>*{box-sizing:border-box}body{margin:0;font-family:'Segoe UI',system-ui,sans-serif;background:#f7f8fa;color:#1c2430;font-size:14px}header{background:#16324f;color:#fff;padding:12px 16px}h1{font-size:17px;margin:0}.sub{font-size:12px;color:#cfe0f0;margin-top:3px}.wrap{max-width:1120px;margin:0 auto;padding:14px 16px 70px}#arb-gate{position:fixed;inset:0;background:#16324f;z-index:99999;display:flex;align-items:center;justify-content:center}#arb-gate div.k{background:#fff;padding:22px;border-radius:12px;width:310px}#arb-gate input,#arb-gate button{width:100%;font:inherit;padding:9px;border:1px solid #cdd6df;border-radius:8px;margin-top:10px}#arb-gate button{background:#2e7d54;color:#fff;border:0;font-weight:600}#arb-msg{font-size:12px;color:#b40000;min-height:16px;margin-top:8px}</style>
+</head>
+<body>
+<!-- MASRAF-EMS (28.12.2026, Melih): Emel Smati'nin masraf girişi; yalnız Masraflar bölümü (rol ems.form@). Kasa ve ödeme talepleri yok, onaya MK gönderir. -->
+<header><h1>Masraf Girişi</h1><div class="sub">Formu olmayan çalışanların masraflarını fişiyle giriniz. Ay bitince onaya Mehmet Bey gönderir.</div></header>
+<div class="wrap"><div id="masraf-ems"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+window.ARB_FORM_YOL="masraf/";
+const ARB_ROLE_EMAIL="ems.form@arbor.com.tr", ARB_U="https://zehysygpqxqmrzangvuc.supabase.co", ARB_K="sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc";
+const ARB_GATE_SB=supabase.createClient(ARB_U,ARB_K,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"arbform_ems_form"}}), ARB_MB_SB=supabase.createClient(ARB_U,ARB_K);
+var ARB_ACTIVE=null;
+window.ARB_KISI_AL=function(em){ try{ var k=JSON.parse(localStorage.getItem("arb_kisi_masraf/")||"null"); return (k&&(!em||k.rol===em))?k:null; }catch(e){ return null; } };
+async function eposta(c){ var s=await c.auth.getSession(); return ((s.data.session&&s.data.session.user.email)||"").toLowerCase(); }
+async function gir(){
+  var m=document.getElementById("arb-msg"), kod=document.getElementById("arb-pw").value.replace(/\D/g,""); m.textContent="Giriş yapılıyor…";
+  try{ var r=await fetch(ARB_U+"/functions/v1/form-giris",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",apikey:ARB_K},body:JSON.stringify({form:"masraf/",kod:kod})}), j=await r.json();
+    if(!j.ok){ m.textContent=j.hata||"Kod hatalı."; return; }
+    var v=await ARB_GATE_SB.auth.verifyOtp({token_hash:j.token_hash,type:"magiclink"}); if(v.error){ m.textContent="Giriş açılamadı: "+v.error.message; return; }
+    localStorage.setItem("arb_kisi_masraf/",JSON.stringify({kod:j.kisi,ad:j.ad,rol:j.rol})); location.reload();
+  }catch(e){ m.textContent="Bağlantı hatası."; } }
+(async function(){
+  if(await eposta(ARB_GATE_SB)===ARB_ROLE_EMAIL) ARB_ACTIVE=ARB_GATE_SB; else if(await eposta(ARB_MB_SB)==="int@arbor.com.tr") ARB_ACTIVE=ARB_MB_SB;
+  if(ARB_ACTIVE) return;
+  var d=document.createElement("div"); d.id="arb-gate"; d.innerHTML='<div class="k"><b>Arbor — Form Girişi</b><input id="arb-pw" type="password" placeholder="6 haneli giriş kodu" inputmode="numeric" maxlength="6" autocomplete="off"><button id="arb-go">Giriş</button><div id="arb-msg"></div></div>';
+  document.body.appendChild(d); document.getElementById("arb-go").onclick=gir; document.getElementById("arb-pw").onkeydown=function(e){ if(e.key==="Enter") gir(); };
+})();
+</script>
+<script src="../masraf.js?v=261228b"></script>
+<script src="../form_linkler.js?v=261123g"></script>
+</body>
+</html>
