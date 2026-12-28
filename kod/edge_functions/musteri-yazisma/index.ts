@@ -326,7 +326,7 @@ async function uretimNotu(ad: string) {
   try {
     const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: ANT(KEY), body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 8000, messages: [{ role: "user", content: p }] }) });
     const o = await r.json(); if (!r.ok) throw new Error("claude " + r.status + " " + JSON.stringify(o).slice(0, 200));
-    const t = (o.content || []).map((c: any) => c.text || "").join(""); const J = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]);
+    const t = (o.content || []).map((c: any) => c.text || "").join(""); let J: any; try { J = JSON.parse((t.match(/\{[\s\S]*\}/) || ["{}"])[0]); } catch (pe) { /* NOT-BELLEK: tek bozuk not bütün listeyi düşürmesin */ const L = (t.match(/\{[^{}]*\}/g) || []).flatMap((x: string) => { try { return [JSON.parse(x)]; } catch (_e) { return []; } }); if (!L.length) throw pe; J = { notlar: L }; }
     const notlar = Array.isArray(J.notlar) ? J.notlar.filter((x: any) => x && x.not).map((x: any) => ({ kategori: String(x.kategori || "Diğer"), not: String(x.not), tarih: x.tarih || null, mail_id: x.mail_id || null })) : [];
     await kayit(notlar, null); return { notlar, mail_sayisi: M.length };
   } catch (e) { await kayit([], String(e).slice(0, 300)).catch(() => {}); throw e; }
