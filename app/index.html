@@ -826,8 +826,13 @@ function grGecmisHizala(){ grGecmisMinGen(); document.querySelectorAll("#gr-gecm
 function grGecmisMinGen(){ const a=document.querySelector("#gr-my table.mya"); if(!a) return; const ah=a.querySelectorAll("thead th"); if(ah.length<9) return;
   const need=new Array(9).fill(0);
   document.querySelectorAll(window.matchMedia("(max-width:700px)").matches?"#gr-gecmis table.gg-t":"#gr-gecmis table.gg-t, #gr-sahsi table.gg-t").forEach(t=>t.querySelectorAll("tbody tr:not(.my-grp)").forEach(tr=>{
-    const td=tr.children; for(let k=0;k<9&&k<td.length;k++){ const w=Math.ceil(td[k].scrollWidth)+1; if(w>need[k]) need[k]=w; } }));
-  for(let k=0;k<9;k++){ const w=[0,2,5].includes(k)?Math.min(need[k],200):need[k]; const v=w?w+"px":""; if(ah[k].style.minWidth!==v){ ah[k].style.boxSizing="border-box"; ah[k].style.minWidth=v; } } }
+    /* GIRIS-MINGEN-BUYUME (28.12.2026): scrollWidth sütunun o anki genişliğini de içerdiğinden her çağrıda +1 px büyüyordu (açık kalan sayfada Sorumlu ~750 px,
+       No/Proje Adı ekrandan taşıyordu). Artık yalnız içeriğin kendi genişliği ölçülür; colspan'lı "No gir" satırı sütunları kaydırdığı için sayılmaz. */
+    if(tr.classList.contains("gs-ekle")){ need[4]=Math.max(need[4],88); return; }
+    const td=tr.children; for(let k=0;k<9&&k<td.length;k++){ if(!td[k].firstChild) continue; const rg=document.createRange(); rg.selectNodeContents(td[k]); const cs=getComputedStyle(td[k]);
+      const w=Math.ceil(rg.getBoundingClientRect().width+parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight))+1; if(w>need[k]) need[k]=w; } }));
+  a.querySelectorAll("tbody tr[data-tur]>td:first-child").forEach(d=>{ const rg=document.createRange(); rg.selectNodeContents(d); need[0]=Math.max(need[0],Math.ceil(rg.getBoundingClientRect().width)+15); }); /* acil Durum metni kesilmesin */
+  for(let k=0;k<9;k++){ const w=[0,1,2,5].includes(k)?Math.min(need[k],200):need[k]; const v=w?w+"px":""; if(ah[k].style.minWidth!==v){ ah[k].style.boxSizing="border-box"; ah[k].style.minWidth=v; } } }
 function grGecmisHizalaT(t){
   const a=document.querySelector("#gr-my table.mya");
   if(a&&!a._hizaRO&&window.ResizeObserver){ a._hizaRO=new ResizeObserver(()=>grGecmisHizala()); a._hizaRO.observe(a); } /* GIRIS-ACK-GENIS: acil tablosunun genişliği değişince alttakiler de */
