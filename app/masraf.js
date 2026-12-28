@@ -90,10 +90,10 @@
     function ciz(){
       if(mk) B.g.querySelector("#msr-kisi").innerHTML=(V.kisiler||[]).map(function(k){ return '<option value="'+esc(k)+'">'; }).join("");
       var bu=bugun().slice(0,7), bek=0, D=V.donemler.map(function(d){ return {d:d,L:V.satirlar.filter(function(s){ return s.donem===d.donem; })}; }).filter(function(x){ return mk||x.L.length; });
-      B.g.querySelector(".ls").innerHTML=D.length?D.map(function(x){ var d=x.d, ed=d.durum==="acik", ak=x.L.filter(function(s){ return s.durum==="aktif"; }), gon=mk&&ed&&d.donem<bu&&ak.length; if(gon) bek++;
+      B.g.querySelector(".ls").innerHTML=D.length?D.map(function(x){ var d=x.d, ed=d.durum==="acik", ak=x.L.filter(function(s){ return s.durum==="aktif"; }), gon=mk&&V.rol!=="EMS"&&ed&&d.donem<bu&&ak.length; /* MASRAF-EMS (28.12.2026): Emel girer, MK gönderir */ if(gon) bek++;
         if(acik[d.donem]===undefined) acik[d.donem]=ed;
         return '<div class="d'+(acik[d.donem]?' acik':'')+'" data-d="'+d.donem+'"><div class="dh"><b>'+ay(d.donem)+'</b><span class="r '+d.durum+'">'+DUR[d.durum]+(d.odeme_tarihi?" "+fd(d.odeme_tarihi):"")+'</span><span class="g">'+ak.length+' satır</span><b class="sp">'+eu(top(ak))+'</b>'
-          +(mk?'<button type="button" class="s" data-pdf>Note de frais PDF</button>'+(d.dekont_yol?'<button type="button" class="s" data-dos="'+esc(d.dekont_yol)+'">Dekont</button>':'')+(gon?'<button type="button" data-gon>Onaya gönder</button>':''):'')+'</div><div class="dc">'+(d.iade_not&&ed?'<div class="sr"><b>Melih Bey iade etti:</b> '+esc(d.iade_not)+'</div>':'')
+          +(mk?'<button type="button" class="s" data-pdf>Note de frais PDF</button>'+(d.dekont_yol&&V.rol!=="EMS"?'<button type="button" class="s" data-dos="'+esc(d.dekont_yol)+'">Dekont</button>':'')+(gon?'<button type="button" data-gon>Onaya gönder</button>':''):'')+'</div><div class="dc">'+(d.iade_not&&ed?'<div class="sr"><b>Melih Bey iade etti:</b> '+esc(d.iade_not)+'</div>':'')
           +'<div class="tw"><table><thead><tr><th>Tarih</th>'+(mk?'<th>Kişi</th>':'')+'<th>Açıklama</th><th>Ayrıntı</th><th>Tür</th><th class="n">KDV</th><th class="n">TTC</th><th>Fiş</th><th></th></tr></thead><tbody>'
           +x.L.map(function(s){ return '<tr'+(s.durum==="reddedildi"?' class="red"':'')+'><td>'+fd(s.tarih)+'</td>'+(mk?'<td>'+esc(s.kisi_ad||"—")+'</td>':'')+'<td>'+esc(s.aciklama)+uyari(s)+'</td><td>'+esc(s.detay||"")+'</td><td>'+TUR[s.tur]+'</td><td class="n">'+(+s.kdv?eu(s.kdv):"")+'</td><td class="n">'+eu(s.ttc)+'</td><td>'+fis(s)+'</td><td style="white-space:nowrap">'+(ed?'<button type="button" class="s" data-duz="'+s.id+'">Düzenle</button> <button type="button" class="s" data-sil="'+s.id+'">Sil</button>':'')+'</td></tr>'; }).join("")+'</tbody></table></div></div></div>'; }).join(""):'<div class="g">Henüz masraf girilmedi.</div>';
       var a=V.donemler.filter(function(d){ return d.durum==="acik"; }).map(function(d){ return d.donem; }); B.bilgi(a.length?"Açık ay: "+a.map(ay).join(", "):""); B.uyar(bek?"Onaya gönderilecek: "+bek+" ay":""); }
@@ -208,12 +208,12 @@
   window.MASRAF={giris:giris,pdfTanim:pdfTanim};
   var t0=Date.now();
   async function oto(){
-    var k=document.getElementById("masraf-kisi"), m=document.getElementById("masraf-mk"), o=document.getElementById("masraf-ob"); if(!k&&!m&&!o) return;
+    var k=document.getElementById("masraf-kisi"), m=document.getElementById("masraf-mk"), o=document.getElementById("masraf-ob"), x=document.getElementById("masraf-ems"); if(!k&&!m&&!o&&!x) return;
     var cli=(typeof ARB_ACTIVE!=="undefined")?ARB_ACTIVE:null, s=null; if(cli&&!document.getElementById("arb-gate")){ try{ s=await cli.auth.getSession(); }catch(e){} }
     if(!(s&&s.data&&s.data.session)){ if(Date.now()-t0<60000) setTimeout(oto,700); return; }
     if(k){ if(String(s.data.session.user.email).toLowerCase()==="int@arbor.com.tr") k.innerHTML=""; else masraf(k,{sb:cli}); }
     if(m){ masraf(m,{sb:cli,mk:true}); talep(m,cli); kasa(m,cli,document.getElementById("mk-kss")); if(location.hash==="#masraf-mk"){ m.querySelectorAll(".msr").forEach(function(x){ x.classList.add("acik"); }); setTimeout(function(){ m.scrollIntoView(); },1500); } }
-    if(o) ob(o,cli);
+    if(o) ob(o,cli); if(x){ masraf(x,{sb:cli,mk:true}); x.querySelector(".msr").classList.add("acik"); }
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(oto,500); }); else setTimeout(oto,500);
 })();
