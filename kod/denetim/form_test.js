@@ -10,5 +10,14 @@ try{
   if(r[0].db!=="35") H.push("sayim-db-silindi: tabloda dB boşken önerideki dB siliniyor (Villejuif MLE)");
   r=oneri({sayim:[{poz:"F1",kat:"R+1",bina:"A",db:"32"}]},[{poz:"F1",kat:"R+1",bina:"A",db:"30",adet:2}]);
   if(r[0].db!=="32") H.push("sayim: çalışanın yazdığı dB öneriyle eziliyor");
+  // PGD uyarıları (PGD-DAIRE-SIRA): Orly 8A poz 185/136, 8D D.5.26 ve D.4.24
+  const g=fs.readFileSync("app/pgd/index.html","utf8"), kes=(a,b)=>g.slice(g.indexOf(a),g.indexOf(b,g.indexOf(a)));
+  const dk=new Function(kes("function daireKat(","\nfunction ")+"\n"+kes("function katSira(","\nfunction ")+";return daireKat;")();
+  const pr=(p,k,d,m,h)=>({"POZ NO":p,KAT:k,"DAİRE":d,"BİNA":"D","MÜŞTERİ POZ NO":m,MAHAL:h}), al2=S=>dk(S).map(u=>u.alan+":"+u.poz).join();
+  if(!/DAİRE-KAT:185/.test(al2([1,2,3].map(p=>pr(p,"R+4","B.4.15","")).concat(pr(185,"R+5","B.4.15",""))))) H.push("pgd: daire-kat farkı uyarılmıyor");
+  if(al2([pr(136,"R+2","B.2.8","type01 / 8A2.1.136")])!=="POZNO-KAT:136") H.push("pgd: müşteri poz no-kat farkı uyarılmıyor");
+  if(!/DAİRE-SIRA/.test(al2([pr(1,"R+4","D.4.25",""),pr(2,"R+5","D.5.27","")]))) H.push("pgd: atlanan daire uyarılmıyor");
+  if(!/ODA-SIRA/.test(al2(["CHAMBRE4","CHAMBRE 2","CHAMBRE1"].map((h,i)=>pr(i+1,"R+4","D.4.24","",h))))) H.push("pgd: atlanan oda uyarılmıyor");
+  if(al2([pr(1,"R+4","D.4.24","","Chambre 1"),pr(2,"R+4","D.4.24","","Chambre 2"),pr(3,"R+4","D.4.25","","Séjour")])) H.push("pgd: doğru satıra uyarı çıkıyor");
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }
