@@ -82,6 +82,10 @@
     var x=ov.querySelector("[data-x]"); if(x) x.onclick=function(){ ov.remove(); res(false); };
     var g0=ov.querySelector("[data-geri]"); if(g0) g0.onclick=function(){ ov.remove(); res(false); };
     if(anla) anla.onclick=function(){ ov.remove(); res(true); }; }); }
+  /* YAZISMA-GONDER-KONTROL: «[RAL ____]», «[…]», «[[CEVAP GEREKLİ …]]», «____», «???» */
+  function bosluklar(t){ var L=(String(t||"").match(/\[\[[^\]]*\]\]|\[[^\[\]]*(?:_{2,}|…|\.{3}|\?{2,}|X{2,}|x{3,})[^\[\]]*\]|\[\s*\]|_{3,}|\?{3,}/g)||[]).map(function(x){ return x.replace(/\s+/g," "); }); return L.filter(function(x,i){ return L.indexOf(x)===i; }); }
+  function yabanciMusteri(yd,t){ return fetch(SB+"/rest/v1/rpc/yazisma_yabanci_musteri",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify({p_yd:yd,p_metin:t})}).then(function(r){ if(!r.ok) throw new Error("sunucu "+r.status); return r.json(); }).then(function(L){ return Array.isArray(L)?L:[]; }); }
+  function gkSec(ed,x){ try{ var w=document.createTreeWalker(ed,NodeFilter.SHOW_TEXT), n, a=String(x||"").toLowerCase(); while((n=w.nextNode())){ var i=n.nodeValue.toLowerCase().indexOf(a); if(i<0) continue; var r=document.createRange(); r.setStart(n,i); r.setEnd(n,i+a.length); ed.focus(); var g=getSelection(); g.removeAllRanges(); g.addRange(r); n.parentElement.scrollIntoView({block:"center"}); return; } }catch(e){} }
   function yama(p,b){ return fetch(SB+"/rest/v1/"+p,{method:"PATCH",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify(b)}).then(function(r){ return r.ok; }); }
   function fn(b){ return fetch(FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:KEY,Authorization:"Bearer "+token()},body:JSON.stringify(b)}).then(function(r){ return r.json().then(function(o){ o.__s=r.status; return o; }); }); }
   function lsAl(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v; }catch(e){ return d; } }
@@ -440,6 +444,11 @@
       var TKRE=/(soum|offre|offer|devis|quotation|quote|teklif|angebot)/i, adlar=ekler.map(function(e){ return e.ad; }).concat(fs.map(function(f){ return f.name; }));
       if(!tkGonder&&adlar.some(function(a){ return /\.pdf$/i.test(a)&&TKRE.test(a); })){ m.textContent="Teklif gönderiyorsanız Mail türünü «İlk teklif» ya da «Revizyon» seçip arşivdeki teklifi seçiniz."; return; }
       b.disabled=true; m.style.color="#5a6b7d";
+      /* YAZISMA-GONDER-KONTROL (28.12.2026, Melih «a»; Strout's Place maili): teklif mailinde doldurulmamış boşluk ya da başka müşterinin adı varsa mail gitmez, uyarı bulunanları gösterir */
+      if(tkGonder){ m.textContent="Metin denetleniyor…"; var gkT=q("input[data-konu]").value+"\n"+(ed.innerText||""), gkB=bosluklar(gkT), gkY;
+        try{ gkY=await yabanciMusteri(CUR.yd,gkT); }catch(e){ b.disabled=false; m.style.color="#b40000"; m.textContent="Metin denetlenemedi ("+String(e.message||e)+"); mail gönderilmedi. Tekrar Gönder'e basınız."; return; }
+        if(gkB.length||gkY.length){ b.disabled=false; m.style.color="#b40000"; m.innerHTML='<span data-gkuy style="display:inline-block;background:#fdeaea;border:1px solid #e0a0a0;border-radius:8px;padding:6px 10px;font-weight:600">⚠ Mail gönderilmedi.'
+          +(gkB.length?'<br>Doldurulmamış yer: '+gkB.map(esc).join(" · "):'')+(gkY.length?'<br>Metinde başka müşterinin adı var: '+gkY.map(esc).join(" · "):'')+'<br>Metni düzeltip tekrar Gönder\'e basınız.</span>'; gkSec(ed,(gkB.concat(gkY))[0]); return; } }
       /* YAZISMA-DIL-CEVIR (23.12.2026, Melih): dış alıcılı mailde yazışma dilinde olmayan ibareler metin kutusunda çevrilir ama mail gitmez; ikinci Gönder'de gider. Metin değişmediyse yeniden denetlenmez */
       var YT=/\[\[\s*CEVAP GEREKL/i, dilG=dil(), konuE=q("input[data-konu]"), imza0=function(){ return dilG+"|"+konuE.value+"|"+ed.innerHTML; };
       if(!YT.test(ed.textContent||"")&&(tkGonder||to.concat(cc).some(function(a){ return !icAdres(a); }))&&CUR.cvOk!==imza0())/* YAZISMA-IC-DENEME (23.12.2026): teklif maili yalnız iç adrese gitse de (deneme) çevrilir */{ m.textContent="Yazışma dili denetleniyor ("+(DILAD[dilG]||dilG)+")…";
