@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""HATA-DEFTERI form denetimi (28.12.2026). Repo kökünde çalışır; sorun varsa 1 ile çıkar.
+1) functions.invoke ile çağrılan her edge fonksiyonunun kaynağında x-client-info izni (AYK-CORS)
+2) app altındaki .js dosyalarında sözdizimi (node --check)
+3) onlem_isaretleri.json: daha önce düzeltilmiş hataların işareti dosyada duruyor mu (eski kopya üzerine yazılırsa yakalanır)
+4) form_test.js: Teklif Hazırlama'nın saf işlevleri eski hatalı örneklerle çalıştırılır"""
+import json, re, subprocess, sys
+from pathlib import Path
+K = Path('.'); hata = []; kaynaksiz = []
+cagri = {}
+for f in list(K.glob('app/**/*.js')) + list(K.glob('app/**/*.html')):
+    for m in re.findall(r"functions\.invoke\(\s*['\"`]([a-z0-9_-]+)", f.read_text(encoding='utf-8', errors='replace')):
+        cagri.setdefault(m, set()).add(str(f))
+for ad, yer in sorted(cagri.items()):
+    d = K / 'kod/edge_functions' / ad
+    A = list(d.glob('*.ts')) if d.is_dir() else [p for p in K.glob('kod/edge_*.ts') if p.stem[5:].replace('_', '-') == ad]
+    if not A: kaynaksiz.append(ad); continue
+    t = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in A)
+    if 'x-client-info' not in t.lower() and not re.search(r"Allow-Headers['\"]?\s*[:,]\s*['\"]\*", t):
+        hata.append(f'CORS: {ad} kaynağında x-client-info yok (çağıran: {", ".join(sorted(yer))})')
+for f in K.glob('app/**/*.js'):
+    r = subprocess.run(['node', '--check', str(f)], capture_output=True, text=True)
+    if r.returncode: hata.append(f'JS: {f}: {r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "hata"}')
+I = Path(__file__).parent
+for dosya, isaretler in json.loads((I / 'onlem_isaretleri.json').read_text(encoding='utf-8')).items():
+    t = (K / dosya).read_text(encoding='utf-8', errors='replace') if (K / dosya).exists() else ''
+    for i in isaretler:
+        if i not in t: hata.append(f'ÖNLEM KAYIP: {dosya} içinde «{i}» yok')
+r = subprocess.run(['node', str(I / 'form_test.js')], capture_output=True, text=True)
+if r.returncode: hata.append('FORM TEST: ' + (r.stdout + r.stderr).strip()[:600])
+if kaynaksiz: print('KAYNAĞI REPODA YOK (get_edge_function ile bakılır):', ', '.join(kaynaksiz))
+print('\n'.join(hata) or 'TEMİZ'); sys.exit(bool(hata))
