@@ -118,9 +118,9 @@ async function ikinciOku(K: any, html: string, L: any[], YM = "") {
   try {
     const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Bağımsız denetçisin; önceki değerlendirmeyi görmüyorsun.
 1) «durumlar»: MADDELER'deki her müşteri isteği/sorusu bu TEKLİF + MAİL METNİ ile karşılanıyor mu? Teklif metninde ilgili satırı bulup karar ver.
-2) «mail_hata»: mail metnindeki her sayı, ölçü, adet, performans değeri, seri, cam, ağaç, tarih, süre, tutar ve taahhüdü teklif metni ve kaynaklarla karşılaştır; yalnız YANLIŞ olanı (teklifteki ya da kaynaktaki değerden farklı) ya da hiçbir kaynakta dayanağı olmayanı yaz. Doğru ama eksik, kapsamı belirsiz ya da daha açık yazılabilecek ifade hata DEĞİLDİR, yazma. Üslup, imza, ek adı ve [[CEVAP GEREKLİ …]] yer tutucusu yazılmaz. Yoksa [].
+2) «mail_hata»: mail metnindeki her sayı, ölçü, adet, performans değeri, seri, cam, ağaç, tarih, süre, tutar ve taahhüdü teklif metni ve kaynaklarla karşılaştır; yalnız YANLIŞ olanı (teklifteki ya da kaynaktaki değerden farklı) ya da hiçbir kaynakta dayanağı olmayanı yaz. Doğru ama eksik, kapsamı belirsiz ya da daha açık yazılabilecek ifade hata DEĞİLDİR, yazma. «kesin» yalnız maildeki değer ile «dogrusu» yan yana konunca yanlışlık açıkça görülüyorsa true; yoruma dayanıyorsa false. Üslup, imza, ek adı ve [[CEVAP GEREKLİ …]] yer tutucusu yazılmaz. Yoksa [].
 ${KURAL}
-Yalnız şu JSON'u döndür: {"durumlar":[{"no":1,"durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","aciklama":"<Türkçe ≤20 kelime>"}],"mail_hata":[{"ifade":"<maildeki ifade aynen, ≤120 karakter>","sorun":"<Türkçe ≤30 kelime: teklifte/kaynakta doğrusu ne>"}]}
+Yalnız şu JSON'u döndür: {"durumlar":[{"no":1,"durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","aciklama":"<Türkçe ≤20 kelime>"}],"mail_hata":[{"ifade":"<maildeki ifade aynen, ≤120 karakter>","dogrusu":"<teklifte/kaynakta yazan farklı değer aynen; dayanağı hiç yoksa «dayanak yok»>","sorun":"<Türkçe ≤25 kelime: nerede ne yazıyor>","kesin":true|false}]}
 
 ## MADDELER
 ${JSON.stringify((L || []).map((m: any) => ({ no: m.no, tur: m.tur, konu: m.konu, istek: m.istek, kaynak: m.kaynak, alinti: m.alinti })))}
@@ -133,7 +133,7 @@ ${kes(K.metin, 60000)}
 ${K.teklifMetin}`;
     const o = await claude(p, 12000), D = Array.isArray(o.durumlar) ? o.durumlar : [];
     if ((L || []).length && !D.length) throw new Error("durum listesi boş");
-    return { durum: "tamam", durumlar: D, mail: (Array.isArray(o.mail_hata) ? o.mail_hata : []).filter((x: any) => x && x.ifade && x.sorun).slice(0, 20), at: at() };
+    return { durum: "tamam", durumlar: D, mail: (Array.isArray(o.mail_hata) ? o.mail_hata : []).filter((x: any) => x && x.ifade && x.sorun && x.kesin === true && x.dogrusu).slice(0, 20), at: at() };
   } catch (e) { return { durum: "yapilamadi", neden: String((e as any)?.message || e).slice(0, 200), at: at() }; }
 }
 /* fark = ilk okuma «karşılandı» demiş, ikinci dememiş; eksik diyen okuma esas alınır. İlk okumanın zaten eksik saydığı madde kullanıcıya eksik olarak gösterildiği için fark sayılmaz */
