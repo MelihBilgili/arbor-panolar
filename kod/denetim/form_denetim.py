@@ -29,4 +29,5 @@ for dosya, isaretler in json.loads((I / 'onlem_isaretleri.json').read_text(encod
 r = subprocess.run(['node', str(I / 'form_test.js')], capture_output=True, text=True)
 if r.returncode: hata.append('FORM TEST: ' + (r.stdout + r.stderr).strip()[:600])
 if kaynaksiz: print('KAYNAĞI REPODA YOK (get_edge_function ile bakılır):', ', '.join(kaynaksiz))
+print("FORM-YENILIK: yayından sonra select form_yenilik_ekle('{<yol>/}', '<başlık>', array['<madde>'], null, '<commit>'); form değişikliği için kimseye mail atılmaz.")
 print('\n'.join(hata) or 'TEMİZ'); sys.exit(bool(hata))
