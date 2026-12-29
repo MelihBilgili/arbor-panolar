@@ -19,5 +19,6 @@ try{
   if(!/DAİRE-SIRA/.test(al2([pr(1,"R+4","D.4.25",""),pr(2,"R+5","D.5.27","")]))) H.push("pgd: atlanan daire uyarılmıyor");
   if(!/ODA-SIRA/.test(al2(["CHAMBRE4","CHAMBRE 2","CHAMBRE1"].map((h,i)=>pr(i+1,"R+4","D.4.24","",h))))) H.push("pgd: atlanan oda uyarılmıyor");
   if(al2([pr(1,"R+4","D.4.24","","Chambre 1"),pr(2,"R+4","D.4.24","","Chambre 2"),pr(3,"R+4","D.4.25","","Séjour")])) H.push("pgd: doğru satıra uyarı çıkıyor");
+  if(/style="[^"]*max-height[^"]*;columns:\d/.test(t)) H.push("gizli-poz: max-height + columns kutusu fazla satırı sağa taşırıp gizler (SOUM-261229-AYK-POZ); grid kullanınız");
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }
