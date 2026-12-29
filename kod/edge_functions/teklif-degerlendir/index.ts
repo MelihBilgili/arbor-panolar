@@ -269,6 +269,7 @@ async function aykirilik(b: any) {
 Kurallar:
 - Yalnız kaynakta açıkça istenen ve teklifle gerçekten uyuşmayan hususları yaz; her biri için kaynak ve alıntı zorunlu. Kaynakta dayanağı olmayan aykırılık yazma.
 - Teklif talebi karşılıyor ya da daha iyisini sunuyorsa (ör. istenen Uw ≤ 1,3, teklif 1,2) ya da değer sınıra eşitse (istenen TL ≥ %70, teklif %70) aykırılık DEĞİLDİR; böyle maddeyi hiç yazma, «kontrol amaçlı» diye de ekleme.
+- Ölçü (yükseklik/genişlik) karşılaştırmasında doğramaya eklenen ek kapama / ek profil / kasa uzatması (additional frame, extension profile, rallonge) dahil TOPLAM ölçü esastır; teklif istenen ölçüyü ek kapamayla sağlıyorsa aykırılık DEĞİLDİR, yazma (TK-DERS 29.12.2026, Mallorca #307; tk_kural #80).
 - Müşteri bir talebini sonradan değiştirdiyse ya da vazgeçtiyse EN SON hâli esastır. Arbor'un önerisini müşteri yazılı olarak kabul ettiyse aykırılık değildir.
 - Teklif metninde bilgi yoksa (ör. sertifika, menteşe tipi teklifte hiç yazmıyor) aykırılık kesin değildir: yaz ama emin=false ve «kontrol» doldur. Yalnız belge/evrak, prosedür, numune takvimi, fiyat pazarlığı ve ödeme talepleri aykırılık yapılmaz.
 - Aykırılık bütün pozlarda geçerliyse kapsam "proje", pozlar []. Yalnız bazı pozlardaysa kapsam "poz" ve pozlar listesinde teklifteki poz adları AYNEN. Aynı konuyu tek maddede topla; poz grupları farklı değer istiyorsa ayrı madde yap.
