@@ -85,16 +85,19 @@ Sütunlar: ${Object.entries(SUT).map(([k, v]) => `${k} (${v})`).join(" · ")}`;
 /* IKINCI-OKUMA: iki bağımsız sonucun farkı; serbest metin sütunları (not, aksesuar, birleşik poz) karşılaştırılmaz */
 const FSUT = Object.keys(SUT).filter((k) => !["pnot", "pjaks", "parca", "opsiyon"].includes(k));
 const nrm = (v: unknown) => metin(v).toLocaleLowerCase("tr").replace(/\s+/g, " ").replace(/\./g, ",");
+/* serbest yazılan sütunlarda sözcük sırası ve ek farkı fark sayılmaz («1 kanat üstten menteşe» = «üstten menteşeli 1 kanat») */
+const ayni = (k: string, a: unknown, b: unknown) => { const x = nrm(a), y = nrm(b); if (x === y) return true; if (!["acilim", "mcam", "tip", "kar"].includes(k) || !x || !y) return false; const w = (z: string) => [...new Set(z.split(/[^\p{L}\p{N},]+/u).filter(Boolean).map((q) => /\d/.test(q) ? q : q.slice(0, 5)))].sort().join(" "); return w(x) === w(y); };
+const FAD: Record<string, string> = { boya: "Boya", pjmotor: "Panjur motoru", db: "dB", mcam: "Cam", L: "Genişlik", H: "Yükseklik" };
 export function farkBul(A0: Satir[], B0: Satir[]): string[] {
-  const A = A0.filter((r) => !r.opsiyon), B = B0.filter((r) => !r.opsiyon), ad = (k: string) => SUT[k].split(/[:—]/)[0].trim(), O: string[] = [];
+  const A = A0.filter((r) => !r.opsiyon), B = B0.filter((r) => !r.opsiyon), ad = (k: string) => FAD[k] || SUT[k].split(/[:—(]/)[0].trim(), O: string[] = [];
   const yaz = (M: Map<string, string[]>) => [...M].map(([k, P]) => `${k} (${P.length > 3 ? P.length + " satır" : [...new Set(P)].join(", ")})`);
-  const sira = () => { const M = new Map<string, string[]>(); A.forEach((r, i) => FSUT.forEach((k) => { if (nrm(r[k]) !== nrm(B[i][k])) { const z = `${ad(k)}: ${r[k] || "boş"} ↔ ${B[i][k] || "boş"}`; M.set(z, [...(M.get(z) || []), r.poz || String(i + 1)]); } })); return yaz(M); };
+  const sira = () => { const M = new Map<string, string[]>(); A.forEach((r, i) => FSUT.forEach((k) => { if (!ayni(k, r[k], B[i][k])) { const z = `${ad(k)}: ${r[k] || "boş"} ↔ ${B[i][k] || "boş"}`; M.set(z, [...(M.get(z) || []), r.poz || String(i + 1)]); } })); return yaz(M); };
   const grup = () => { const G = (L: Satir[]) => { const M = new Map<string, Satir[]>(); for (const r of L) { const k = ["poz", "cephe", "bina", "kat", "oda"].map((x) => nrm(r[x])).join("|"); M.set(k, [...(M.get(k) || []), r]); } return M; }, X = G(A), Y = G(B), M = new Map<string, string[]>();
     const oz = (L: Satir[], k: string) => { const S = new Map<string, number>(); for (const r of L) { const v = nrm(r[k]) || "boş"; S.set(v, (S.get(v) || 0) + (+String(r.adet || "0").replace(",", ".") || 0)); } return [...S].sort().map(([v, n]) => S.size > 1 ? `${v}×${n}` : v).join(" / "); };
     const ek = (z: string, p: string) => M.set(z, [...(M.get(z) || []), p]);
     for (const k of new Set([...X.keys(), ...Y.keys()])) { const x = X.get(k), y = Y.get(k), p = (x || y)![0].poz || "?"; if (!x || !y) { ek(x ? "ikinci okumada yok" : "yalnız ikinci okumada var", p); continue; }
       const nx = adetT(x), ny = adetT(y); if (nx !== ny) ek(`Adet: ${nx} ↔ ${ny}`, p);
-      for (const c of FSUT) if (!["poz", "cephe", "bina", "kat", "oda", "adet"].includes(c)) { const u = oz(x, c), v = oz(y, c); if (u !== v && nx === ny) ek(`${ad(c)}: ${u} ↔ ${v}`, p); } }
+      for (const c of FSUT) if (!["poz", "cephe", "bina", "kat", "oda", "adet"].includes(c)) { const u = oz(x, c), v = oz(y, c); if (!ayni(c, u, v) && nx === ny) ek(`${ad(c)}: ${u} ↔ ${v}`, p); } }
     return yaz(M); };
   const g = grup(); if (A.length !== B.length) O.push(...g); else { const q = sira(); O.push(...(q.length <= g.length ? q : g)); } return O;
 }

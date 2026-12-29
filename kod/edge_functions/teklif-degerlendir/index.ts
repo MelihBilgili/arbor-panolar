@@ -118,7 +118,7 @@ async function ikinciOku(K: any, html: string, L: any[], YM = "") {
   try {
     const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Bağımsız denetçisin; önceki değerlendirmeyi görmüyorsun.
 1) «durumlar»: MADDELER'deki her müşteri isteği/sorusu bu TEKLİF + MAİL METNİ ile karşılanıyor mu? Teklif metninde ilgili satırı bulup karar ver.
-2) «mail_hata»: mail metnindeki her sayı, ölçü, adet, performans değeri, seri, cam, ağaç, tarih, süre, tutar ve taahhüdü teklif metni ve kaynaklarla karşılaştır; yalnız gerçekten çelişen ya da hiçbir kaynakta dayanağı olmayanları yaz. Üslup, imza, ek adı ve [[CEVAP GEREKLİ …]] yer tutucusu yazılmaz. Yoksa [].
+2) «mail_hata»: mail metnindeki her sayı, ölçü, adet, performans değeri, seri, cam, ağaç, tarih, süre, tutar ve taahhüdü teklif metni ve kaynaklarla karşılaştır; yalnız YANLIŞ olanı (teklifteki ya da kaynaktaki değerden farklı) ya da hiçbir kaynakta dayanağı olmayanı yaz. Doğru ama eksik, kapsamı belirsiz ya da daha açık yazılabilecek ifade hata DEĞİLDİR, yazma. Üslup, imza, ek adı ve [[CEVAP GEREKLİ …]] yer tutucusu yazılmaz. Yoksa [].
 ${KURAL}
 Yalnız şu JSON'u döndür: {"durumlar":[{"no":1,"durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","aciklama":"<Türkçe ≤20 kelime>"}],"mail_hata":[{"ifade":"<maildeki ifade aynen, ≤120 karakter>","sorun":"<Türkçe ≤30 kelime: teklifte/kaynakta doğrusu ne>"}]}
 
@@ -136,12 +136,12 @@ ${K.teklifMetin}`;
     return { durum: "tamam", durumlar: D, mail: (Array.isArray(o.mail_hata) ? o.mail_hata : []).filter((x: any) => x && x.ifade && x.sorun).slice(0, 20), at: at() };
   } catch (e) { return { durum: "yapilamadi", neden: String((e as any)?.message || e).slice(0, 200), at: at() }; }
 }
-/* yalnız «karşılandı» ↔ «karşılanmadı/kısmen/belirsiz» ayrılığı farktır; farkta eksik diyen okuma esas alınır */
+/* fark = ilk okuma «karşılandı» demiş, ikinci dememiş; eksik diyen okuma esas alınır. İlk okumanın zaten eksik saydığı madde kullanıcıya eksik olarak gösterildiği için fark sayılmaz */
 export function ikinciBirlestir(sonuc: any, z: any) {
   if (z.durum !== "tamam") return { ...sonuc, ikinci: z };
   const D = new Map((z.durumlar || []).map((d: any) => [+d.no, d])); let fark = 0, okunan = 0;
-  const maddeler = (sonuc.maddeler || []).map((m: any) => { const d: any = D.get(+m.no); if (!d || !d.durum) return m; okunan++; if ((d.durum === "karsilandi") === (m.durum === "karsilandi")) return m; fark++;
-    const okuma = [{ durum: m.durum, aciklama: m.aciklama || "" }, { durum: d.durum, aciklama: d.aciklama || "" }]; return m.durum === "karsilandi" ? { ...m, durum: d.durum, aciklama: d.aciklama || m.aciklama, okuma } : { ...m, okuma }; });
+  const maddeler = (sonuc.maddeler || []).map((m: any) => { const d: any = D.get(+m.no); if (!d || !d.durum) return m; okunan++; if (m.durum !== "karsilandi" || d.durum === "karsilandi") return m; fark++;
+    const okuma = [{ durum: m.durum, aciklama: m.aciklama || "" }, { durum: d.durum, aciklama: d.aciklama || "" }]; return { ...m, durum: d.durum, aciklama: d.aciklama || m.aciklama, okuma }; });
   return { ...sonuc, maddeler, ikinci: { durum: "tamam", fark, okunan, toplam: maddeler.length, mail: z.mail || [], at: z.at } };
 }
 const SURUYOR = () => ({ durum: "suruyor", at: new Date().toISOString() });
