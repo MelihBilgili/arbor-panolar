@@ -111,6 +111,8 @@ td.note{color:#52617a;font-size:12.5px;}
         <select id="dism"><option value="1">Yapılacak</option><option value="0" selected>Yapılmayacak</option></select></div>
       <div class="fld"><label>Şantiye Konumu</label>
         <select id="konum"></select></div>
+      <div class="fld" id="montUlkeF" style="display:none"><label>Montaj Ülkesi</label>
+        <select id="montUlke"><option value="uk" selected>İngiltere (£ tablosu)</option><option value="du">Almanya / diğer (€ tablosu)</option></select></div>
     </div>
 
     <div class="line" id="netBd"></div>
@@ -235,6 +237,7 @@ const sb = supabase.createClient("https://zehysygpqxqmrzangvuc.supabase.co","sb_
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const $=id=>document.getElementById(id);
 
+let KURG=0.87; // € → £ (kur_son; SOUM-261229-UK-MONT)
 let REGION='fr';           // varsayılan açılış = Yurt Dışı 1 (fr=YD1, du=YD2; FIYAT-YD12)
 let P={};                  // fiyat_parametre (anahtar -> satır)
 let MS=[];                 // müşteri sınıf listesi (sinif: 1 FR1 · 2 FR2 · 3 UK1 · 4 UK2 · 5 DE1 · 6 DE2)
@@ -266,7 +269,7 @@ function buildRates(){
     R.brk=[[50000,ppct(val('buyukluk_50k'))],[250000,ppct(val('buyukluk_50_250k'))],[500000,ppct(val('buyukluk_250_500k'))],[1000000,ppct(val('buyukluk_500k'))],[Infinity,P.buyukluk_1m?ppct(val('buyukluk_1m')):0]];
   }
   // Montaj €/m² panoda yok → bölgeye göre sabit
-  R.mont = REGION==='fr'?[[50,160],[150,125],[300,105],[500,95],[Infinity,90]]:[[50,210],[150,200],[300,190],[500,180],[Infinity,170]]; /* SOUM-261223-YD2-MONT (Melih 23.12.2026, b): YD2 montaj tablosu +20 €/m² */
+  R.mont = REGION==='fr'?[[50,160],[150,125],[300,105],[500,95],[Infinity,90]]:($('montUlke')&&$('montUlke').value==='uk')?[[50,220],[150,200],[300,180],[500,170],[Infinity,160]].map(([a,b])=>[a,b/KURG]):[[50,210],[150,200],[300,190],[500,180],[Infinity,170]]; /* SOUM-261229-UK-MONT (Melih 29.12.2026): İngiltere montajı £/m², toplam için €'ya çevrilir */ /* SOUM-261223-YD2-MONT (Melih 23.12.2026, b): YD2 montaj tablosu +20 €/m² */
   R.cephe = REGION==='fr'?190:210;
 }
 
@@ -303,14 +306,15 @@ function calcMont(){
   const k=$('konum');
   const uzak = k.selectedIndex === k.options.length-1;   // yalnız SON seçenek uzak bölge
   const birim = cephe ? R.cephe : pick(R.mont, adet);
+  const ukM=!cephe&&REGION!=='fr'&&$('montUlke').value==='uk', birF=birim.toLocaleString('tr-TR',{maximumFractionDigits:2});
   let f=1; const parts=[];
   if(dis){ f*=(1+R.disi); parts.push('Duvar dışına montaj +'+pct(R.disi)); }
   if(uzak){ f*=(1+R.uzak); parts.push('Uzak bölge +'+pct(R.uzak)); }
   const tut=m2*birim*f;
   $('montOut').textContent=eur(tut);
   $('montBd').innerHTML=
-    `<span>Birim fiyat (${cephe?'cephe':adet+' adet dilimi'}) <b>${birim} €/m²</b></span>`+
-    `<span>Taban (${fmt0(m2)} m² × ${birim}) <b>${eur(m2*birim)}</b></span>`+
+    `<span>Birim fiyat (${cephe?'cephe':adet+' adet dilimi'}) <b>${ukM?fmt0(birim*KURG)+' £/m² = ':''}${birF} €/m²</b></span>`+
+    `<span>Taban (${fmt0(m2)} m² × ${birF}) <b>${eur(m2*birim)}</b></span>`+
     (parts.length?`<span>Sürşarj <b>${parts.join(' · ')}</b></span>`:'');
   return tut;
 }
@@ -319,6 +323,7 @@ function recalc(){ const net=calcNet(), mont=calcMont(); $('grandOut').textConte
   $(id).addEventListener('input',recalc); $(id).addEventListener('change',recalc);
 });
 
+$('montUlke').addEventListener('change',()=>{ buildRates(); recalc(); }); /* SOUM-261229-UK-MONT */
 // ---- şirket listeleri ----
 const liste=(...siniflar)=>{
   const ad=MS.filter(r=>siniflar.includes(r.sinif)).map(r=>r.ad)
@@ -367,7 +372,7 @@ function renderKonum(){
   k.innerHTML=KONUM[REGION].map(o=>`<option>${esc(o)}</option>`).join("");
   k.selectedIndex=Math.min(i,k.options.length-1);
 }
-function applyRegion(){ buildRates(); renderKonum(); recalc(); renderGenel(); }
+function applyRegion(){ $('montUlkeF').style.display=REGION==='fr'?'none':''; buildRates(); renderKonum(); recalc(); renderGenel(); }
 
 // bölge düğmeleri
 document.querySelectorAll('.region button').forEach(b=>b.onclick=()=>{
@@ -379,6 +384,7 @@ document.querySelectorAll('.region button').forEach(b=>b.onclick=()=>{
 // ---- CANLI: Fiyatlandırma panosu tablolarından oku ----
 const dk=iso=>{ if(!iso) return "—"; const s=String(iso); return s.slice(8,10)+"."+s.slice(5,7)+"."+s.slice(2,4); };
 async function loadCanli(){
+  try{ const k=await sb.from("kur_son").select("oran").eq("para_birimi","GBP").maybeSingle(); if(k&&k.data&&+k.data.oran>0) KURG=+k.data.oran; }catch(e){} /* SOUM-261229-UK-MONT */
   const [pp,ms,ah,tt]=await Promise.all([
     sb.from("fiyat_parametre").select("*").order("sira"),
     sb.from("fiyat_musteri_sinif").select("*"),
