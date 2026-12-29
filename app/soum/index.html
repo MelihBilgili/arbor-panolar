@@ -3514,6 +3514,8 @@ function claudeSayimYukle(R,yd){ try{ if(!Array.isArray(R)||!R.length) return fa
   document.querySelectorAll("[data-sykutu]").forEach(k=>{ try{ sayimKur(k); }catch(_e){} });
   if(S.poz&&S.poz.length){ try{ syEkUygula(); sayimPoz(); pozCiz(); hesapla(); }catch(_e){} } return true; }catch(e){ return false; } }
 /* SOUM-261215-SAGTIK: tk script'inin Sayım hücresi düzeltmesi / satır ekle-çıkar için (S arbmain kapsamında) */
+/* SOUM-261229-REV-SAYIM (29.12.2026, Melih): «Revizyon İstendi» ile kendiliğinden açılan revize kaydında (otoRev) Claude'un revizyon hususlarını işlediği sayım (revizyon=true) önceki teklifin sayımının yerine geçer; onay/düzeltme aynı */
+function claudeSayimRev(x){ try{ if(!x||!x.revizyon||x.durum!=="bekliyor"||S.__syRev===x.id||kayitKilitli()) return false; const k=S.kaynak; if(!k||!k.J||!k.J.otoRev) return false; const A=JSON.parse(x.deger||"[]"); if(!Array.isArray(A)||!A.some(r=>r&&!r.opsiyon)) return false; S.__syRev=x.id; claudeSayimKoy(A); return true; }catch(e){ console.warn("claudeSayimRev",e); return false; } }
 function claudeSayimSayi(){ return (S.sayim||[]).filter(sayimDolu).length; }
 function claudeSayimSatir(i){ const r=Object.assign({},(S.sayim||[])[i]||{}); delete r.dxp; r.yer=syYer(r); SYTIK.concat("pjmotor").forEach(k=>{ r[k]=syDeg(r,k); }); delete r.oda; delete r.sde; delete r.cuisine; delete r.topal; delete r.ayri; delete r.birles; return r; }
 function claudeSayimYenile(){ SYC=null; document.querySelectorAll("[data-sykutu]").forEach(k=>{ try{ sayimKur(k); }catch(_e){} }); if(S.poz&&S.poz.length){ try{ syEkUygula(); sayimPoz(); pozCiz(); hesapla(); }catch(_e){} } }
@@ -4763,7 +4765,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
   function alanAd(el){ return el?(el.getAttribute("data-kf")||el.id||""):""; }
   async function yukle(){ var c=sb(), y=yd(); if(!c||!y){ R={}; ID={}; P=[]; HO={}; YD=y; boya(); pozCiz(); return; } YUK=true;
     try{ var r=await c.rpc("tk_teklif_deger_liste",{p_yd:+y}); R={}; ID={}; P=[]; (r.data||[]).forEach(function(x){ ID[x.id]=x; if(!x.poz) R[x.alan]=x; else P.push(x); }); }catch(e){ R={}; ID={}; P=[]; } HO={}; try{ var ho=await c.rpc("tk_hucre_onay_liste",{p_yd:+y}); (Array.isArray(ho.data)?ho.data:[]).forEach(function(x){ HO[x.alan+"|"+(x.poz||"")]=x; }); }catch(e){} YD=y; YUK=false;
-    if(R.sayim&&typeof claudeSayimYukle==="function"){ try{ claudeSayimYukle(JSON.parse(R.sayim.deger||"[]"),y); }catch(_e){} } /* SOUM-261215-CLAUDE-SAYIM */
+    if(R.sayim&&typeof claudeSayimYukle==="function"){ try{ claudeSayimRev(R.sayim); claudeSayimYukle(JSON.parse(R.sayim.deger||"[]"),y); }catch(_e){} } /* SOUM-261215-CLAUDE-SAYIM */
     boya(); pozCiz(); syBar(); try{ pgCiz(); }catch(_e){} TO.yukle(); }
   function kilit(el,ac){ if(!el) return; if(el.tagName==="SELECT"){ el.disabled=!ac; } else { el.readOnly=!ac; } el.style.background=ac?"":"#f4f7fa"; var w=el.closest&&el.closest("[data-vy]"), n=w&&w.querySelector("[data-vyn]"); if(n){ n.readOnly=!ac; n.style.background=ac?"":"#f4f7fa"; } }
   function boya(){ try{ syBar(); }catch(_e){} document.querySelectorAll(".tbd").forEach(function(g){ var el=alanEl(g), a=alanAd(el), x=R[a], b=g.querySelectorAll("button");
