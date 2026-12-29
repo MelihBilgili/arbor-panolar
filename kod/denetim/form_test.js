@@ -23,6 +23,7 @@ try{
   r=yf([yr(332,1240,"1170"),yr(352,"1240",1170),yr(9,1240,1240),yr(10,"",1170)]); if(r.length!==1||r[0].poz!=="332, 352") H.push("pgd: yükseklik farkı tip başına tek satır uyarılmıyor (Orly 2,5 F-04)");
   if(yf([yr(332,1240,1170)],{"F-04|1240|1170":{}}).length) H.push("pgd: «Doğru» denen yükseklik farkı yeniden çıkıyor");
   if(yf([yr(332,1300,1170)],{"F-04|1240|1170":{}}).length!==1) H.push("pgd: ölçü değişince yükseklik farkı yeniden çıkmıyor");
+  global.window=globalThis; require("../../app/cam_kural.js"); [["4 / 16 Ar-We / 4 Low-e",760,2160,5],["4 / 16 Ar-We / 4 Low-e",990,1240,0],["44.2 / 16 / 44.2",2400,3000,66],["66.2 / 16 / 66.2",2400,3000,0],["6 / 16 / 6",2300,3000,0],["6 / 16 / 6",2400,3000,66],["6 / 8 / 6",1000,2600,12]].forEach(([a,w,h2,b])=>{ const x=camBoyut(a,w,h2); if(b?!x||!new RegExp("\\b"+b+"\\b").test(x.ger):x) H.push("cam-kalınlaştırma: "+a+" "+w+"×"+h2+" yanlış değerlendiriliyor (CAM-KALINLASTIRMA)"); });
   if(/style="[^"]*max-height[^"]*;columns:\d/.test(t)) H.push("gizli-poz: max-height + columns kutusu fazla satırı sağa taşırıp gizler (SOUM-261229-AYK-POZ); grid kullanınız");
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }
