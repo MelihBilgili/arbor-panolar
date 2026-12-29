@@ -1,6 +1,7 @@
 // sayim-saydir (24.12.2026, Melih «a»: istek gönderilir gönderilmez başlasın — SOUM-261224-SAYDIR-HEMEN): Teklif Hazırlama › Sayım › «Yeniden saydır» isteğini hemen işler.
 // Çağıran: tk_sayim_istek AFTER INSERT tetikleyicisi (x-key = sistem_anahtar 'sayim_saydir'). POST {id, dene?}. dene:true → yazmaz, sonucu net._http_response'a döner.
 // Sonuç deger'e YAZILMAZ: tk_proje_deger.oneri (kullanıcı «incele ve uygula» der). Çizimden sayım / okunamayan dosya / süre aşımı → istek 'bekliyor' kalır, devir=<neden>;
+// IKINCI-OKUMA (29.12.2026, Melih «a»): istek aynı anda iki kez, birbirinden habersiz işlenir; fark varsa oneri_not ve cevap'ta yazılır. Veritabanı (trg_tk_sayim_ikinci) ikinci okuma satırı olmayan sonucu «hazir» yaptırmaz.
 // saatlik görev (arbor-teklif-deger-hazirla :23, hafta içi 08–18) bitirir. Kurallar: claude/teklif_deger_talimat.md A1e + A3 Sayım ile birlikte değişir.
 const URL_ = Deno.env.get("SUPABASE_URL")!, SRK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, AK = Deno.env.get("ANTHROPIC_API_KEY") || "";
 const MODEL = "claude-sonnet-5-6", SURE = 330_000, EN_COK_DOSYA = 5, MB = 1048576;
@@ -81,8 +82,46 @@ Kurallar:
 - Var/yok sütunlarında var = «x», yok = boş. Ondalık virgüllü yazılır.
 Sütunlar: ${Object.entries(SUT).map(([k, v]) => `${k} (${v})`).join(" · ")}`;
 
+/* IKINCI-OKUMA: iki bağımsız sonucun farkı; serbest metin sütunları (not, aksesuar, birleşik poz) karşılaştırılmaz */
+const FSUT = Object.keys(SUT).filter((k) => !["pnot", "pjaks", "parca", "opsiyon"].includes(k));
+const nrm = (v: unknown) => metin(v).toLocaleLowerCase("tr").replace(/\s+/g, " ").replace(/\./g, ",");
+export function farkBul(A0: Satir[], B0: Satir[]): string[] {
+  const A = A0.filter((r) => !r.opsiyon), B = B0.filter((r) => !r.opsiyon), ad = (k: string) => SUT[k].split(/[:—]/)[0].trim(), O: string[] = [];
+  const yaz = (M: Map<string, string[]>) => [...M].map(([k, P]) => `${k} (${P.length > 3 ? P.length + " satır" : [...new Set(P)].join(", ")})`);
+  const sira = () => { const M = new Map<string, string[]>(); A.forEach((r, i) => FSUT.forEach((k) => { if (nrm(r[k]) !== nrm(B[i][k])) { const z = `${ad(k)}: ${r[k] || "boş"} ↔ ${B[i][k] || "boş"}`; M.set(z, [...(M.get(z) || []), r.poz || String(i + 1)]); } })); return yaz(M); };
+  const grup = () => { const G = (L: Satir[]) => { const M = new Map<string, Satir[]>(); for (const r of L) { const k = ["poz", "cephe", "bina", "kat", "oda"].map((x) => nrm(r[x])).join("|"); M.set(k, [...(M.get(k) || []), r]); } return M; }, X = G(A), Y = G(B), M = new Map<string, string[]>();
+    const oz = (L: Satir[], k: string) => { const S = new Map<string, number>(); for (const r of L) { const v = nrm(r[k]) || "boş"; S.set(v, (S.get(v) || 0) + (+String(r.adet || "0").replace(",", ".") || 0)); } return [...S].sort().map(([v, n]) => S.size > 1 ? `${v}×${n}` : v).join(" / "); };
+    const ek = (z: string, p: string) => M.set(z, [...(M.get(z) || []), p]);
+    for (const k of new Set([...X.keys(), ...Y.keys()])) { const x = X.get(k), y = Y.get(k), p = (x || y)![0].poz || "?"; if (!x || !y) { ek(x ? "ikinci okumada yok" : "yalnız ikinci okumada var", p); continue; }
+      const nx = adetT(x), ny = adetT(y); if (nx !== ny) ek(`Adet: ${nx} ↔ ${ny}`, p);
+      for (const c of FSUT) if (!["poz", "cephe", "bina", "kat", "oda", "adet"].includes(c)) { const u = oz(x, c), v = oz(y, c); if (u !== v && nx === ny) ek(`${ad(c)}: ${u} ↔ ${v}`, p); } }
+    return yaz(M); };
+  const g = grup(); if (A.length !== B.length) O.push(...g); else { const q = sira(); O.push(...(q.length <= g.length ? q : g)); } return O;
+}
+type Okuma = { tur: "sonuc"; N: Satir[]; girdi: any } | { tur: "birak" | "yapilamaz"; neden: string };
+async function oku(soru: string, T: Satir[], F: any[], ac: (d: any) => Promise<any[]>, son: number, kul: any, dur: AbortSignal): Promise<Okuma> {
+  const birak = (neden: string): Okuma => ({ tur: "birak", neden }); let dosya = 0;
+  const M: any[] = [{ role: "user", content: [{ type: "text", text: soru, cache_control: { type: "ephemeral" } }] }];
+  for (let t = 0; t < 12; t++) {
+    const sure = son - Date.now(); if (sure < 15_000) return birak("Süre yetmedi"); if (dur.aborted) return birak("durduruldu");
+    const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.any([dur, AbortSignal.timeout(sure)]), headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, max_tokens: 24000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: SISTEM, tools: ARAC, messages: M }) });
+    const o = await r.json(); if (!r.ok) return birak("API: " + JSON.stringify(o?.error || o).slice(0, 250));
+    kul.tur++; kul.girdi += (o.usage?.input_tokens || 0) + (o.usage?.cache_creation_input_tokens || 0); kul.onbellek += o.usage?.cache_read_input_tokens || 0; kul.cikti += o.usage?.output_tokens || 0;
+    const C = (o.content || []).filter((c: any) => c.type === "tool_use"); if (o.stop_reason === "max_tokens") return birak("Yanıt çok uzun"); if (!C.length) { M.push({ role: "assistant", content: o.content }, { role: "user", content: "Bir araç çağır: sonuc, dosya_oku, goreve_birak ya da yapilamaz." }); continue; }
+    M.push({ role: "assistant", content: o.content }); const Y: any[] = [];
+    for (const c of C) { const cev = (content: any, h = false) => Y.push({ type: "tool_result", tool_use_id: c.id, content, ...(h ? { is_error: true } : {}) });
+      if (c.name === "goreve_birak") return birak(String(c.input.neden || "Ayrıntılı sayım gerekiyor"));
+      if (c.name === "yapilamaz") return { tur: "yapilamaz", neden: String(c.input.neden) };
+      if (c.name === "dosya_oku") { const d = F.find((x) => +x.id === +c.input.id); if (!d) { cev("Bu id listede yok.", true); continue; } if (dosya >= EN_COK_DOSYA) { cev("Dosya sınırı doldu; goreve_birak.", true); continue; } dosya++; kul.dosya++; try { cev(await ac(d)); } catch (e) { cev("Açılamadı: " + String((e as Error).message || e).slice(0, 200), true); } continue; }
+      if (c.name === "sonuc") { let N: Satir[]; try { N = uygula(T, c.input.islemler); } catch (e) { cev("Uygulanamadı: " + String((e as Error).message || e) + ". Düzeltip yeniden gönder.", true); continue; }
+        if (JSON.stringify(N) === JSON.stringify(T)) { cev("Tabloda hiçbir şey değişmedi. İstek zaten karşılanmışsa yapilamaz ile bunu yaz.", true); continue; }
+        return { tur: "sonuc", N, girdi: c.input }; } }
+    M.push({ role: "user", content: Y });
+  }
+  return birak("Sonuca ulaşılamadı");
+}
 async function isle(I: any, dene: boolean) {
-  const bas = Date.now(), son = bas + SURE, kul = { girdi: 0, onbellek: 0, cikti: 0, tur: 0, dosya: 0 };
+  const bas = Date.now(), son = bas + SURE, kul: any = { girdi: 0, onbellek: 0, cikti: 0, tur: 0, dosya: 0 };
   const birak = async (neden: string) => { if (!dene) await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { devir: neden.slice(0, 500), kullanim: kul }); return { devir: neden, kul }; };
   try {
     if (!AK) return await birak("API anahtarı yok");
@@ -93,29 +132,23 @@ async function isle(I: any, dene: boolean) {
     const F: any[] = (await db(`tk_musteri_dosya?satir_id=in.(${ids.join(",")})&order=satir_id.desc,id&limit=400&select=id,satir_id,dosya_adi,sinif,boyut,od_yol,od_durum,dosya_yolu,metin`)).filter((d: any) => !/^(teklif|imza_gorsel)$/.test(d.sinif || ""));
     const K = await db(`tk_kural?durum=eq.onayli&kapsam=in.(sayim,seri,veri,panjur,agac)&select=id,kapsam,kural`), sut = Object.keys(SUT).filter((k) => T.some((r) => r[k]));
     const soru = `Kullanıcının isteği:\n<istek>\n${I.istek}\n</istek>\n\nŞimdiki sayım (${T.length} satır, ${adetT(T)} adet; ilk sütun satır numarası; burada görünmeyen sütunlar bütün satırlarda boş):\n<sayim>\n${["no", ...sut].join("\t")}\n${T.map((r, i) => [i + 1, ...sut.map((k) => (r[k] || "").replace(/[\t\n]/g, " "))].join("\t")).join("\n")}\n</sayim>\nŞimdiki sayımın kaynağı: ${D.dosya || "—"}${D.sayfa ? ", sayfa " + D.sayfa : ""}\n\nProje dosyaları (id · satır · sınıf · MB · ad):\n${F.map((d) => `${d.id} · #${d.satir_id} · ${d.sinif || ""} · ${((d.boyut || 0) / MB).toFixed(1)} · ${d.dosya_adi}`).join("\n") || "(yok)"}\n\nOnaylı kurallar:\n${K.map((k: any) => `#${k.id} [${k.kapsam}] ${k.kural}`).join("\n")}`;
-    const M: any[] = [{ role: "user", content: [{ type: "text", text: soru, cache_control: { type: "ephemeral" } }] }], kalan = { b: 18 * MB };
-    for (let t = 0; t < 12; t++) {
-      const sure = son - Date.now(); if (sure < 15_000) return await birak("Süre yetmedi");
-      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: AbortSignal.timeout(sure), headers: { "x-api-key": AK, "anthropic-version": "2023-06-01", "content-type": "application/json" }, body: JSON.stringify({ model: MODEL, max_tokens: 24000, thinking: { type: "adaptive" }, output_config: { effort: "medium" }, system: SISTEM, tools: ARAC, messages: M }) });
-      const o = await r.json(); if (!r.ok) return await birak("API: " + JSON.stringify(o?.error || o).slice(0, 250));
-      kul.tur++; kul.girdi += (o.usage?.input_tokens || 0) + (o.usage?.cache_creation_input_tokens || 0); kul.onbellek += o.usage?.cache_read_input_tokens || 0; kul.cikti += o.usage?.output_tokens || 0;
-      const C = (o.content || []).filter((c: any) => c.type === "tool_use"); if (o.stop_reason === "max_tokens") return await birak("Yanıt çok uzun"); if (!C.length) { M.push({ role: "assistant", content: o.content }, { role: "user", content: "Bir araç çağır: sonuc, dosya_oku, goreve_birak ya da yapilamaz." }); continue; }
-      M.push({ role: "assistant", content: o.content }); const Y: any[] = [];
-      for (const c of C) { const cev = (content: any, h = false) => Y.push({ type: "tool_result", tool_use_id: c.id, content, ...(h ? { is_error: true } : {}) });
-        if (c.name === "goreve_birak") return await birak(String(c.input.neden || "Ayrıntılı sayım gerekiyor"));
-        if (c.name === "yapilamaz") { if (!dene) await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { durum: "yapilamadi", cevap: String(c.input.neden).slice(0, 600), bitti_at: new Date().toISOString(), kullanim: kul }); return { yapilamadi: c.input.neden, kul }; }
-        if (c.name === "dosya_oku") { const d = F.find((x) => +x.id === +c.input.id); if (!d) { cev("Bu id listede yok.", true); continue; } if (kul.dosya >= EN_COK_DOSYA) { cev("Dosya sınırı doldu; goreve_birak.", true); continue; } kul.dosya++; try { cev(await dosyaAc(d, kalan, Math.min(son - 60_000, Date.now() + 75_000))); } catch (e) { cev("Açılamadı: " + String((e as Error).message || e).slice(0, 200), true); } continue; }
-        if (c.name === "sonuc") { let N: Satir[]; try { N = uygula(T, c.input.islemler); } catch (e) { cev("Uygulanamadı: " + String((e as Error).message || e) + ". Düzeltip yeniden gönder.", true); continue; }
-          if (JSON.stringify(N) === JSON.stringify(T)) { cev("Tabloda hiçbir şey değişmedi. İstek zaten karşılanmışsa yapilamaz ile bunu yaz.", true); continue; }
-          const a0 = adetT(T), a1 = adetT(N), cevap = `${String(c.input.cevap || "").trim()} (${T.length} → ${N.length} satır, ${a0 === a1 ? `${a1} adet aynı` : `${a0} → ${a1} adet`}).${c.input.uyari ? " Kontrol ediniz: " + String(c.input.uyari).trim() : ""}${eskiOneri ? " Uygulanmamış önceki öneri de bu sayımın içindedir." : ""}`.slice(0, 900);
-          if (dene) return { cevap, kaynak: c.input.kaynak, islemler: c.input.islemler, ornek: N.slice(0, 2), kul, sn: Math.round((Date.now() - bas) / 1000) };
-          /* çift işleme karşı: istek hâlâ bekliyorsa kapat, sonra öneriyi yaz */
-          const ok = await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { kullanim: kul }); if (!ok?.length) return { atlandi: true };
-          await yama(`tk_proje_deger?id=eq.${D.id}`, { oneri: JSON.stringify(N), oneri_not: `İstek: ${I.istek.slice(0, 200)}\nKaynak: ${String(c.input.kaynak || "").slice(0, 300)}\n${cevap}` });
-          await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { durum: "hazir", cevap, bitti_at: new Date().toISOString() }); return { cevap, kul }; } }
-      M.push({ role: "user", content: Y });
-    }
-    return await birak("Sonuca ulaşılamadı");
+    /* aynı dosya iki okumada bir kez indirilir */
+    const kalan = { b: 18 * MB }, AC = new Map<number, Promise<any[]>>(), ac = (d: any) => { let p = AC.get(+d.id); if (!p) { p = dosyaAc(d, kalan, Math.min(son - 60_000, Date.now() + 75_000)); AC.set(+d.id, p); } return p; };
+    const dur = new AbortController(), kul2: any = { girdi: 0, onbellek: 0, cikti: 0, tur: 0, dosya: 0 };
+    const iki = oku(soru, T, F, ac, son, kul2, dur.signal).catch((e): Okuma => ({ tur: "birak", neden: String((e as Error).message || e).slice(0, 150) }));
+    let R: Okuma; try { R = await oku(soru, T, F, ac, son, kul, new AbortController().signal); } catch (e) { dur.abort(); throw e; }
+    if (R.tur !== "sonuc") dur.abort();
+    if (R.tur === "birak") return await birak(R.neden);
+    if (R.tur === "yapilamaz") { if (!dene) await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { durum: "yapilamadi", cevap: R.neden.slice(0, 600), bitti_at: new Date().toISOString(), kullanim: kul }); return { yapilamadi: R.neden, kul }; }
+    const Z = await iki; kul.ikinci = kul2;
+    const FK = Z.tur === "sonuc" ? farkBul(R.N, Z.N) : [], ikinci = Z.tur !== "sonuc" ? `İkinci okuma: yapılamadı (${Z.neden.slice(0, 160)}). Sonucu kendiniz kontrol ediniz.` : FK.length ? `İkinci okuma: ${FK.length} fark (bu öneri ↔ ikinci okuma): ${FK.slice(0, 8).join("; ")}${FK.length > 8 ? `; ve ${FK.length - 8} fark daha` : ""}.` : "İkinci okuma: aynı sonuç.";
+    kul.ikinci_fark = Z.tur === "sonuc" ? FK.length : null;
+    const N = R.N, g1 = R.girdi, a0 = adetT(T), a1 = adetT(N), ozet = `${String(g1.cevap || "").trim()} (${T.length} → ${N.length} satır, ${a0 === a1 ? `${a1} adet aynı` : `${a0} → ${a1} adet`}).${g1.uyari ? " Kontrol ediniz: " + String(g1.uyari).trim() : ""}${eskiOneri ? " Uygulanmamış önceki öneri de bu sayımın içindedir." : ""}`.slice(0, 900), cevap = `${ozet} ${ikinci}`.slice(0, 1900);
+    if (dene) return { cevap, kaynak: g1.kaynak, islemler: g1.islemler, ornek: N.slice(0, 2), fark: FK, kul, sn: Math.round((Date.now() - bas) / 1000) };
+    /* çift işleme karşı: istek hâlâ bekliyorsa kapat, sonra öneriyi yaz */
+    const ok = await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { kullanim: kul }); if (!ok?.length) return { atlandi: true };
+    await yama(`tk_proje_deger?id=eq.${D.id}`, { oneri: JSON.stringify(N), oneri_not: `İstek: ${I.istek.slice(0, 200)}\nKaynak: ${String(g1.kaynak || "").slice(0, 300)}\n${ozet}\n${ikinci}` });
+    await yama(`tk_sayim_istek?id=eq.${I.id}&durum=eq.bekliyor`, { durum: "hazir", cevap, bitti_at: new Date().toISOString() }); return { cevap, kul };
   } catch (e) { console.error("sayim-saydir", e); return await birak("Hata: " + String((e as Error).message || e).slice(0, 250)).catch(() => ({ hata: String(e) })); }
 }
 Deno.serve(async (req) => {

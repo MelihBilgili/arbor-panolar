@@ -5,6 +5,8 @@
 //        kontrol (yd, teklif_id, html, taslak_id?; gönderilecek metinle değerlendirme → yazisma_teklif_degerlendirme)
 //        aykirilik (yd, teklif, mevcut; Teklif Hazırlama formundaki hâliyle müşteri talebi ↔ teklif aykırılıkları) — SOUM-261223-AYKIRI
 //        aykirilik_cevir (madde; düzeltilen aykırılık notunun eksik dilleri)
+//        ikinci_durum (id; ikinci okuma bitti mi) · ikinci_taslak (sistem) · ikinci_dene (sistem; yazmadan dener)
+// IKINCI-OKUMA (29.12.2026, Melih «a»): her değerlendirmeyi ve mail metnini, ilk okumanın sonucunu görmeyen ikinci bir okuma denetler; fark kullanıcıya gösterilir, «Anladım» ikinci okuma bitmeden kaydedilmez.
 //        anladim (id, kisi; kullanıcı okudu → musteri-yazisma gonder bunu şart koşar)
 // Kaynaklar: projenin bütün revizyon satırları — tk_yazisma mailleri, tk_musteri_dosya metin/özet, tk_musteri_gereksinim,
 // tk_proje_deger (alıntılı), tk_revizyon_not, YD notları; teklif = soum_teklif PDF metni (soum-teklif kovası).
@@ -110,6 +112,60 @@ function birlestir(L: any[], G: any[], Y: any[]) { const M = new Map<number, any
   for (const g of G || []) { const m = M.get(+g.no); if (m) Object.assign(m, { durum: g.durum || m.durum, nasil: g.nasil || m.nasil, aciklama: g.aciklama || m.aciklama }); }
   let n = Math.max(0, ...[...M.keys()]); for (const y of Y || []) M.set(++n, { ...y, no: n }); return [...M.values()]; }
 const KISA = "Her açıklama en çok 25 kelime, alıntı en çok 150 karakter olsun.";
+/* IKINCI-OKUMA: maddeler durumları silinerek verilir; ayrıca mail metnindeki sayı/tarih/şart teklif ve kaynaklarla karşılaştırılır */
+async function ikinciOku(K: any, html: string, L: any[], YM = "") {
+  const at = () => new Date().toISOString();
+  try {
+    const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Bağımsız denetçisin; önceki değerlendirmeyi görmüyorsun.
+1) «durumlar»: MADDELER'deki her müşteri isteği/sorusu bu TEKLİF + MAİL METNİ ile karşılanıyor mu? Teklif metninde ilgili satırı bulup karar ver.
+2) «mail_hata»: mail metnindeki her sayı, ölçü, adet, performans değeri, seri, cam, ağaç, tarih, süre, tutar ve taahhüdü teklif metni ve kaynaklarla karşılaştır; yalnız gerçekten çelişen ya da hiçbir kaynakta dayanağı olmayanları yaz. Üslup, imza, ek adı ve [[CEVAP GEREKLİ …]] yer tutucusu yazılmaz. Yoksa [].
+${KURAL}
+Yalnız şu JSON'u döndür: {"durumlar":[{"no":1,"durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","aciklama":"<Türkçe ≤20 kelime>"}],"mail_hata":[{"ifade":"<maildeki ifade aynen, ≤120 karakter>","sorun":"<Türkçe ≤30 kelime: teklifte/kaynakta doğrusu ne>"}]}
+
+## MADDELER
+${JSON.stringify((L || []).map((m: any) => ({ no: m.no, tur: m.tur, konu: m.konu, istek: m.istek, kaynak: m.kaynak, alinti: m.alinti })))}
+
+## GÖNDERİLECEK MAİL METNİ
+${kes(duz(html), 20000)}${YM}
+
+${kes(K.metin, 60000)}
+
+${K.teklifMetin}`;
+    const o = await claude(p, 12000), D = Array.isArray(o.durumlar) ? o.durumlar : [];
+    if ((L || []).length && !D.length) throw new Error("durum listesi boş");
+    return { durum: "tamam", durumlar: D, mail: (Array.isArray(o.mail_hata) ? o.mail_hata : []).filter((x: any) => x && x.ifade && x.sorun).slice(0, 20), at: at() };
+  } catch (e) { return { durum: "yapilamadi", neden: String((e as any)?.message || e).slice(0, 200), at: at() }; }
+}
+/* yalnız «karşılandı» ↔ «karşılanmadı/kısmen/belirsiz» ayrılığı farktır; farkta eksik diyen okuma esas alınır */
+export function ikinciBirlestir(sonuc: any, z: any) {
+  if (z.durum !== "tamam") return { ...sonuc, ikinci: z };
+  const D = new Map((z.durumlar || []).map((d: any) => [+d.no, d])); let fark = 0, okunan = 0;
+  const maddeler = (sonuc.maddeler || []).map((m: any) => { const d: any = D.get(+m.no); if (!d || !d.durum) return m; okunan++; if ((d.durum === "karsilandi") === (m.durum === "karsilandi")) return m; fark++;
+    const okuma = [{ durum: m.durum, aciklama: m.aciklama || "" }, { durum: d.durum, aciklama: d.aciklama || "" }]; return m.durum === "karsilandi" ? { ...m, durum: d.durum, aciklama: d.aciklama || m.aciklama, okuma } : { ...m, okuma }; });
+  return { ...sonuc, maddeler, ikinci: { durum: "tamam", fark, okunan, toplam: maddeler.length, mail: z.mail || [], at: z.at } };
+}
+const SURUYOR = () => ({ durum: "suruyor", at: new Date().toISOString() });
+const bekler = (z: any) => z?.durum === "suruyor" && Date.now() - +new Date(z.at) < 240_000;
+async function ikinciTaslak(id: number, dene = false) {
+  const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts?.degerlendirme || !ts.oneri_html) return { atla: true };
+  const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id), z = await ikinciOku(K, `<div>${ts.oneri_html}</div>`, ts.degerlendirme.maddeler || []);
+  if (dene) { const b = ikinciBirlestir(ts.degerlendirme, z); return { ikinci: (b as any).ikinci, farklar: (b.maddeler || []).filter((m: any) => m.okuma).map((m: any) => ({ konu: m.konu, okuma: m.okuma })) }; }
+  await db(`yazisma_taslak?id=eq.${id}&degerlendirme_hash=eq.${ts.degerlendirme_hash}&durum=eq.bekliyor`, { method: "PATCH", body: JSON.stringify({ degerlendirme: ikinciBirlestir(ts.degerlendirme, z) }) });
+  return { ok: true };
+}
+async function ikinciKayit(id: number, yd: number, tid: number, html: string, YM: string) {
+  const r0 = (await db(`yazisma_teklif_degerlendirme?id=eq.${id}&select=sonuc`))?.[0], z = await kaynaklar(yd, tid).then((K) => ikinciOku(K, html, r0?.sonuc?.maddeler || [], YM)).catch((e) => ({ durum: "yapilamadi", neden: String(e).slice(0, 200), at: new Date().toISOString() }));
+  const r = (await db(`yazisma_teklif_degerlendirme?id=eq.${id}&select=sonuc,anladim_at`))?.[0]; if (!r || r.anladim_at) return;
+  const sonuc = ikinciBirlestir(r.sonuc, z); await db(`yazisma_teklif_degerlendirme?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ sonuc, eksik: sayim(sonuc.maddeler) }) });
+}
+/* süren ikinci okumayı bekler; süresi geçmişse «yapılamadı» yazar */
+async function ikinciBekle(id: number, ms: number) {
+  const son = Date.now() + ms;
+  for (;;) { const r = (await db(`yazisma_teklif_degerlendirme?id=eq.${id}&select=id,sonuc,eksik`))?.[0]; if (!r) throw new Error("değerlendirme bulunamadı");
+    const z = r.sonuc?.ikinci; if (z && z.durum !== "suruyor") return r;
+    if (!bekler(z)) { r.sonuc = { ...r.sonuc, ikinci: { durum: "yapilamadi", neden: z ? "süre yetmedi" : "başlamadı", at: new Date().toISOString() } }; await db(`yazisma_teklif_degerlendirme?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ sonuc: r.sonuc }) }); return r; }
+    if (Date.now() > son) return { ...r, suruyor: true }; await new Promise((c) => setTimeout(c, 4000)); }
+}
 // HAZIRLA iki adımda (edge süre sınırı ~140 sn): 1) değerlendirme (teklife göre) 2) cevaplı mail + mailin karşıladığı maddeler
 async function hazirla(id: number) {
   const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts || ts.durum !== "bekliyor") return { atla: true };
@@ -170,8 +226,10 @@ ${kes(K.metin, 60000)}
 ${K.teklifMetin}`;
     const o = await claude(p, 12000);
     const html = fiyatDenetle(String(o.mail_html || ""), K.pdfVar ? K.teklifMetin : "", K.toplam.map((x) => x.tutar));
-    const sonuc = { ...ts.degerlendirme, maddeler: birlestir(L, o.guncel, []), ozet: String(o.ozet || ts.degerlendirme.ozet || ""), at: new Date().toISOString(), asama: "teklif+mail" };
+    const sonuc = { ...ts.degerlendirme, maddeler: birlestir(L, o.guncel, []), ozet: String(o.ozet || ts.degerlendirme.ozet || ""), at: new Date().toISOString(), asama: "teklif+mail", ikinci: SURUYOR() };
     await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ oneri_html: html, oneri_konu: o.konu || null, dil: ts.dil || dil, degerlendirme: sonuc, degerlendirme_hash: await hash(`<div>${html}</div>`), deg_durum: "hazir", deg_hata: null, deg_at: new Date().toISOString() }) });
+    const key = (await db(`sistem_anahtar?ad=eq.yazisma&select=deger`))?.[0]?.deger; /* IKINCI-OKUMA: kendi süre sınırıyla ayrı çağrı */
+    await fetch(`${URL}/functions/v1/teklif-degerlendir`, { method: "POST", headers: { "Content-Type": "application/json", "x-key": key }, body: JSON.stringify({ islem: "ikinci_taslak", taslak_id: id }) }).catch(() => {});
     return { ok: true };
   } catch (e) {
     await db(`yazisma_taslak?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ deg_durum: "hata", deg_hata: "mail: " + String(e).slice(0, 490) }) }).catch(() => {});
@@ -202,7 +260,7 @@ ${JSON.stringify(L)}
 ${metin}`;
   const o = await claude(p, 4000), G = (Array.isArray(o.guncel) ? o.guncel : []).filter((g: any) => !hedef || +g.no === no);
   const deg = new Set(G.map((g: any) => +g.no)); if (hedef) deg.add(no);
-  const maddeler = birlestir(L, G, []).map((m: any) => deg.has(+m.no) ? { ...m, yanit: metin } : m);
+  const maddeler = birlestir(L, G, []).map((m: any) => deg.has(+m.no) ? { ...m, yanit: metin, okuma: undefined } : m);
   const sonuc = { ...r.sonuc, maddeler, ozet: String(o.ozet || r.sonuc?.ozet || ""), yanitlar: (r.sonuc?.yanitlar || []).concat([{ no, konu: hedef?.konu || null, metin, kisi: String(b.kisi || "") || null, email: kim, at: new Date().toISOString() }]) }, eksik = sayim(maddeler);
   await db(`yazisma_teklif_degerlendirme?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ sonuc, eksik }) });
   return { ok: true, id, sonuc, eksik };
@@ -211,7 +269,9 @@ async function kontrol(b: any, kim: string) {
   const yd = +b.yd, tid = +b.teklif_id, html = String(b.html || ""); if (!yd || !tid || !html) throw new Error("yd/teklif/html eksik");
   const h = await hash(html);
   const eski = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&kullanildi_at=is.null&order=id.desc&limit=1&select=id,sonuc,eksik`))?.[0];
-  if (eski) return { id: eski.id, sonuc: eski.sonuc, eksik: eski.eksik, hash: h, yeni: false };
+  const arka = (id: number, YM: string) => { /* @ts-ignore */ EdgeRuntime.waitUntil(ikinciKayit(id, yd, tid, html, YM).catch((e) => console.error("ikinci", e))); };
+  if (eski) { const z = eski.sonuc?.ikinci; if (!z || (z.durum !== "tamam" && !bekler(z))) { eski.sonuc = { ...eski.sonuc, ikinci: SURUYOR() }; await db(`yazisma_teklif_degerlendirme?id=eq.${eski.id}`, { method: "PATCH", body: JSON.stringify({ sonuc: eski.sonuc }) }); arka(eski.id, ""); }
+    return { id: eski.id, sonuc: eski.sonuc, eksik: eski.eksik, hash: h, yeni: false }; }
   const ts = b.taslak_id ? (await db(`yazisma_taslak?id=eq.${+b.taslak_id}&select=id,soum_teklif_id,degerlendirme,degerlendirme_hash`))?.[0] : null;
   const YL = await yanitlarAl(yd, tid), YM = YL.length ? `\n\n## KULLANICI YANITLARI (önceki değerlendirmeye)\n${YANIT_KURAL}\n${kes(JSON.stringify(YL.map((y: any) => ({ konu: y.konu, yanit: y.metin }))), 8000)}` : "";
   let sonuc: any;
@@ -235,8 +295,8 @@ ${MT}
 ${kes(K.metin, 60000)}
 
 ${K.teklifMetin}`;
-      const o = await claude(p, 10000);
-      sonuc = { maddeler: birlestir(onceki, o.guncel, o.yeni), ozet: String(o.ozet || ""), pdf: K.pdfVar, teklif_id: tid, at: new Date().toISOString() };
+      const [o, z] = await Promise.all([claude(p, 10000), ikinciOku(K, html, onceki, YM)]);
+      sonuc = ikinciBirlestir({ maddeler: birlestir(onceki.map((m: any) => ({ ...m, okuma: undefined })), o.guncel, o.yeni), ozet: String(o.ozet || ""), pdf: K.pdfVar, teklif_id: tid, at: new Date().toISOString() }, z);
     } else {
       const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Müşterinin gereksinim ve sorularının bu teklif + bu mail metniyle karşılanma değerlendirmesini yap. Mail metninde [[CEVAP GEREKLİ ...]] yer tutucusu kalmışsa ilgili madde karsilanmadi'dır.
 ${KURAL}
@@ -254,8 +314,10 @@ ${K.teklifMetin}`;
     }
   }
   if (YL.length) sonuc = { ...sonuc, yanitlar: YL };
+  const arkada = !sonuc.ikinci || sonuc.ikinci.durum !== "tamam"; if (arkada) sonuc = { ...sonuc, ikinci: SURUYOR() };
   const eksik = sayim(sonuc.maddeler);
   const ins = (await db(`yazisma_teklif_degerlendirme`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ yd_satir_id: yd, soum_teklif_id: tid, taslak_id: ts ? ts.id : null, mail_hash: h, sonuc, eksik, kim }) }))?.[0];
+  if (arkada) arka(ins.id, YM);
   return { id: ins.id, sonuc, eksik, hash: h, yeni: true };
 }
 
@@ -320,8 +382,13 @@ Deno.serve(async (req) => {
     if (b.islem === "aykirilik_cevir") return j(await aykirilikCevir(b));
     if (b.islem === "kontrol") return j(await kontrol(b, kim));
     if (b.islem === "yanit") return j(await yanit(b, kim));
+    if (b.islem === "ikinci_taslak" || b.islem === "ikinci_dene") { if (kim !== "sistem") return j({ error: "yetkisiz" }, 401); if (b.islem === "ikinci_dene") return j(await ikinciTaslak(+b.taslak_id, true));
+      // @ts-ignore EdgeRuntime
+      EdgeRuntime.waitUntil(ikinciTaslak(+b.taslak_id).catch((e) => console.error("ikinci_taslak", e))); return j({ ok: true, basladi: true }); }
+    if (b.islem === "ikinci_durum") { const id = +b.id; if (!id) return j({ error: "id" }, 400); const r = await ikinciBekle(id, 50_000); return j({ id, sonuc: r.sonuc, eksik: r.eksik, suruyor: !!r.suruyor }); }
     if (b.islem === "anladim") {
       const id = +b.id; if (!id) return j({ error: "id" }, 400);
+      const ib = await ikinciBekle(id, 0); if (ib.suruyor) return j({ error: "İkinci okuma sürüyor; bir dakika sonra yeniden Gönder'e basınız." }, 409);
       const r = await db(`yazisma_teklif_degerlendirme?id=eq.${id}&anladim_at=is.null`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ anladim_kisi: String(b.kisi || "") || null, anladim_email: kim, anladim_at: new Date().toISOString() }) });
       return j({ ok: true, n: (r || []).length });
     }
