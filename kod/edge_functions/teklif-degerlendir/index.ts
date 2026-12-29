@@ -145,7 +145,7 @@ export function ikinciBirlestir(sonuc: any, z: any) {
   return { ...sonuc, maddeler, ikinci: { durum: "tamam", fark, okunan, toplam: maddeler.length, mail: z.mail || [], at: z.at } };
 }
 const SURUYOR = () => ({ durum: "suruyor", at: new Date().toISOString() });
-const bekler = (z: any) => z?.durum === "suruyor" && Date.now() - +new Date(z.at) < 240_000;
+const bekler = (z: any) => z?.durum === "suruyor" && Date.now() - +new Date(z.at) < 90_000;
 async function ikinciTaslak(id: number, dene = false) {
   const ts = (await db(`yazisma_taslak?id=eq.${id}&select=*`))?.[0]; if (!ts?.degerlendirme || !ts.oneri_html) return { atla: true };
   const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id), z = await ikinciOku(K, `<div>${ts.oneri_html}</div>`, ts.degerlendirme.maddeler || []);
@@ -260,7 +260,9 @@ ${JSON.stringify(L)}
 ${metin}`;
   const o = await claude(p, 4000), G = (Array.isArray(o.guncel) ? o.guncel : []).filter((g: any) => !hedef || +g.no === no);
   const deg = new Set(G.map((g: any) => +g.no)); if (hedef) deg.add(no);
-  const maddeler = birlestir(L, G, []).map((m: any) => deg.has(+m.no) ? { ...m, yanit: metin, okuma: undefined } : m);
+  /* IKINCI-ARKADA: yanıt işlenirken biten ikinci okuma kaybolmasın diye kayıt yeniden okunur */
+  const rs = (await db(`yazisma_teklif_degerlendirme?id=eq.${id}&select=sonuc`))?.[0]; if (rs?.sonuc?.maddeler) r.sonuc = rs.sonuc;
+  const maddeler = birlestir(r.sonuc?.maddeler || L, G, []).map((m: any) => deg.has(+m.no) ? { ...m, yanit: metin, okuma: undefined } : m);
   const sonuc = { ...r.sonuc, maddeler, ozet: String(o.ozet || r.sonuc?.ozet || ""), yanitlar: (r.sonuc?.yanitlar || []).concat([{ no, konu: hedef?.konu || null, metin, kisi: String(b.kisi || "") || null, email: kim, at: new Date().toISOString() }]) }, eksik = sayim(maddeler);
   await db(`yazisma_teklif_degerlendirme?id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ sonuc, eksik }) });
   return { ok: true, id, sonuc, eksik };

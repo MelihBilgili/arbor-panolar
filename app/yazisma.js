@@ -51,7 +51,7 @@
   function sariTemizle(k){ k.querySelectorAll("[style*='background']").forEach(function(e){ if(/255,\s*245,\s*157|#fff59d/i.test(e.style.background+" "+e.style.backgroundColor)){ e.style.background=""; e.style.backgroundColor=""; if(!e.getAttribute("style")) e.removeAttribute("style"); } }); }
   /* IKINCI-OKUMA (29.12.2026, Melih): değerlendirme ve mail metni birbirinden habersiz iki kez okunur; fark ve mail hatası burada gösterilir */
   function ikinciKutu(z){ if(!z) return ''; var M=z.mail||[], kir=z.durum==="yapilamadi"||z.fark||M.length;
-    if(z.durum==="suruyor") return '<div style="color:#5a6b7d;margin-bottom:6px">⏳ İkinci okuma sürüyor; Gönder\'de sonucu beklenir.</div>';
+    if(z.durum==="suruyor") return '<div style="color:#5a6b7d;margin-bottom:6px">⏳ İkinci okuma sürüyor (yaklaşık yarım dakika). Bu sırada maddeleri okuyabilirsiniz.</div>';
     return '<div style="background:'+(kir?'#fff1dc':'#e7f5ec')+';border-radius:8px;padding:6px 10px;margin-bottom:6px"><b>İkinci okuma:</b> '+(z.durum==="yapilamadi"?'yapılamadı ('+esc(z.neden||"")+'). Maddeleri ve mail metnini kendiniz kontrol ediniz.':(z.fark?z.fark+' maddede ilk okumadan farklı (aşağıda işaretli).':'maddelerde fark yok.')+(M.length?'':' Mail metninde hata bulunmadı.'))
       +(M.length?'<div style="margin-top:4px;color:#b40000"><b>Mail metninde kontrol edilecekler:</b><ul style="margin:2px 0 0 18px;padding:0">'+M.map(function(x){ return '<li>«'+esc(x.ifade)+'» – '+esc(x.sorun)+'</li>'; }).join("")+'</ul></div>':'')+'</div>'; }
   function degGoster(sonuc,o){ o=o||{}; return new Promise(function(res){ var L=((sonuc&&sonuc.maddeler)||[]).slice().sort(function(a,b){ return ((DURUM_G[a.durum]||[0,0,0,2])[3])-((DURUM_G[b.durum]||[0,0,0,2])[3]); });
@@ -69,7 +69,7 @@
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+["karsilanmadi","kismen","belirsiz","karsilandi"].map(function(k){ var d=DURUM_G[k]; return '<span style="background:'+d[2]+';color:'+d[1]+';border-radius:8px;padding:2px 8px;font-weight:700">'+d[0]+': '+(say[k]||0)+'</span>'; }).join("")+'</div>'
       +(sonuc&&sonuc.ozet?'<div style="background:#f3f6fa;border-radius:8px;padding:6px 10px;margin-bottom:6px"><b>Özet:</b> '+esc(sonuc.ozet)+'</div>':'')
       +(sonuc&&sonuc.pdf===false?'<div style="color:#b40000;margin-bottom:6px">Teklif PDF metni okunamadı; değerlendirme yalnız teklif özet bilgileriyle yapıldı.</div>':'')
-      +ikinciKutu(sonuc&&sonuc.ikinci)
+      +'<div data-ikk>'+ikinciKutu(sonuc&&sonuc.ikinci)+'</div>'
       +(L.length?'':'<div style="color:#5a6b7d">Kaynaklarda müşteri gereksinimi ya da sorusu bulunamadı.</div>')
       +(acikL.length?'<div style="font-weight:700;color:#b40000;margin-top:8px">Eksikler ve belirsizler ('+acikL.length+')</div>'+acikL.map(satir).join(""):'')
       +(tamL.length?'<details'+(acikL.length?'':' open')+' style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:#1f6b43">Karşılananlar ('+tamL.length+')</summary>'+tamL.map(satir).join("")+'</details>':'')
@@ -77,7 +77,8 @@
       +(o.zorunlu?'<div style="border-top:1px solid #dde3ea;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'+(eksik?'<label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" data-ok style="width:auto"> Müşterinin karşılanmayan / kısmen karşılanan / belirsiz '+eksik+' gereksinim ve sorusunu okudum, bunların bilincindeyim.</label>':'')+'<span style="flex:1"></span><span data-uy2 style="font-size:12px;color:#8a97a4">Sonuna kadar okuyunuz.</span><button type="button" data-geri style="font:inherit;border:1px solid #9fb4c9;background:#fff;color:#16324f;border-radius:8px;padding:6px 12px;cursor:pointer">Geri dön, düzelteyim</button><button type="button" data-anla disabled style="font:inherit;font-weight:600;color:#fff;border:0;border-radius:8px;padding:8px 18px;background:#9aa6b2;cursor:not-allowed">Anladım — gönder</button></div>':'')+'</div>';
     document.body.appendChild(ov);
     var ic=ov.querySelector("[data-ic]"), okundu=false, anla=ov.querySelector("[data-anla]"), kt=ov.querySelector("[data-ok]");
-    var guncelle=function(){ if(!anla) return; if(!okundu&&ic.scrollTop+ic.clientHeight>=ic.scrollHeight-8) okundu=true; anla.disabled=!(okundu&&(!kt||kt.checked)); anla.style.background=anla.disabled?"#9aa6b2":"#2e7d54"; anla.style.cursor=anla.disabled?"not-allowed":"pointer"; var u=ov.querySelector("[data-uy2]"); if(u) u.textContent=!okundu?"Sonuna kadar okuyunuz.":(kt&&!kt.checked?"Onay kutusunu işaretleyiniz.":""); };
+    var sur=function(){ return !!(o.zorunlu&&o.id&&sonuc&&sonuc.ikinci&&sonuc.ikinci.durum==="suruyor"); };
+    var guncelle=function(){ if(!anla) return; if(!okundu&&ic.scrollTop+ic.clientHeight>=ic.scrollHeight-8) okundu=true; anla.disabled=!(okundu&&(!kt||kt.checked))||sur(); anla.style.background=anla.disabled?"#9aa6b2":"#2e7d54"; anla.style.cursor=anla.disabled?"not-allowed":"pointer"; var u=ov.querySelector("[data-uy2]"); if(u) u.textContent=!okundu?"Sonuna kadar okuyunuz.":(kt&&!kt.checked?"Onay kutusunu işaretleyiniz.":sur()?"İkinci okuma bitince açılır…":""); };
     ic.addEventListener("scroll",guncelle); if(kt) kt.onchange=guncelle; setTimeout(guncelle,50);
     ov.querySelectorAll("[data-yan]").forEach(function(b){ b.onclick=function(){ var no=+b.dataset.yan||0, k=no?b.closest("div[style*='border-left']"):ic, v=k.querySelector("[data-yankutu]"); if(v){ v.querySelector("textarea").focus(); return; }
       v=document.createElement("div"); v.setAttribute("data-yankutu","1"); v.style.cssText="margin:6px 0;background:#fff;border:1px solid #9fb4c9;border-radius:8px;padding:8px"; v.innerHTML='<textarea rows="2" placeholder="'+(no?"Bu madde neden karşılandı ya da neden gerekmiyor?":"Değerlendirmeye yanıtınız (birden çok maddeyi kapsayabilir)")+'" style="width:100%;box-sizing:border-box;font:inherit"></textarea><div style="display:flex;gap:8px;align-items:center;margin-top:4px"><button type="button" data-yg style="font:inherit;font-weight:600;border:0;border-radius:8px;padding:4px 14px;background:#1f4a73;color:#fff;cursor:pointer">Yanıtı işle</button><button type="button" data-yv style="font:inherit;border:1px solid #9fb4c9;background:#fff;border-radius:8px;padding:3px 10px;cursor:pointer">Vazgeç</button><span data-yd style="font-size:12px;color:#5a6b7d"></span></div>';
@@ -85,6 +86,12 @@
       g.onclick=async function(){ var t=ta.value.trim(); if(t.length<3){ dd.textContent="Yanıtınızı yazınız."; return; } g.disabled=true; if(anla) anla.disabled=true; dd.textContent="Yanıt değerlendiriliyor (yaklaşık yarım dakika)…";
         var y=await degFn({islem:"yanit",id:o.id,no:no,yanit:t,kisi:o.kisi||""}).catch(function(e){ return {error:String(e)}; }); if(!y||y.error||!y.sonuc){ g.disabled=false; guncelle(); dd.style.color="#b40000"; dd.textContent="Yanıt işlenemedi: "+((y&&y.error)||"bilinmeyen hata")+" — yeniden deneyiniz."; return; }
         ov.remove(); res(degGoster(y.sonuc,o)); }; }; });
+    /* IKINCI-ARKADA (29.12.2026, Melih: denetim kullanıcıyı yavaşlatmasın): pencere hemen açılır, ikinci okuma okurken biter. Fark yoksa yalnız kutu değişir (işaret ve kaydırma korunur); fark varsa pencere yeni sonuçla çizilir, yazılmakta olan yanıt varsa kapanması beklenir */
+    if(sur()) (async function(){ var y=null, bas=Date.now(); while(ov.isConnected){ y=await degFn({islem:"ikinci_durum",id:o.id}).catch(function(){ return null; }); if(!ov.isConnected) return; if(y&&y.sonuc&&y.sonuc.ikinci&&y.sonuc.ikinci.durum!=="suruyor") break; if(Date.now()-bas>120000){ y={sonuc:Object.assign({},sonuc,{ikinci:{durum:"yapilamadi",neden:"sonuç alınamadı"}})}; break; } await new Promise(function(z){ setTimeout(z,3000); }); }
+      if(!ov.isConnected) return; var z=y.sonuc.ikinci;
+      if(!z.fark&&!(z.mail||[]).length){ sonuc.ikinci=z; ov.querySelector("[data-ikk]").innerHTML=ikinciKutu(z); guncelle(); return; }
+      while(ov.isConnected&&ov.querySelector("[data-yankutu]")) await new Promise(function(c){ setTimeout(c,500); });
+      if(!ov.isConnected) return; ov.remove(); res(degGoster(y.sonuc,o)); })();
     var x=ov.querySelector("[data-x]"); if(x) x.onclick=function(){ ov.remove(); res(false); };
     var g0=ov.querySelector("[data-geri]"); if(g0) g0.onclick=function(){ ov.remove(); res(false); };
     if(anla) anla.onclick=function(){ ov.remove(); res(true); }; }); }
@@ -487,7 +494,6 @@
         m.textContent="Müşteri gereksinim değerlendirmesi hazırlanıyor (yeni metinde 1–2 dk sürebilir)…";
         var dg=await degFn({islem:"kontrol",yd:CUR.yd,teklif_id:tkGonder,html:html,taslak_id:CUR.taslak?CUR.taslak.id:undefined}).catch(function(e){ return {error:String(e)}; });
         if(!dg||dg.error||!dg.id){ b.disabled=false; m.style.color="#b40000"; m.textContent="Değerlendirme yapılamadı: "+((dg&&dg.error)||"bilinmeyen hata")+" — tekrar Gönder'e basınız."; return; }
-        for(var ik=0;ik<6&&dg.sonuc&&dg.sonuc.ikinci&&dg.sonuc.ikinci.durum==="suruyor";ik++){ m.textContent="İkinci okuma bekleniyor (yaklaşık 1 dk)…"; var di=await degFn({islem:"ikinci_durum",id:dg.id}).catch(function(){ return null; }); if(di&&di.sonuc) dg.sonuc=di.sonuc; else await new Promise(function(z){ setTimeout(z,5000); }); }
         m.textContent="Değerlendirmeyi okuyunuz.";
         var anl=await degGoster(dg.sonuc,{zorunlu:true,id:dg.id,kisi:kisi()}); if(!anl){ b.disabled=false; m.style.color="#5a6b7d"; m.textContent="Gönderilmedi; metni düzeltip yeniden Gönder'e basabilirsiniz."; return; }
         var ao=await degFn({islem:"anladim",id:dg.id,kisi:kisi()}).catch(function(){ return {}; }); if(!ao||!ao.ok){ b.disabled=false; m.style.color="#b40000"; m.textContent=(ao&&ao.error)||"«Anladım» kaydedilemedi; tekrar deneyiniz."; return; } }
