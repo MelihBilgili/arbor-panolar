@@ -650,6 +650,31 @@
   /* giden mail metninde geçen sorular «soruldu» olur (taslaktan ya da elle yazılmış olsun) */
   async function sruGitti(yd,metin){ var t=sruSade(metin), L=await rest("yd_soru?yd_satir_id=eq."+yd+"&durum=eq.sorulmadi&select=id,soru_musteri"), ids=(L||[]).filter(function(x){ var s=sruSade(x.soru_musteri); return s&&t.indexOf(s)>=0; }).map(function(x){ return x.id; }); if(ids.length) await sruIsaret(ids,"soruldu"); sruYukle(); }
   if(sruBlok()){ setTimeout(sruYukle,4900); setInterval(sruYukle,120000); }
+  /* YD-KAZANAN (29.12.2026, Melih): müşteri ihaleyi kaybedince (Müşteri İşi Alamadı) kazanan firma öğrenilir, aynı teklif ona gönderilir. Görev, kazanan için satır açılınca kapanır (tablo yd_kazanan). */
+  var KZN=[], KZA=false, KZY={};
+  async function kznRpc(ad,g){ try{ var r=await fetch(SB+"/rest/v1/rpc/"+ad,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(g)}); var o=await r.json().catch(function(){ return null; }); return r.ok?{v:o}:{hata:(o&&o.message)||"Kaydedilemedi; tekrar deneyiniz."}; }catch(e){ return {hata:"Bağlantı kurulamadı; tekrar deneyiniz."}; } }
+  function kznMb(){ try{ return JSON.parse(atob(token().split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).email==="int@arbor.com.tr"; }catch(e){ return false; } }
+  function kznCiz(){ var bant=document.getElementById("yz-kzn"); if(!KZN.length){ if(bant) bant.remove(); KZA=false; return; }
+    if(!bant){ bant=document.createElement("div"); bant.id="yz-kzn"; bant.style.cssText="position:sticky;top:0;z-index:7995;background:#fdf0ec;border-bottom:2px solid #c9775a;padding:6px 12px;font:13px 'Segoe UI',system-ui,sans-serif;color:#5a2413"; document.body.insertBefore(bant,document.body.firstChild);
+      bant.addEventListener("input",function(e){ if(e.target.dataset.kzi) KZY[e.target.dataset.kzi]=e.target.value; }); }
+    var mb=kznMb(), h='<button type="button" data-kzac aria-expanded="'+KZA+'" style="font:inherit;font-weight:700;cursor:pointer;border-radius:8px;padding:3px 11px;margin-right:8px;border:1px solid #a8442a;background:'+(KZA?"#a8442a":"#fff")+';color:'+(KZA?"#fff":"#a8442a")+'">🏁 Kazanan firmaya teklif: '+KZN.length+'</button><span data-kzm style="color:#b00020"></span>';
+    if(KZA) h+='<div style="max-height:46vh;overflow:auto;margin-top:6px;background:#fff;border:1px solid #ecd2c8;border-radius:8px;padding:4px 12px"><div style="padding:6px 0;color:#6b5a55">Müşteri ihaleyi kaybetti. Kazanan firmayı müşteriden öğreniniz; «Kazanan için satır aç» deyince aynı proje o firma adına açılır, teklif ona göre düzenlenip gönderilir.</div>'
+      +KZN.map(function(x){ return '<div style="padding:7px 0;border-top:1px solid #f3e4de;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1 1 260px"><b>'+esc(x.proje)+(x.proje_no?' ['+esc(x.proje_no)+']':'')+'</b> <span style="color:#6b5a55">· kaybeden: '+esc(x.musteri||"—")+' · görevli: '+esc(x.kisi)+'</span></span>'
+        +'<input data-kzi="'+x.id+'" aria-label="Kazanan firma" placeholder="Kazanan firma" value="'+esc(x.kazanan||"")+'" style="font:inherit;padding:4px 8px;border:1px solid #d9b9ad;border-radius:6px;width:220px"> <button type="button" class="yt" data-kzk="'+x.id+'" title="Yalnız firma adını kaydeder">Kaydet</button> <button type="button" class="yt" data-kzs="'+x.id+'">Kazanan için satır aç</button> <button type="button" class="yt" data-kzy="'+x.id+'">✉ Yazışmalar</button>'+(mb?' <button type="button" class="yt" data-kzx="'+x.id+'">Görevi kapat</button>':'')+'</div>'; }).join("")+'</div>';
+    if(bant.dataset.sig===h) return; if(bant.dataset.sig&&bant.contains(document.activeElement)&&document.activeElement.dataset.kzi) return; /* yazarken tablo yenilenmez */
+    bant.dataset.sig=h; bant.innerHTML=h; bant.querySelectorAll("[data-kzi]").forEach(function(i){ if(KZY[i.dataset.kzi]!=null) i.value=KZY[i.dataset.kzi]; });
+    bant.onclick=async function(e){ var b=e.target.closest("button"); if(!b) return; e.preventDefault(); var d=b.dataset, m=bant.querySelector("[data-kzm]"), id=d.kzk||d.kzs||d.kzy||d.kzx, x=KZN.filter(function(y){ return String(y.id)===id; })[0], r;
+      if("kzac" in d){ KZA=!KZA; kznCiz(); return; } if(!x) return; if(d.kzy){ ac(x.yd_satir_id,x.blok,x.proje); return; }
+      m.style.color="#b00020"; m.textContent=""; var ad=bant.querySelector('[data-kzi="'+id+'"]').value.trim();
+      if(d.kzx){ var n=prompt("Görevi kapatma nedeni:",""); if(n==null) return; b.disabled=true; r=await kznRpc("yd_kazanan_kapat",{p_id:+id,p_neden:n}); }
+      else { if(!ad){ m.textContent="Kazanan firmayı yazınız."; return; }
+        if(d.kzs&&!confirm(x.proje+" projesi «"+ad+"» adına yeni satır olarak açılsın mı?")) return;
+        b.disabled=true; r=await kznRpc(d.kzs?"yd_kazanan_satir_ac":"yd_kazanan_kaydet",{p_id:+id,p_kazanan:ad,p_kisi:kisi()||null}); }
+      b.disabled=false; if(r.hata||!r.v){ m.textContent=r.hata||"Kaydedilemedi; tekrar deneyiniz."; return; }
+      delete KZY[id]; if(d.kzs){ alert("#"+r.v.id+" açıldı: "+r.v.proje+" — "+r.v.musteri+". Sayfa yenilenecek; satırda müşterinin ilgili kişisini doldurunuz."); location.reload(); return; }
+      if(document.activeElement) document.activeElement.blur(); await kznYukle(); m=bant.querySelector("[data-kzm]"); if(m){ m.style.color="#1f6b43"; m.textContent=d.kzx?"Görev kapatıldı.":"Kaydedildi."; } }; }
+  async function kznYukle(){ var blok=sruBlok(); if(!blok||!token()) return; var r=await kznRpc("yd_kazanan_liste",{p_blok:blok}); if(!Array.isArray(r.v)) return; KZN=r.v; kznCiz(); }
+  if(sruBlok()){ setTimeout(kznYukle,5100); setInterval(kznYukle,120000); }
   /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): eksik müşteri dosyası — üstte bant + No altında «📎 Eksik»; tıklanınca hazır mail taslağıyla yazışmalar açılır (tablo yd_dosya_eksik) */
   var EKS={};
   async function eksKapat(yd,durum){ try{ var r=await fetch(SB+"/rest/v1/rpc/yd_dosya_eksik_kapat",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify({p_yd:yd,p_durum:durum,p_kisi:kisi()||null})}); return r.ok&&(await r.json())===true; }catch(e){ return false; } }
@@ -670,7 +695,7 @@
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(eksYukle,4700); setInterval(eksYukle,120000);
     window.addEventListener("click",function(e){ var sp=e.target&&e.target.closest&&e.target.closest(".yz-ek"); if(!sp) return; e.preventDefault(); e.stopImmediatePropagation(); var x=EKS[sp.dataset.yz]; if(x) ac(x.yd_satir_id,x.blok,x.proje); },true);
     var eksT=null; new MutationObserver(function(){ clearTimeout(eksT); eksT=setTimeout(eksCiz,340); }).observe(document.documentElement,{childList:true,subtree:true}); }
-  window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle,taslaklar:tslYukle,eksikler:eksYukle,sorular:sruYukle};
+  window.ARB_YAZISMA={ac:ac,bekleyen:bekYukle,taslaklar:tslYukle,eksikler:eksYukle,sorular:sruYukle,kazanan:kznYukle};
   /* Teklif Hazırlama: YD seçiliyken «✉ Yazışmalar» */
   if(/\/app\/soum\//.test(location.pathname)){
     var fab=document.createElement("button"); fab.id="yz-fab"; fab.textContent="✉ Proje yazışmaları"; fab.onclick=function(){ try{ var y=ydId(); if(y) ac(y,null,null); }catch(e){} };
