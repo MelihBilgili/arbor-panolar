@@ -184,6 +184,34 @@
       if(r.ok){ var j=await r.json(); if(Array.isArray(j)) rows=j; } }catch(e){} }
     return {em:em,rows:rows};
   }
+  /* FORM-YENILIK (29.12.2026, Melih): kişinin son okumasından beri yapılan form değişiklikleri; «Okudum, anladım» denmeden form kullanılamaz.
+     Kayıt: form_yenilik (yalnız SQL: form_yenilik_ekle); okuyan: form_yenilik_okundu. MB'ye çıkmaz. Liste okunamazsa form açık kalır. */
+  async function yenilikBak(cli,bu,kisi){
+    if(window.parent!==window||document.getElementById("arb-yenilik")) return;
+    var L=null; try{ var r=await cli.rpc("form_yenilik_bekleyen",{p_yol:bu,p_kisi:kisi}); L=r&&!r.error&&r.data; }catch(e){}
+    if(!Array.isArray(L)||!L.length) return;
+    function gun(t){ var d=new Date(t); return isNaN(d)?"":d.toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"2-digit",year:"numeric"}); }
+    var D=document.createElement("dialog"); D.id="arb-yenilik"; D.setAttribute("aria-labelledby","arb-yen-b");
+    var g="", h=L.map(function(x){ var t=gun(x.at), b=t!==g?'<div class="t">'+esc(t)+'</div>':""; g=t;
+      return b+'<h3>'+esc(x.baslik)+'</h3><ul>'+(x.maddeler||[]).map(function(m){ return '<li>'+esc(m)+'</li>'; }).join("")+'</ul>'; }).join("");
+    D.innerHTML='<style>#arb-yenilik{position:fixed;inset:0;margin:auto;border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 40px);color:#1d2b3a;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.4);font:400 14px/1.5 "Segoe UI",system-ui,sans-serif;overflow:hidden}'
+      +'#arb-yenilik::backdrop{background:rgba(22,50,79,.88)}#arb-yenilik .k{display:flex;flex-direction:column;max-height:calc(100vh - 40px)}'
+      +'#arb-yenilik h2{margin:0;padding:14px 20px;font-size:17px;background:#16324f;color:#fff}#arb-yenilik .g{padding:4px 20px 12px;overflow:auto;flex:1 1 auto;min-height:0}'
+      +'#arb-yenilik .t{margin:14px 0 0;color:#55626f;font-size:12.5px}#arb-yenilik h3{margin:8px 0 2px;font-size:14.5px;color:#16324f}#arb-yenilik ul{margin:0 0 6px;padding-left:20px}#arb-yenilik li{margin:2px 0}'
+      +'#arb-yenilik .a{padding:12px 20px;border-top:1px solid #dde5ed;display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}#arb-yenilik .m{color:#b00020;flex:1 1 200px}'
+      +'#arb-yenilik button{border:0;border-radius:8px;padding:9px 20px;font:600 14px "Segoe UI",system-ui,sans-serif;background:#16324f;color:#fff;cursor:pointer}#arb-yenilik button:disabled{opacity:.6;cursor:wait}@media print{#arb-yenilik{display:none}}</style>'
+      +'<div class="k"><h2 id="arb-yen-b">Bu formda yapılan değişiklikler</h2><div class="g" tabindex="0">'+h+'</div><div class="a"><span class="m" role="alert"></span><button type="button">Okudum, anladım</button></div></div>';
+    var bitti=false, b=D.querySelector("button"), m=D.querySelector(".m");
+    function ac(){ if(bitti) return; try{ if(!D.isConnected) document.body.appendChild(D); if(!D.open) D.showModal(); }catch(e){} }
+    D.addEventListener("cancel",function(e){ e.preventDefault(); });
+    D.addEventListener("close",function(){ if(!bitti) setTimeout(ac,0); }); /* tarayıcı ikinci Esc'te cancel'ı dinlemez */
+    ["keydown","keyup","keypress","paste","drop"].forEach(function(o){ window.addEventListener(o,function(e){ if(bitti||!D.open) return; if(e.key==="Escape"||(o==="drop")) e.preventDefault(); e.stopPropagation(); },true); }); /* formun klavye kısayolları çalışmasın */
+    b.addEventListener("click",async function(){ b.disabled=true; m.textContent=""; var ok=false;
+      try{ var r=await cli.rpc("form_yenilik_okudum",{p_yol:bu,p_kisi:kisi,p_idler:L.map(function(x){ return x.id; })}); ok=!!r&&!r.error; }catch(e){}
+      if(!ok){ b.disabled=false; m.textContent="Kaydedilemedi. Bağlantınızı kontrol edip yeniden basınız."; return; }
+      bitti=true; D.close(); D.remove(); });
+    ac(); b.focus({preventScroll:true}); D.querySelector(".g").scrollTop=0;
+  }
   async function calis(){
     if(document.getElementById("arb-menu")) return;
     var cli=(typeof ARB_ACTIVE!=="undefined")?ARB_ACTIVE:null, em="", rows=null;
@@ -203,6 +231,7 @@
     var bu=yol();
     var L=rows.filter(function(f){ if(f.yol!==bu&&GIZLI[f.yol]) return false; return f.yol===bu || kod==="MB" || f.herkes || (kod&&(f.kisiler||[]).indexOf(kod)>=0); });
     menuKur(L,bu);
+    if(cli&&em&&kod!=="MB") yenilikBak(cli,bu,kod||("rol:"+em)); /* FORM-YENILIK */
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(calis,300); }); else setTimeout(calis,300);
 })();
