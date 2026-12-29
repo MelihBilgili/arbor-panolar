@@ -516,7 +516,8 @@ function ciz(){
   const s=SORT;
   /* URUN-KONFIG-FIYAT-SIRA (19.10.2026, Melih): her zaman cam fiyatına göre artan (en yakın sonuçlarda da); fiyatı olmayan sona; eşitlikte sertifika camı, sonra seri sırası */
   const fy=r=>{ const v=camFiyat(r.C); return v==null?Infinity:v; };
-  ok.sort((a,b)=>(fy(a)-fy(b)||0) || ((b.sert?1:0)-(a.sert?1:0)) || (SERI.indexOf(a.S)-SERI.indexOf(b.S)) || ((a.C.k||0)-(b.C.k||0)));
+  const b16=r=>parSil(String(r.C.komb||r.C.c||"").split(", Ug=")[0]).split("/").every((x,i)=>i%2===0||parseFloat(x)===16)?0:1; /* URUN-KONFIG-BOS16 (29.12.2026, Melih): fiyat eşitse 16 mm boşluklu cam önce */
+  ok.sort((a,b)=>(fy(a)-fy(b)||0) || (b16(a)-b16(b)) || ((b.sert?1:0)-(a.sert?1:0)) || (SERI.indexOf(a.S)-SERI.indexOf(b.S)) || ((a.C.k||0)-(b.C.k||0)));
   const seriSay=new Set(ok.map(r=>sAd(r))).size;
   $("ozet").innerHTML=yakin?'<div class="uyari">Hedefleri tam karşılayan konfigürasyon yok — en yakın '+ok.length+' konfigürasyon gösteriliyor; karşılanmayan değerler kırmızı.</div>'
     :''; /* URUN-KONFIG-OZET-SADE (16.11.2026, Melih): sayı/seri/ilk 400 notu kaldırıldı, yalnız koyu yazı açıklaması */
