@@ -9,7 +9,7 @@
    YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): Teklif Bekleniyor satırının teklifi «Teklif Müşteriye Gönderilmeyi Bekliyor» (soum_teklif.durum=gonderilecek) olunca DB tetikleyicisi yazisma_taslak'a taslak açar; pencere açılınca taslak yüklenir (İlk teklif/Revizyon, teklif seçili, teklif PDF'i ekte), kullanıcı düzeltip «💾 Taslağı kaydet» ya da Gönder; satır Teklif Bekleniyor'dan çıkınca taslak kapanır. Formda No altında «📝 Taslak» ve üstte bant.
    TEKLIF-GEREKSINIM-DEGERLENDIRME (21.12.2026, Melih): taslakta Claude'un cevaplı mail metni (edge teklif-degerlendir hazirla) ve müşteri gereksinim/soru karşılama değerlendirmesi; teklif maili (İlk teklif/Revizyon) Gönder'de gönderilecek metinle değerlendirme yenilenir, kullanıcı sonuna kadar okuyup «Anladım» demeden gitmez ([[CEVAP GEREKLİ]] yer tutucusu kalmışsa da gitmez).
    YAZISMA-DIL-CEVIR (23.12.2026, Melih; MUSTERI-DIL-OTO'nun yerine): dış alıcılı mailde yazışma dilinde olmayan ibareler Gönder'de metin kutusunda ve konuda yazışma diline çevrilir (edge ceviri islem:musteri), mail GİTMEZ; uyarı çıkar, ikinci Gönder'de gider. Sarı zemin temizlenir; denetlenemezse mail gitmez.
-   YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) üstte bant + satırda «✉ Cevap bekliyor (n gün)».
+   YAZISMA-CEVAP-BEKLIYOR: YD Satış formlarında son maili dışarıdan gelip cevaplanmamış satırlar (rpc yazisma_bekleyen) başlıkta düğme (YD-BANT-CIP) + satırda «✉ Cevap bekliyor (n gün)».
    YAZISMA-EKRAN-261215 (15.12.2026, Melih — «Proje Yazışmaları Ekranı – İyileştirme Önerileri»):
      1 tam ekran, büyük metin alanı, zincir okla açılır/kapanır (YAZISMA-ZINCIR-AC, localStorage yz_zincir)
      2 ekler sürükle-bırak, her seçim listeye eklenir (YAZISMA-EK-SURUKLE)
@@ -403,7 +403,7 @@
           if(T.deg_durum==="hazir"&&T.oneri_html&&(ed.innerHTML===CUR.oto||!ed.innerText.trim())){ ed.innerHTML=T.oneri_html; CUR.oto=ed.innerHTML; if(T.oneri_konu&&(!q("input[data-konu]").value.trim()||q("input[data-konu]").value===CUR.otoKonu)){ q("input[data-konu]").value=T.oneri_konu; CUR.otoKonu=T.oneri_konu; } }
           CUR.taslak=T; degCiz(T); },10000); };
         degCiz(TS); if(TS.deg_durum!=="hazir"){ if(TS.deg_durum==="bekliyor") degFn({islem:"hazirla",taslak_id:TS.id}); izle(); } } }catch(e){ console.warn(e); }
-    /* YD-SORU: üst banttan «Soruları mail taslağı yap» ile açıldıysa sorulmamış sorular müşterinin dilinde numaralı yazılır */
+    /* YD-SORU: başlıktaki düğmeden «Soruları mail taslağı yap» ile açıldıysa sorulmamış sorular müşterinin dilinde numaralı yazılır */
     var SQ=null; if(SRS===yd){ SRS=null; try{ SQ=await rest("yd_soru?yd_satir_id=eq."+yd+"&durum=eq.sorulmadi&select=*&order=id"); }catch(e){}
       if(SQ&&SQ.length&&!CUR.taslak){ var sD=SQ[0].dil||"fr", sG={fr:"Afin de finaliser notre offre, pourriez-vous nous apporter les précisions suivantes ?",en:"To finalise our offer, could you please clarify the following points?",de:"Für die Fertigstellung unseres Angebots bitten wir um Klärung der folgenden Punkte:",tr:"Teklifimizi tamamlayabilmemiz için aşağıdaki konularda bilginizi rica ederiz:"};
         q("[data-dil]").value=sD; q("[data-tur]").value="yazisma"; turDegis(); ed.innerHTML=temizle("<p>"+SAB[dil()].selam+"</p><p>"+(sG[sD]||sG.en)+"</p><ol>"+SQ.map(function(x){ return "<li>"+esc(x.soru_musteri)+"</li>"; }).join("")+"</ol>"); CUR.oto=null; q("input[data-konu]").value=CUR.proje||row.proje||""; CUR.otoKonu=null; try{ imlaDil(); }catch(_e){}
@@ -575,7 +575,7 @@
   function cipKap(k){ var p=document.getElementById("ydb-pan"); if(p&&k) p.classList.remove("on"); if(k!=="sru"&&SRP){ SRP=null; sruCiz(); } if(k!=="kzn"&&KZA){ KZA=false; kznCiz(); } if(CIPA&&CIPA!==k){ var e=document.getElementById(CIPA); CIPA=null; if(e) cipAcik(e); } }
   function cipAcik(b){ var a=CIPA===b.id, t=b.querySelector(".yz-cb"), p=b.querySelector(".yz-cp"); if(!t||!p) return; t.setAttribute("aria-expanded",a); t.style.background=a?t.style.color:""; p.style.display=a?"":"none"; p.style.top=cipUst()+"px"; }
   function cipListe(b,ad,ic,renk,ti){ b.innerHTML=cipTus("data-cip",ad,false,renk,ti)+'<div class="yz-cp yz-cl" style="display:none">'+ic+'</div>'; b.querySelector(".yz-cb").onclick=function(){ var ac=CIPA!==b.id; cipKap(b.id); CIPA=ac?b.id:null; cipAcik(b); }; b.querySelector(".yz-cp").addEventListener("click",function(e){ if(e.target.closest("a")) cipKap(null),CIPA=null,cipAcik(b); }); cipAcik(b); }
-  document.addEventListener("click",function(e){ if(!CIPA&&!SRP&&!KZA) return; var y=document.getElementById("yz-cipler"); if(!y||e.composedPath().indexOf(y)>=0) return; cipKap(null); });
+  document.addEventListener("click",function(e){ if(!CIPA&&!SRP&&!KZA) return; var y=document.getElementById("yz-cipler"); if(!y||e.composedPath().indexOf(y)>=0) return; cipKap(null); },true); /* yakalama: «Son bırakılanlar» tıklamayı durduruyor */
   /* YAZISMA-CEVAP-BEKLIYOR: YD Satış formları */
   var BEK={}; function gun(v){ return String(v==null?"":v).replace(".",","); }
   function bekCiz(){ var L=Object.keys(BEK).map(function(k){ return BEK[k]; });
@@ -598,7 +598,7 @@
     var bekT=null; new MutationObserver(function(){ clearTimeout(bekT); bekT=setTimeout(bekCiz,300); }).observe(document.documentElement,{childList:true,subtree:true}); }
   /* TOPLANTI-DOKUM-YUKLE (21.12.2026, Melih): dökümü alınamayan toplantı — kişi müşteriden alıp yükleyene kadar No altında «🎙 n g» (rpc toplanti_dokum_bekleyen) */
   var TOP={}, TOPB=[];
-  /* TOPLANTI-EKSIK-BANT (22.12.2026, Melih): tutanağı eksik toplantılar üst bantta; projeye eşleşmeyen «projesi belirsiz» */
+  /* TOPLANTI-EKSIK-BANT (22.12.2026, Melih): tutanağı eksik toplantılar başlıkta düğme (YD-BANT-CIP); projeye eşleşmeyen «projesi belirsiz» */
   function topBant(){ var bant=document.getElementById("yz-top"); if(!TOPB.length){ if(bant) bant.remove(); return; }
     if(!bant){ bant=cipYap("yz-top",5); }
     var bh=TOPB.map(function(x){ var t=new Date(x.bas).toLocaleDateString("tr-TR",{day:"2-digit",month:"2-digit"}), kr=+x.is_gunu>2, st='margin-right:10px;color:'+(kr?'#b00020':'#3b2f6b')+';font-weight:'+(kr?'700':'400');
@@ -617,7 +617,7 @@
     try{ var r=await fetch(SB+"/rest/v1/rpc/toplanti_dokum_bekleyen",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:"{}"}); if(!r.ok) return; var L=await r.json();
       TOPB=(L||[]).filter(function(x){ return x.blok===blok; }); TOP={}; TOPB.filter(function(x){ return x.yd_satir_id; }).forEach(function(x){ (TOP[x.yd_satir_id]=TOP[x.yd_satir_id]||[]).push(x); }); topCiz(); }catch(e){} }
   if(/\/app\/satis-yd[12]\//.test(location.pathname)){ setTimeout(topYukle,4500); setInterval(topYukle,120000); var topT=null; new MutationObserver(function(){ clearTimeout(topT); topT=setTimeout(topCiz,350); }).observe(document.documentElement,{childList:true,subtree:true}); }
-  /* YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): gönderilmeye hazır teklif taslakları — üstte bant + No altında «📝 Taslak» */
+  /* YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): gönderilmeye hazır teklif taslakları — başlıkta düğme + No altında «📝 Taslak» */
   var TSL={};
   function tslCiz(){ var L=Object.keys(TSL).map(function(k){ return TSL[k]; }), bant=document.getElementById("yz-tsl");
     if(!L.length){ if(bant) bant.remove(); }
@@ -692,7 +692,7 @@
       if(document.activeElement) document.activeElement.blur(); await kznYukle(); m=bant.querySelector("[data-kzm]"); if(m){ m.style.color="#1f6b43"; m.textContent=d.kzx?"Görev kapatıldı.":"Kaydedildi."; } }; }
   async function kznYukle(){ var blok=sruBlok(); if(!blok||!token()) return; var r=await kznRpc("yd_kazanan_liste",{p_blok:blok}); if(!Array.isArray(r.v)) return; KZN=r.v; kznCiz(); }
   if(sruBlok()){ setTimeout(kznYukle,5100); setInterval(kznYukle,120000); }
-  /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): eksik müşteri dosyası — üstte bant + No altında «📎 Eksik»; tıklanınca hazır mail taslağıyla yazışmalar açılır (tablo yd_dosya_eksik) */
+  /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): eksik müşteri dosyası — başlıkta düğme + No altında «📎 Eksik»; tıklanınca hazır mail taslağıyla yazışmalar açılır (tablo yd_dosya_eksik) */
   var EKS={};
   async function eksKapat(yd,durum){ try{ var r=await fetch(SB+"/rest/v1/rpc/yd_dosya_eksik_kapat",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify({p_yd:yd,p_durum:durum,p_kisi:kisi()||null})}); return r.ok&&(await r.json())===true; }catch(e){ return false; } }
   function eksCiz(){ var L=Object.keys(EKS).map(function(k){ return EKS[k]; }), bant=document.getElementById("yz-eks");

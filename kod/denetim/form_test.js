@@ -23,6 +23,13 @@ try{
   r=yf([yr(332,1240,"1170"),yr(352,"1240",1170),yr(9,1240,1240),yr(10,"",1170)]); if(r.length!==1||r[0].poz!=="332, 352") H.push("pgd: yükseklik farkı tip başına tek satır uyarılmıyor (Orly 2,5 F-04)");
   if(yf([yr(332,1240,1170)],{"F-04|1240|1170":{}}).length) H.push("pgd: «Doğru» denen yükseklik farkı yeniden çıkıyor");
   if(yf([yr(332,1300,1170)],{"F-04|1240|1170":{}}).length!==1) H.push("pgd: ölçü değişince yükseklik farkı yeniden çıkmıyor");
+  // YD-BANT-CIP (29.12.2026): uyarılar başlıkta düğme; 0 olan görünmez; başka yere (ör. «Son bırakılanlar») tıklanınca kapanır
+  const yz=fs.readFileSync("app/yazisma.js","utf8");
+  if(/body\.insertBefore\(bant/.test(yz)) H.push("yd-bant: uyarı gövdeye bant olarak ekleniyor (cipYap kullanınız)");
+  const dg=new Function("SRP","sruPrj","cipTus",yz.match(/var dg=function\(k[^\n]*/)[0]+";return dg;")(null,()=>1,()=>"DÜĞME");
+  if(dg("sorulmadi","","",[],"")!==""||dg("soruldu","","",[1],"")!=="DÜĞME") H.push("yd-bant: sayısı 0 olan soru düğmesi görünüyor");
+  if(!/cipKap\(null\); \},true\)/.test(yz)) H.push("yd-bant: «Son bırakılanlar» açılınca uyarı listesi açık kalıyor");
+  if(["1","2"].some(n=>/karışık p\.b/.test(fs.readFileSync("app/satis-yd"+n+"/index.html","utf8")))) H.push("yd-bant: proje sayısı · net özeti başlığa geri gelmiş");
   global.window=globalThis; require("../../app/cam_kural.js"); [["4 / 16 Ar-We / 4 Low-e",760,2160,5],["4 / 16 Ar-We / 4 Low-e",990,1240,0],["44.2 / 16 / 44.2",2400,3000,66],["66.2 / 16 / 66.2",2400,3000,0],["6 / 16 / 6",2300,3000,0],["6 / 16 / 6",2400,3000,66],["6 / 8 / 6",1000,2600,12]].forEach(([a,w,h2,b])=>{ const x=camBoyut(a,w,h2); if(b?!x||!new RegExp("\\b"+b+"\\b").test(x.ger):x) H.push("cam-kalınlaştırma: "+a+" "+w+"×"+h2+" yanlış değerlendiriliyor (CAM-KALINLASTIRMA)"); });
   if(/style="[^"]*max-height[^"]*;columns:\d/.test(t)) H.push("gizli-poz: max-height + columns kutusu fazla satırı sağa taşırıp gizler (SOUM-261229-AYK-POZ); grid kullanınız");
 }catch(e){ H.push("test çalışmadı: "+e.message); }
