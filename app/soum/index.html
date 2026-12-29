@@ -4518,6 +4518,10 @@ const csYalin=ad=>{ ad=String(ad||""); return (ad.split("/").length)*10+(ad.matc
 const csFr=()=>{ const b=$("f_bolge"); return !!b&&b.value==="fr"; };
 const csKat=ad=>{ const s=String(ad||""), p=s.split(/\s+\/\s+/); return p.length>1?p:s.split("/"); };
 const csUclu=ad=>csKat(ad).length>=5;
+/* SOUM-261229-BOS16 (29.12.2026, Melih; kural «cam_bosluk_16»): aynı camın 16 mm boşluklusu seriye sığıp hedefleri tutuyorsa 12/14/18/20 mm boşluklusundan önce gelir. Seçili seride yalnız daha kalın cam uygunken düşük boşluklu bir camla daha ince seri hedefleri tutuyorsa uyarı olarak önerilir (csInce). */
+const csBosL=ad=>csKat(ad).filter((x,i)=>i%2===1).map(x=>parseFloat(x)), csBos16=ad=>csBosL(ad).every(n=>n===16), csBosKey=ad=>csKat(ad).map((x,i)=>(i%2?x.replace(/^\s*\d+/,""):x).toLowerCase().replace(/\s+/g,"")).join("/");
+const CS_INCE={"90s":["68s","78s"],"78s":["68s"]};
+function csInce(w,h,arWe,solarYok){ for(const t of (CS_INCE[h.seri]||[])){ const a=csAdaylar(w,Object.assign({},h,{seri:t}),arWe,solarYok); if(!a.length||a.disAcik||a.solarAcik||a.isikAcik) continue; return a.some(x=>csBos16(x.c))?null:{seri:t,c:a[0].c,b:csBosL(a[0].c)}; } return null; }
 function csDisMm(ad){ const d=csKat(ad)[0]||""; if(/pvb/i.test(d)&&/\+/.test(d)) return 8; const m=d.match(/(\d+)(?:[.,](\d))?/); if(!m) return null; const a=m[1]; if(m[2]==null||a.length<2) return +a; const k=a.slice(0,2)==="10"?2:1; return (+a.slice(0,k))+(+a.slice(k)||0); }
 /* SOUM-261224-SFW-SFG: Fransa'da solar hedef (Sfg / Sfw) varsa öncelik ondadır; Tlg / Tlw'yi de tutan cam varsa o listelenir, yoksa Tlg / Tlw cam elemez ve uyarı yazılır */
 function csAdaylar(w,h,arWe,solarYok){ const L=csAdaylarS(w,h,arWe,solarYok), dolu=k=>String(h[k]||"").trim(); if((L.length&&!L.disAcik)||!csFr()||!(dolu("g")||dolu("sw"))||!(dolu("tl")||dolu("tw"))) return L;
@@ -4538,7 +4542,8 @@ function csAdaylarH(w,h,arWe,solarYok,d6){ const fr=csFr(), d=w.document, set=(i
     const k=adG.toLowerCase().replace(/\s+/g,"")+"|"+C.ug; if(m.has(k)){ if(r.sert) m.get(k).s=true; return; } /* SOUM-261130-MKB24-SERT */
     let fy=null; try{ fy=fyF(C); }catch(e){}
     const g=C.g==null?null:Math.round((C.g>1?C.g:C.g*100)*10)/10, tl=C.tl==null?null:Math.round((C.tl<=1?C.tl*100:C.tl)*10)/10;
-    m.set(k,{s:!!r.sert,c:adG,komb:C.komb||null,ug:C.ug,g,tl,sw,tw,fy:fy==null?Infinity:fy,y:csYalin(adG),uc:fr&&csUclu(adG)?1:0}); });
+    m.set(k,{s:!!r.sert,c:adG,komb:C.komb||null,ug:C.ug,g,tl,sw,tw,fy:fy==null?Infinity:fy,y:csYalin(adG),uc:fr&&csUclu(adG)?1000:0}); });
+  { const V=[...m.values()], K16=new Set(V.filter(a=>csBos16(a.c)).map(a=>csBosKey(a.c))); V.forEach(a=>{ if(!csBos16(a.c)&&K16.has(csBosKey(a.c))) a.uc+=1; }); } /* SOUM-261229-BOS16 */
   return [...m.values()].sort((a,b)=>(a.uc-b.uc)||(a.fy-b.fy)||(a.y-b.y)); }
 /* SOUM-261130-MKB24-NEDEN (30.11.2026, Melike Başaran; ONAY-MKB-OTO): «Hedefleri karşılayan cam yok» olduğunda hangi hedefin/süzgecin engellediği yazılır
    (her hedef tek tek kaldırılıp yeniden denenir). Örn. 68p / 78t serilerinde ürün akustik sertifikası (Ürün Rw+Ctr) olmadığından Rw+Ctr hedefi girilince hiçbir cam çıkmaz. */
@@ -4563,6 +4568,7 @@ function csCoz(w,C,arWe,nedenYok){ let son=null;
   L.forEach((a,i)=>{ if(a&&a.solarAcik) uy.push("Cam "+(i+1)+": solar kaplamasız uygun cam olmadığından solar kaplamalı camlar da değerlendirildi (yangın camlarının çoğu solar kaplamalıdır)."); }); /* SOUM-261201-MKB35-KURAL */
   L.forEach((a,i)=>{ if(a&&a.isikAcik) uy.push("Cam "+(i+1)+": solar hedefle birlikte istenen Tlg / Tlw'yi de tutan cam yok; solar hedefe göre seçildi."); }); /* SOUM-261224-SFW-SFG */
   L.forEach((a,i)=>{ if(a&&a.disAcik) uy.push("Cam "+(i+1)+": dış camı en az 6 mm olan uygun cam yok; daha ince dış camlı camlar gösterildi."); }); /* SOUM-261217-OKA-CAM6 */
+  if(!nedenYok) C.forEach((c,i)=>{ const x=csInce(w,c.h,arWe,solarYok(c)); if(x) uy.push("Cam "+(i+1)+": "+c.h.seri+" yerine daha ince "+x.seri+" de hedefleri karşılıyor; ara boşluğu "+[...new Set(x.b)].join(" / ")+" mm olan cam ile: "+x.c+"."); }); /* SOUM-261229-BOS16 */
   const N=C.map((c,i)=>i).filter(i=>!muaf[i]&&L[i].length), gk=a=>(a.g==null?"-":a.g.toFixed(1))+"|"+(a.tl==null?"-":a.tl.toFixed(1));
   /* SOUM-261216-MKB59-UGESIT (16.12.2026, Melike Başaran): Ug her koşulda tüm camlarda aynı (fark ≤ 0,1); Sfg ve Tlg yalnız solar hedefi girilen camlarda eşitlenir (satine/emaye hariç) */
   const M0=C.map((c,i)=>i).filter(i=>muaf[i]&&L[i].length), MS=M0.filter(i=>muaf[i]==="sol"), ugI=u=>a=>u==null?a.ug==null:(a.ug!=null&&a.ug>=u-1e-9&&a.ug<=u+0.1+1e-9);
