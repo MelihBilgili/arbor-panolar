@@ -236,6 +236,10 @@ function daireKat(S){ const G={}, U=[]; S.forEach(r=>{ const d=String(r["DAİRE"
   const B={}, O={}; S.forEach(r=>{ const d=String(r["DAİRE"]||"").trim().toUpperCase(), p=r["POZ NO"], m=d.match(/^([A-Z])\.\d\.(\d+)$/); if(!d) return; if(m) ((B[m[1]]=B[m[1]]||{})[+m[2]]=B[m[1]][+m[2]]||{d,p}).s=p; const h=String(r["MAHAL"]||""), o=h.match(/ch(?:ambre|b)\s*(\d)(\s*-\s*\d)?/i), g=O[(r["BİNA"]||"")+"|"+d]=O[(r["BİNA"]||"")+"|"+d]||{d,p,no:{},cift:false}; if(o){ g.no[+o[1]]=1; if(o[2]) g.cift=true; } });
   Object.keys(B).forEach(b=>{ const L=Object.keys(B[b]).map(Number).sort((x,y)=>x-y); L.forEach((n,i)=>{ if(i&&n-L[i-1]>1) U.push({poz:B[b][L[i-1]].p+"–"+B[b][L[i-1]].s,alan:"DAİRE-SIRA",not:B[b][L[i-1]].d+" ile "+B[b][n].d+" arasındaki daire no hiçbir satırda yok; pencereleri komşu daireye yazılmış olabilir. Kat planından bakınız."}); }); });
   Object.values(O).forEach(g=>{ const L=Object.keys(g.no).map(Number), x=Math.max(0,...L); if(!g.cift&&g.no[1]&&L.length<x) U.push({poz:g.p,alan:"ODA-SIRA",not:g.d+" dairesinde Chambre "+[...Array(x).keys()].map(i=>i+1).filter(i=>!g.no[i]).join(", ")+" yok, Chambre "+x+" var. Oda adı ya da daire no yanlış olabilir."}); }); return U; }
+/* PGD-YUKSEKLIK-FARK (29.12.2026, Melih «a»): net beton ile doğrama yüksekliği 50 mm ve üzeri farklıysa tip başına tek satır; «Doğru» denen tip+net+doğrama (olcu_onay) yeniden çıkmaz, ölçü değişirse çıkar */
+function yukFark(S,onay){ const G={}, sy=v=>{ const n=parseFloat(String(v==null?"":v).replace(",",".")); return n>0?n:0; }; S.forEach(r=>{ const a=sy(r["NET BETON YÜKSEKLİĞİ"]), b=sy(r["DOĞRAMA YÜKSEKLİĞİ"]); if(!a||!b||Math.abs(a-b)<50) return; const tip=r["REPER NUMARASI"]||"—", k=tip+"|"+a+"|"+b; if(onay&&onay[k]) return; (G[k]=G[k]||{k,tip,a,b,P:[]}).P.push(r["POZ NO"]); });
+  return Object.values(G).map(g=>({poz:g.P.length>8?g.P.slice(0,8).join(", ")+" … ("+g.P.length+" ürün)":g.P.join(", "),alan:"YÜKSEKLİK-FARK",onay:g.k,not:g.tip+": net beton yüksekliği "+g.a+", doğrama yüksekliği "+g.b+" mm. İkisi de doğruysa «Doğru»ya basınız, değilse tabloda düzeltiniz."})); }
+async function yukOnay(k){ await yaz({olcu_onay:Object.assign({},CUR.olcu_onay,{[k]:{kim:KISI.kod||window.ARB_EM,at:new Date().toISOString()}})}); const m=$("pd-msg"), h=m&&m.classList.contains("err")?m.textContent:""; pdCiz(); if(h){ const y=$("pd-msg"); y.className="msg err"; y.textContent=h; } const d=$("pd-tey"); if(d) d.open=true; }
 async function listele(){
   const {data,error}=await sb.from("pgd_hazirlik").select("id,yd_satir_id,soum_teklif_id,blok,proje,musteri,ulke,dil,yd_durum,durum,eksik,isil_kirilma,hazirlama_at,hazirlama_hata,updated_at,updated_by").order("id",{ascending:false});
   if(error){ $("msg").className="msg err"; $("msg").textContent="Liste alınamadı: "+error.message; return; }
@@ -275,7 +279,7 @@ async function semaYukle(tb){
   im.forEach(i=>{ const u=SEMA_URL[i.dataset.s]; if(u){ i.src=u; i.onclick=()=>window.open(u,"_blank"); } });
 }
 function pdCiz(){
-  const p=CUR, S=satirlar(p), u=(p.eksik&&p.eksik.ust)||{}, uy=((p.eksik&&p.eksik.uyari)||[]).concat(daireKat(S));
+  const p=CUR, S=satirlar(p), u=(p.eksik&&p.eksik.ust)||{}, uy=((p.eksik&&p.eksik.uyari)||[]).concat(daireKat(S),["Hazırlanıyor","Etüt Kontrolünde"].includes(p.durum)?yukFark(S,p.olcu_onay):[]);
   const eks={}; S.forEach(r=>ZORUNLU.forEach(c=>{ if(r[c]===""||r[c]==null) eks[c]=(eks[c]||0)+1; }));
   const ekL=Object.entries(eks).map(([c,n])=>'<span class="pill kir">'+esc(c)+': '+n+'</span>').join(" ");
   $("pd").innerHTML='<div class="bas"><div><h3>'+esc(p.proje)+'</h3><div class="alt">'+esc([p.blok+" "+(window.ARB_YDNO?ARB_YDNO.ad(p.yd_satir_id):"#"+p.yd_satir_id),p.musteri,p.ulke,"YD: "+(p.yd_durum||""),p.soum_teklif_id?"Teklif #"+p.soum_teklif_id+(u.teklif_ref?" (Ref "+u.teklif_ref+")":""):(u.kaynak||"Teklif bağlı değil")].filter(Boolean).join(" · "))+'</div></div>'
@@ -289,7 +293,7 @@ function pdCiz(){
     +(S.length?'<div class="hint">'+S.length+' ürün satırı'+(u.montaj_teklif?' · Teklifteki montaj: <b>'+esc(u.montaj_teklif)+'</b> (poz bazında teyit edilmeli)':'')+'</div>':'<div class="hint">PGD satırı yok. Teklif Hazırlama formundaki teklif bağlıysa otomatik hazırlanır; eski tekliflerde Soum Excel dosyasını yükleyin.</div>')
     +'<div id="pd-anot"></div>' /* PGD-ARBOR-NOT */
     +(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
-    +(uy.length?'<details class="eks"><summary>Teyit edilecekler ('+uy.length+')</summary>'+uy.map(x=>'<div>'+esc(x.poz)+' — '+esc(x.alan)+': '+esc(x.not)+'</div>').join("")+'</details>':'')
+    +(uy.length?'<details class="eks" id="pd-tey"><summary>Teyit edilecekler ('+uy.length+')</summary>'+uy.map(x=>'<div>'+esc(x.poz)+' — '+esc(x.alan)+': '+esc(x.not)+(x.onay?' <button class="b" data-yo="'+esc(x.onay)+'">Doğru</button>':'')+'</div>').join("")+'</details>':'')
     +'<div class="eks" id="pd-ynot" style="background:#f6f2fb;border-color:#d9cdea"></div>' /* YAZISMA-URETIM-NOTU: yazışma notları PGD eki olarak */
     +(onSay(S)?'<div class="eks" style="background:#f4effc;border-color:#cdbbea"><b>'+onSay(S)+' öneri</b> (mor hücreler) müşteri dosyasından okundu. Yanlış olanı düzeltin, sonra onaylayın. Satır seçiliyse yalnız seçililer onaylanır. <button class="b g" id="pd-on">Önerileri onayla</button></div>':'')
     +(S.length?tipOzet(S):'')
@@ -302,6 +306,7 @@ function pdCiz(){
       +'</tbody></table></div>':'')
     +'</div>';
   { const yk=()=>{ const el=$("pd-ynot"); if(!el) return; if(window.ARB_YNOT) ARB_YNOT.panel(el,p.proje,{yazisma:false}); else setTimeout(yk,400); }; yk(); } /* YAZISMA-URETIM-NOTU */
+  { const d=$("pd-tey"); if(d) d.onclick=e=>{ const b=e.target.closest("[data-yo]"); if(b){ b.disabled=true; yukOnay(b.dataset.yo); } }; }
   notCiz();
   $("pd-dur").onchange=async e=>{ const v=e.target.value; if(!(await notTamam(p,v==="Hazır"||v==="Üretime Gönderildi"))){ e.target.value=CUR.durum; return; } await yaz({durum:v}); if(CUR.durum!==v) e.target.value=CUR.durum; };
   $("pd-tek").onclick=teklifSec; if(p.soum_teklif_id) $("pd-yen").onclick=yeniden;
