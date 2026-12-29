@@ -21,5 +21,17 @@
   g.camBoyut=(ad,w,h,alan)=>{ const c=g.camKatOku(ad); if(!c||!(w>0&&h>0)) return null; const u=Math.max(w,h), al=alan||w*h/1e6, t=Math.min(...c.K.map(x=>x.t));
     if(c.K.every(x=>x.lam&&x.t>=6)||sigar(t,c.bos,u,al)) return null; const s=sinir(t,c.bos), n=[4,5,6].find(x=>x>t&&sigar(x,c.bos,u,al));
     return {t,uz:s[1],al:s[2],ger:c.bos<12&&sigar(t,12,u,al)?"ara boşluk en az 12 mm":n?"her cam katmanı en az "+n+" mm":"camların hepsi en az 66 lamine (ör. 66.2)"}; };
+  /* FR-GUVENLIK-CAMI (#83, 29.12.2026, Melih «a»): yalnız Fransa. camKatGuv: dış ve iç cam için güvenlikli mi (lamine ya da temperli); okunamayan ya da özel cam (yangın, opak, panel) = null, uyarı verilmez.
+     camGuvenFr(ad,{rdc,mr,alt,dolasim,alan}): alt = üst katta alttaki sabit cam. Sonuç uyarı cümleleri; ulaşılabilirlik ve korkuluk formda bilinmediği için cümlede şart olarak yazılır. */
+  const BELIRSIZ=/fire|yang[ıi]n|pyro|contraflam|\b(?:EI|EW|E)\s*-?\s*\d{2,3}\b|panel|dolgu|emaye|emalit|émail|opak|opaque/i;
+  const guvKat=x=>{ const t=String(x||"").replace(/^\s*(?:(?:Alt|Karolajlı)\s+)+/i,"").trim(); if(!t||BELIRSIZ.test(t)) return null;
+    const m=/^(\d{2,4})[.,](\d{1,2})(?!\d)/.exec(t); if(m){ const a=m[1], c=a.length===2?[+a[0],+a[1]]:a.length===3?(a[0]==="1"?[+a.slice(0,2),+a[2]]:[+a[0],+a.slice(1)]):[+a.slice(0,2),+a.slice(2)]; return {ad:t,guv:true,lam:true,t:Math.min(c[0],c[1]),pvb:+m[2]}; }
+    if(LAM.test(t)||/stadip|\bSP\s?\d{3}\b|\bP[1-8][AB]\b/i.test(t)) return null; if(!/^\d/.test(t)) return null; return {ad:t,guv:TMP.test(t),lam:false}; };
+  g.camKatGuv=ad=>{ const s=String(ad||""); if(!s.trim()||BELIRSIZ.test(s)) return null; const K=katlar(s); return K.length?{dis:guvKat(K[0]),ic:guvKat(K[K.length-1]),tek:K.length===1}:null; };
+  g.camGuvenFr=(ad,o)=>{ const c=g.camKatGuv(ad), R=[]; o=o||{}; if(!c) return R; const yer=[o.mr?"MR":"",o.rdc?"RDC":""].filter(Boolean).join(" / "), kotu=x=>x&&!x.guv;
+    if(o.rdc){ const Z=[kotu(c.dis)?"dış cam ("+c.dis.ad+")":"",!c.tek&&kotu(c.ic)?"iç cam ("+c.ic.ad+")":""].filter(Boolean); if(Z.length) R.push(yer+" camında "+Z.join(" ve ")+" lamine ya da temperli değil; insan o yüze ulaşabiliyorsa güvenlikli olmalı."); }
+    else if((o.mr||o.dolasim)&&kotu(c.ic)) R.push((o.mr?"MR":"dolaşım alanı")+" camında iç cam ("+c.ic.ad+") lamine ya da temperli değil; insanın ulaşabildiği yüz güvenlikli olmalı.");
+    if(o.alt&&!o.rdc&&c.dis){ const al=+o.alan||0, n=al>4.5?6:al>2?5:4, y=n===4?"44.2":n===5?"55.2":"66.2"; if(!c.dis.lam||c.dis.t<n||c.dis.pvb<2) R.push("üst katta alttaki sabit camın dış camı ("+c.dis.ad+(al?", "+al.toFixed(2).replace(".",",")+" m²":"")+") düşmeye karşı yetersiz; alt kenarı 0,90 m'den alçaksa ve önünde korkuluk yoksa dış cam en az "+y+" lamine olmalı."); if(al>6) R.push("alttaki sabit cam 6 m²'yi geçiyor; düşmeye karşı deneme gerekir."); }
+    return R; };
   g.CAM_LAM_TEMPER_MSG="Aynı cam katında lamine ve temper birlikte kullanılamaz (optik bozulma). Temperli ve lamine camı farklı taraflara koyunuz: ör. 4 Temper / 16 Ar-We / 44.2.";
 })(typeof window!=="undefined"?window:globalThis);
