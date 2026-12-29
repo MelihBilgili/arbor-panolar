@@ -206,7 +206,7 @@
         try{ var r=await rpc(sb,c[0],c[1]); n--; X.innerHTML='<b>'+(X.dataset.don&&r!=null?ay(X.dataset.don)+" onaylandı: "+eu(r)+" — ÖB'nin Ödenecek Masraflar'ına düştü.":"Kaydedildi.")+'</b>'; if(!n) setTimeout(kapat,1500); }
         catch(er){ S.textContent="KAYDEDİLEMEDİ: "+er.message; X.querySelectorAll("button.b").forEach(function(k){ k.disabled=false; }); } }); };
   }
-  window.MASRAF={giris:giris,pdfTanim:pdfTanim};
+  window.MASRAF={giris:giris,pdfTanim:pdfTanim,ic:{bant:bant,islem:islem,rpc:rpc,esc:esc,eu:eu,ay:ay,fd:fd,sayi:sayi,bugun:bugun}}; /* ic: app/prim.js (SANT-PRIM) */
   var t0=Date.now();
   async function oto(){
     var k=document.getElementById("masraf-kisi"), m=document.getElementById("masraf-mk"), o=document.getElementById("masraf-ob"), x=document.getElementById("masraf-ems"); if(!k&&!m&&!o&&!x) return;
