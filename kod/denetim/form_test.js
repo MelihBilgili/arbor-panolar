@@ -60,6 +60,8 @@ try{
     if(!/SOUM-261230-E30-SOLAR/.test(t)) H.push("e30-solar: solar kaplamalı E30 camlar alternatiflerde yok"); }
   // TK-DOSYA-TARAYICI
   { const td=fs.readFileSync("app/tk_dosya.js","utf8"), F=new Function(td.slice(td.indexOf("  function agacKur("),td.indexOf("  function tarayici("))+";return {agacKur,icinde};")(); const D=[{klasor:"ETÜT/02-01 Reperaj"},{klasor:"ETÜT/02-01 Reperaj/P1"},{klasor:"ETÜT/02-01 Reperaj2"},{klasor:""}], K=F.agacKur(D);
-    if(K.n!==4||K.alt["ETÜT"].n!==3||D.filter(d=>F.icinde(d,"ETÜT/02-01 Reperaj")).length!==2) H.push("dosya-tarayici: klasör süzgeci yanlış"); }
+    if(K.n!==4||K.alt["ETÜT"].n!==3||D.filter(d=>F.icinde(d,"ETÜT/02-01 Reperaj")).length!==2) H.push("dosya-tarayici: klasör süzgeci yanlış");
+    // TK-KLASOR-SABLON: boş klasör ağaçta görünür, sayı şişmez
+    const K2=F.agacKur(D,["ETÜT/02-01 Reperaj","ETÜT/02-04 Üretim Resmi/Part-1"]); if(K2.n!==4||K2.alt["ETÜT"].n!==3||!K2.alt["ETÜT"].alt["02-04 Üretim Resmi"].alt["Part-1"]||!/data-gen/.test(td)||!/data-dar/.test(td)) H.push("klasor-sablon: boş klasörler ağaçta yok"); }
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }
