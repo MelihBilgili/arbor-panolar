@@ -4035,7 +4035,7 @@ async function pdfBlob(Y){ const ifr=document.createElement("iframe"); ifr.style
    16: Fransa ilk gönderimde "ARBOR Offre de prix_<YYMMDD>.pdf" — s.2 tablosu: Client, Projet, Réf, Par, Date, Total quantité, Pose = pose fiyatı,
        Livré sur chantier = formdaki Livré sur chantier, Fourniture & Bureau d'étude = Livré sur chantier − pose. İlk gönderim = revizyon değil. */
 async function pdfLibAl(){ if(window.PDFLib) return window.PDFLib; await new Promise((ok,no)=>{ const s=document.createElement("script"); s.src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"; s.onload=ok; s.onerror=()=>no(new Error("pdf-lib yüklenemedi")); document.head.appendChild(s); }); if(!window.PDFLib) throw new Error("pdf-lib yüklenemedi"); return window.PDFLib; }
-const SABLON={cgv:["cgv_fr_260925.pdf",0],po:["price_offer_en.pdf",4],odp:["offre_de_prix_fr.pdf",16],ps:["process_stages_en.pdf",7] /* SOUM-261221-MKB62-PS */};
+const SABLON={cgv:["cgv_fr_260925.pdf",0],cgv0:["cgv_fr_260925_sanspose.pdf",0]/* SOUM-261230-CGV-SANSPOSE */,po:["price_offer_en.pdf",4],odp:["offre_de_prix_fr.pdf",16],ps:["process_stages_en.pdf",7] /* SOUM-261221-MKB62-PS */};
 /* SOUM-261221-MKB62-ILK (21.12.2026, Melike Başaran; Melih onayı): Price Offer / Offre de prix (ve İngiltere'de ARBOR Process Stages) yalnız ilk teklif mailinde.
    İlk değil: formda Revize = Evet ya da kayıt revize; YD satırının proje no'su revizyon (xxxxx-yy, yy ≠ 00); ya da bu YD satırına bağlı başka bir teklif daha önce müşteriye gönderilmiş. */
 async function ilkTeklifMi(){ if($("f_revize").value==="1"||(S.kaynak&&S.kaynak.revize)) return false; const id=ydId(); if(!id) return true;
@@ -4044,7 +4044,7 @@ async function ilkTeklifMi(){ if($("f_revize").value==="1"||(S.kaynak&&S.kaynak.
 async function sablonAl(k){ const [ad,n]=SABLON[k], al=u=>fetch(new URL("sablon/"+u+"?v=261130",location.href)).then(x=>{ if(!x.ok) throw new Error("Şablon okunamadı: "+u+" ("+x.status+")"); return x.arrayBuffer(); });
   const L=n?await Promise.all([...Array(n).keys()].map(i=>al(ad+".p"+i))):[await al(ad)], u=new Uint8Array(L.reduce((a,b)=>a+b.byteLength,0)); let o=0; L.forEach(b=>{ u.set(new Uint8Array(b),o); o+=b.byteLength; }); return u; }
 const frTeklif=()=>!EN()&&$("f_bolge").value==="fr";
-async function cgvEkle(b){ if(!frTeklif()) return b; try{ const P=await pdfLibAl(), d=await P.PDFDocument.load(await b.arrayBuffer()), c=await P.PDFDocument.load(await sablonAl("cgv"));
+async function cgvEkle(b){ if(!frTeklif()) return b; try{ const P=await pdfLibAl(), d=await P.PDFDocument.load(await b.arrayBuffer()), c=await P.PDFDocument.load(await sablonAl($("f_mont").value==="0"?"cgv0":"cgv")); /* SOUM-261230-CGV-SANSPOSE (30.12.2026, Melih «a»): montajsız (Sans pose) teklifte Article 7'deki «offerts avec pose uniquement… ne peuvent pas être fournis sans pose» cümlesi bulunmayan şart metni */
     /* SOUM-CGV-TERMIN (18.12.2026, Melih/MKB): CGV s.2 «Au minimum 10 semaines de production…» — sabit 10 yerine formdaki üretim süresi (SOUM-OZET-TERMIN gibi) */
     { const u=(String($("f_uretim").value||"").match(/\d{1,2}/)||[""])[0]; if(u){ const g=c.getPage(1), f=await c.embedFont(P.StandardFonts.Helvetica), sz=9.12, w=f.widthOfTextAtSize(u,sz);
       g.drawRectangle({x:117.9,y:441.8,width:10.7,height:9.8,color:P.rgb(1,1,1)}); g.drawText(u,{x:128.34-w,y:444.09,size:sz,font:f,color:P.rgb(0,0,0)}); } }
@@ -4722,7 +4722,7 @@ function basYuk(){ const h=document.querySelector("body>header"); return h&&getC
 })();
 </script>
 <!-- /ARBOR-DRAGSCROLL -->
-<script src="../tk_dosya.js?v=261230c"></script><!-- TK-DEGER --><!-- TK-DOSYA -->
+<script src="../tk_dosya.js?v=261230e"></script><!-- TK-DEGER --><!-- TK-DOSYA -->
 <script>/* SOUM-261215-YD-PROJE-KILIT (15.12.2026, Melih): teklif yalnız YD Satış 1/2 satırına bağlı hazırlanır.
    YD satırı seçilmeden Proje bilgileri ve 2 · Teklif bilgileri'ndeki Proje ismi / Şirket kapalı (yalnız proje seçme düğmesi);
    satır seçiliyse Proje ismi ve Şirket YD satırından gelir, elle yazılmaz (arşivden açılan YD'li kayıtta kayıtlı değer kalır, salt-okunur). */

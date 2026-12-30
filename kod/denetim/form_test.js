@@ -63,5 +63,9 @@ try{
     if(K.n!==4||K.alt["ETÜT"].n!==3||D.filter(d=>F.icinde(d,"ETÜT/02-01 Reperaj")).length!==2) H.push("dosya-tarayici: klasör süzgeci yanlış");
     // TK-KLASOR-SABLON: boş klasör ağaçta görünür, sayı şişmez
     const K2=F.agacKur(D,["ETÜT/02-01 Reperaj","ETÜT/02-04 Üretim Resmi/Part-1"]); if(K2.n!==4||K2.alt["ETÜT"].n!==3||!K2.alt["ETÜT"].alt["02-04 Üretim Resmi"].alt["Part-1"]||!/data-gen/.test(td)||!/data-dar/.test(td)) H.push("klasor-sablon: boş klasörler ağaçta yok"); }
+  // TK-TOPLU-INDIR: ZIP içinde aynı ad çakışmaz; geçersiz karakter kalmaz
+  { const td=fs.readFileSync("app/tk_dosya.js","utf8"), z=new Function(td.slice(td.indexOf("  function zipAdlari("),td.indexOf("  function gun("))+";return zipAdlari;")(); if(z([{ad:"a.pdf"},{ad:"A.pdf"},{ad:"a.pdf"},{ad:"x/y"}]).join("|")!=="a.pdf|A (2).pdf|a (3).pdf|x_y") H.push("toplu-indir: ZIP dosya adları çakışıyor"); }
+  // SOUM-261230-CGV-SANSPOSE: Sans pose şart metni ayrı şablondan gelir
+  if(!/f_mont"\)\.value==="0"\?"cgv0":"cgv"/.test(t)||!fs.existsSync("app/soum/sablon/cgv_fr_260925_sanspose.pdf")) H.push("cgv-sanspose: montajsız teklifte «avec pose uniquement» cümlesi çıkıyor");
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }

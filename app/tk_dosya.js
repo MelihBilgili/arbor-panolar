@@ -34,6 +34,7 @@
     /* TK-DOSYA-TARAYICI */
     "#tkd .tar{display:flex;gap:12px;align-items:stretch;margin-bottom:10px;border:1px solid #d9e1e9;border-radius:8px;overflow:hidden}#tkd .sol{width:330px;flex:none;display:flex;flex-direction:column;background:#f7f9fb;border-right:1px solid #d9e1e9}#tkd .sol.kp{width:auto}#tkd .sol.kp .agac,#tkd .sol.kp [data-gen],#tkd .sol.kp [data-dar]{display:none}#tkd .abas{display:flex;gap:5px;flex-wrap:wrap;padding:7px 8px;border-bottom:1px solid #d9e1e9}#tkd .abas button{font:inherit;font-size:12px;cursor:pointer;border:1px solid #9db3c8;border-radius:6px;background:#fff;padding:3px 7px}#tkd .agac{flex:1;padding:8px 0;max-height:66vh;overflow:auto}#tkd .agac div.bos span{color:#7b8896}" +
     "#tkd .agac div{display:flex;gap:6px;padding:4px 10px 4px 0;cursor:pointer;line-height:1.3;overflow-wrap:anywhere}#tkd .agac div:hover{background:#e9f0f7}#tkd .agac div.sec{background:#dbe8f5;font-weight:600}#tkd .agac i{font-style:normal;width:12px;flex:none;color:#5a6b7c;text-align:center}#tkd .agac u{margin-left:auto;text-decoration:none;color:#6a7888;font-weight:400}" +
+    "#tkd .sk{width:26px;text-align:center}#tkd .sk input{width:16px;height:16px;cursor:pointer;margin:1px 0}#tkd .ubas{float:right;padding:5px 0}#tkd .ubas button{font:inherit;cursor:pointer;border:1px solid #1f5fa8;border-radius:6px;background:#1f5fa8;color:#fff;padding:5px 12px}#tkd .ubas button:disabled{background:#eef1f4;color:#6a7888;border-color:#c9d2db;cursor:default}" +
     "#tkd .orta{flex:1;min-width:0;max-height:71vh;overflow:auto;padding-right:8px}#tkd .orta b.bs{display:block;padding:8px 6px;color:#33506e}#tkd .orta th{position:sticky;top:0;white-space:nowrap}#tkd .orta td{overflow-wrap:anywhere}#tkd .orta td.nw{white-space:nowrap;overflow-wrap:normal}" +
     "@media(max-width:760px){#tkd .tar{flex-direction:column}#tkd .sol{width:auto;border-right:0;border-bottom:1px solid #d9e1e9}#tkd .agac{max-height:28vh}}";
   document.head.appendChild(css);
@@ -117,7 +118,7 @@
   function icinde(d, yol) { var k = String(d.klasor || ""); return !yol || k === yol || k.indexOf(yol + "/") === 0; }
   function yollar(K) { var o = []; (function g(n) { Object.keys(n.alt).forEach(function (a) { o.push(n.alt[a].yol); g(n.alt[a]); }); })(K); return o; }
   function tarayici(kap, L, S) {
-    var K = agacKur(L, S), sol = kap.querySelector(".sol"), SEC = null, ACK = {}, ag = kap.querySelector(".agac"), or = kap.querySelector(".orta");
+    var K = agacKur(L, S), sol = kap.querySelector(".sol"), SEC = null, ACK = {}, ag = kap.querySelector(".agac"), or = kap.querySelector(".orta"), CK = {}, MES = false; /* CK: seçilen dosya id'leri; klasör değişince korunur */
     Object.keys(K.alt).forEach(function (a) { ACK[a] = 1; });
     function dal(n, d) {
       return Object.keys(n.alt).sort(function (a, b) { return a.localeCompare(b, "tr", { numeric: true }); }).map(function (a) {
@@ -128,11 +129,36 @@
     function ciz() {
       ag.innerHTML = "<div data-son class='" + (SEC === null ? "sec" : "") + "' style='padding-left:10px'><i>🕘</i><span>Son yüklenenler</span></div><div data-k='' class='" + (SEC === "" ? "sec" : "") + "' style='padding-left:10px'><i></i><span>Tüm dokümanlar</span><u>" + K.n + "</u></div>" + dal(K, 0);
       var S = SEC === null ? L.slice(0, 30) : L.filter(function (d) { return icinde(d, SEC); });
-      or.innerHTML = "<b class='bs'>" + (SEC === null ? "Son yüklenenler" : SEC ? esc(SEC) : "Tüm dokümanlar") + "</b><table><thead><tr><th>Doküman Adı</th><th>Uzantı</th><th>Proje</th><th>Firma</th><th>Departman</th><th>İlgili Part</th><th>Doküman No</th><th>Tarih</th></tr></thead><tbody>" + S.map(function (d) {
+      GOR = S.filter(function (d) { return d.durum === "tamam"; });
+      or.innerHTML = "<div class='ubas'><button type='button' data-indir></button></div><b class='bs'>" + (SEC === null ? "Son yüklenenler" : SEC ? esc(SEC) : "Tüm dokümanlar") + "</b><table><thead><tr><th class='sk'><input type='checkbox' data-hep title='Görünenlerin tümünü seç' aria-label='Tümünü seç'></th><th>Doküman Adı</th><th>Uzantı</th><th>Proje</th><th>Firma</th><th>Departman</th><th>İlgili Part</th><th>Doküman No</th><th>Tarih</th></tr></thead><tbody>" + S.map(function (d) {
         var tr = d.tarih ? new Date(d.tarih).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
-        return "<tr><td>" + esc(d.ad) + "<div style='color:" + (d.durum === "hata" ? "#b40000" : "#6a7888") + ";font-size:12px'>" + (d.durum === "tamam" ? boy(d.boyut) : esc(d.durum)) + (SEC === null && d.klasor ? " · " + esc(d.klasor) : "") + "</div></td><td class='nw'>" + esc(d.uzanti) + "</td><td>" + esc(d.proje) + "</td><td>" + esc(d.firma) + "</td><td>" + esc(d.departman) + "</td><td>" + esc(d.part) + "</td><td>" + esc(d.dokuman_no) + "</td><td class='nw'>" + tr + "</td></tr>";
+        return "<tr><td class='sk'>" + (d.durum === "tamam" ? "<input type='checkbox' data-id='" + (+d.id) + "'" + (CK[d.id] ? " checked" : "") + " aria-label='Seç: " + esc(d.ad) + "'>" : "") + "</td><td>" + esc(d.ad) + "<div style='color:" + (d.durum === "hata" ? "#b40000" : "#6a7888") + ";font-size:12px'>" + (d.durum === "tamam" ? boy(d.boyut) : esc(d.durum)) + (SEC === null && d.klasor ? " · " + esc(d.klasor) : "") + "</div></td><td class='nw'>" + esc(d.uzanti) + "</td><td>" + esc(d.proje) + "</td><td>" + esc(d.firma) + "</td><td>" + esc(d.departman) + "</td><td>" + esc(d.part) + "</td><td>" + esc(d.dokuman_no) + "</td><td class='nw'>" + tr + "</td></tr>";
       }).join("") + "</tbody></table>" + (S.length ? "" : "<div class='dur' style='padding:8px 6px'>Bu klasörde henüz dosya yok.</div>");
+      dugme();
     }
+    var GOR = [], ILER = "";
+    function secili() { return L.filter(function (d) { return CK[d.id]; }); }
+    function dugme(y) {
+      var b = or.querySelector("[data-indir]"), n = secili().length, h = or.querySelector("[data-hep]"), g = GOR.filter(function (d) { return CK[d.id]; }).length;
+      if (y !== undefined) ILER = y;
+      b.textContent = MES ? "Hazırlanıyor… " + ILER : "Seçilenleri İndir (" + n + ")";
+      b.disabled = MES || !n; h.checked = !!GOR.length && g === GOR.length; h.indeterminate = g > 0 && g < GOR.length; h.disabled = !GOR.length;
+    }
+    or.addEventListener("change", function (e) {
+      var x = e.target;
+      if (x.hasAttribute("data-hep")) { GOR.forEach(function (d) { if (x.checked) CK[d.id] = 1; else delete CK[d.id]; }); or.querySelectorAll("input[data-id]").forEach(function (c) { c.checked = x.checked; }); }
+      else if (x.dataset.id) { if (x.checked) CK[x.dataset.id] = 1; else delete CK[x.dataset.id]; }
+      else return;
+      dugme();
+    });
+    or.addEventListener("click", async function (e) {
+      if (!e.target.closest("[data-indir]") || MES) return;
+      var D = secili(); if (!D.length) return;
+      MES = true; dugme("");
+      try { var r = await topluIndir(D, dugme); CK = {}; or.querySelectorAll("input[data-id]").forEach(function (c) { c.checked = false; }); if (r.hata.length) alert(r.n + " dosya indirildi, " + r.hata.length + " dosya okunamadı:\n" + r.hata.join("\n")); }
+      catch (x) { alert("İndirilemedi: " + (x.message || x)); }
+      MES = false; dugme();
+    });
     kap.querySelector("[data-gen]").onclick = function () { yollar(K).forEach(function (y) { ACK[y] = 1; }); ciz(); };
     kap.querySelector("[data-dar]").onclick = function () { ACK = {}; ciz(); };
     kap.querySelector("[data-pnl]").onclick = function () { this.textContent = sol.classList.toggle("kp") ? "▶ Klasörler" : "◀ Klasörler"; };
@@ -143,6 +169,48 @@
       ciz(); or.scrollTop = 0;
     };
     ciz();
+  }
+  /* TK-TOPLU-INDIR (30.12.2026, Deniz Aslan; Melih «a»): seçilen dokümanlar; tek dosya kendi adıyla, birden çoğu tek ZIP. Dosya baytları edge `ceviri` {islem:"dosya"} ile gelir (dosyalar OneDrive'da). */
+  function zipAdlari(L) {
+    var var_ = {};
+    return L.map(function (d) {
+      var ad = String(d.ad || "dosya").replace(/[\\/:*?"<>|\x00-\x1f]/g, "_"), m = /^(.*?)(\.[^.]{1,8})?$/.exec(ad), s = ad, n = 1;
+      while (var_[s.toLowerCase()]) s = m[1] + " (" + (++n) + ")" + (m[2] || "");
+      var_[s.toLowerCase()] = 1; return s;
+    });
+  }
+  function gun() { return new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" }); }
+  function kaydet(b, ad) { var a = document.createElement("a"), u = URL.createObjectURL(b); a.href = u; a.download = ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+  async function baytlar(id) {
+    var c = await istemci(), U = "https://zehysygpqxqmrzangvuc.supabase.co/functions/v1/ceviri", K = "sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc";
+    for (var t0 = Date.now(); ;) {
+      var s = await c.auth.getSession(), tok = s && s.data && s.data.session && s.data.session.access_token; if (!tok) throw new Error("Oturum bulunamadı");
+      var r = await fetch(U, { method: "POST", headers: { "Content-Type": "application/json", apikey: K, Authorization: "Bearer " + tok }, body: JSON.stringify({ islem: "dosya", tur: "proje", id: id }) });
+      if (r.status === 202) { if (Date.now() - t0 > 150000) throw new Error("OneDrive yanıt vermedi"); await new Promise(function (z) { setTimeout(z, 3000); }); continue; }
+      if (!r.ok) { var e = await r.json().catch(function () { return {}; }); throw new Error(e.error || "HTTP " + r.status); }
+      return await r.blob();
+    }
+  }
+  var ZIPS = null;
+  function jszip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    return ZIPS || (ZIPS = new Promise(function (ok, no) { var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"; s.onload = function () { ok(window.JSZip); }; s.onerror = function () { ZIPS = null; no(new Error("ZIP bileşeni yüklenemedi")); }; document.head.appendChild(s); }));
+  }
+  async function topluIndir(L, durum) {
+    if (L.length === 1) { kaydet(await baytlar(L[0].id), zipAdlari(L)[0]); return { n: 1, hata: [] }; }
+    if (L.reduce(function (a, d) { return a + (+d.boyut || 0); }, 0) > 1024 * 1048576) throw new Error("Seçilenler 1 GB'ı geçiyor; daha az dosya seçiniz.");
+    var Z = new (await jszip())(), A = zipAdlari(L), H = [], sira = 0, bitti = 0;
+    async function isci() {
+      while (sira < L.length) {
+        var i = sira++;
+        try { Z.file(A[i], await baytlar(L[i].id)); } catch (e) { H.push(L[i].ad + ": " + (e.message || e)); }
+        durum(++bitti + "/" + L.length);
+      }
+    }
+    await Promise.all([isci(), isci(), isci()]);
+    if (H.length === L.length) throw new Error("Hiçbir dosya okunamadı.\n" + H.join("\n"));
+    durum("ZIP"); kaydet(await Z.generateAsync({ type: "blob", compression: "STORE" }), "Dokumanlar_" + gun() + ".zip");
+    return { n: L.length - H.length, hata: H };
   }
   async function indir(yol, parca, ad) {
     var c = await istemci(); var dur = document.getElementById("tkd-dur");
@@ -194,7 +262,7 @@
     dur.textContent = "";
     await yenile();
   }
-  window.TK_DOSYA = { ac: ac, santiye: santiye, _agac: agacKur, _icinde: icinde, _yollar: yollar };
+  window.TK_DOSYA = { ac: ac, santiye: santiye, _agac: agacKur, _icinde: icinde, _yollar: yollar, _zipAdlari: zipAdlari };
   /* SANT-KLASOR (30.12.2026, Melih): şantiye formunda proje adının yanında 📁; yalnız o formun projeleri (rpc santiye_proje_klasor), yalnız görüntüleme */
   async function santiye(form) {
     var c = await istemci(); if (!c) return;
