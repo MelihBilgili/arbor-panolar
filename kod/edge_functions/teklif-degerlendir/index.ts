@@ -85,8 +85,16 @@ async function kaynaklar(yd: number, tid: number) {
       else { tx2 = x; ad2 = sp.split("/").pop()!.replace(/^\d+_/, ""); } }
   }
   if (t.pdf_yolu) { pdfAd = String(t.pdf_yolu).split("/").pop()!.replace(/^\d+_/, ""); tx = await oku(t.pdf_yolu); }
-  const T = `## ARBOR TEKLİFİ #${t.id} (ref ${t.ref || ""}, ${t.tarih || ""}${t.revize ? ", revize" : ""}) — ${t.poz_adet || "?"} poz, ${t.urun_adet || "?"} ürün, ${t.m2 || "?"} m², ağaç ${t.agac || "?"}, para birimi ${t.para_birimi || "EUR"}${tx ? `\nEklenecek PDF: ${pdfAd}` : ""}\n${tx ? kes(tx, 50000) : "(Teklif PDF metni okunamadı; yalnız yukarıdaki özet bilgiler var.)"}${tx2 ? `\n\n### MONTAJSIZ (hors pose) PDF: ${ad2}\n${kes(tx2, 12000)}` : ""}`;
-  return { row, teklif: t, metin: B.join("\n\n"), teklifMetin: T, pdfVar: !!tx, toplam: [[pdfAd, tx], [ad2, tx2]].map(([ad, x]) => ({ ad, tutar: x ? toplamBul(x) : null })).filter((x) => x.tutar) as { ad: string; tutar: string }[] };
+  /* YAZISMA-ES-PDF (30.12.2026, Crimée #1188): «11297 / 11300» gibi çok referanslı, elle arşivlenen teklifin öbür PDF'i de değerlendirilir */
+  const RP = String(t.ref || "").split("/").map((x: string) => x.trim()).filter(Boolean); let ekPdf = ""; const ekTop: [string, string][] = [];
+  if (tx && RP.length > 1 && RP.every((x: string) => /\d{4,}/.test(x)) && /^yazisma\//.test(t.pdf_yolu)) {
+    const refVar = (tx: string, p: string) => new RegExp("(^|\\D)" + p.replace(/\s+/g, "").split("").map((c) => c.replace(/[^\w]/g, "\\$&")).join("\\s*") + "(?!\\d)").test(tx);
+    let kalan = RP.filter((p: string) => !refVar(tx, p));
+    if (kalan.length && kalan.length < RP.length) { const Y = await db(`tk_yazisma?ekler=cs.${encodeURIComponent(JSON.stringify([{ yol: t.pdf_yolu }]))}&select=ekler&limit=1`).catch(() => []) || [];
+      for (const e of (Y[0]?.ekler || []).filter((e: any) => e.yol && e.yol !== t.pdf_yolu && /\.pdf$/i.test(e.ad || ""))) { if (!kalan.length) break; const x = await oku(e.yol); if (!kalan.some((p: string) => refVar(x, p))) continue;
+        kalan = kalan.filter((p: string) => !refVar(x, p)); ekPdf += `\n\n### AYNI TEKLİFİN ÖBÜR PDF'İ (o da eklenecek): ${e.ad}\n${kes(x, 50000)}`; ekTop.push([e.ad, x]); } } }
+  const T = `## ARBOR TEKLİFİ #${t.id} (ref ${t.ref || ""}, ${t.tarih || ""}${t.revize ? ", revize" : ""}) — ${t.poz_adet || "?"} poz, ${t.urun_adet || "?"} ürün, ${t.m2 || "?"} m², ağaç ${t.agac || "?"}, para birimi ${t.para_birimi || "EUR"}${tx ? `\nEklenecek PDF: ${pdfAd}` : ""}\n${tx ? kes(tx, 50000) : "(Teklif PDF metni okunamadı; yalnız yukarıdaki özet bilgiler var.)"}${tx2 ? `\n\n### MONTAJSIZ (hors pose) PDF: ${ad2}\n${kes(tx2, 12000)}` : ""}${ekPdf}`;
+  return { row, teklif: t, metin: B.join("\n\n"), teklifMetin: T, pdfVar: !!tx, toplam: [[pdfAd, tx], [ad2, tx2], ...ekTop].map(([ad, x]) => ({ ad, tutar: x ? toplamBul(x) : null })).filter((x) => x.tutar) as { ad: string; tutar: string }[] };
 }
 
 const MADDE_SEMA = `{"no":1,"tur":"gereksinim"|"soru","konu":"<Türkçe 2-5 kelime>","istek":"<müşterinin isteği/sorusu, Türkçe, tek cümle>","kaynak":"<mail #id tarih | dosya adı s.N | revizyon notu>","alinti":"<kaynaktaki cümle aynen, orijinal dilde, ≤200 karakter>","durum":"karsilandi"|"kismen"|"karsilanmadi"|"belirsiz","nasil":"teklif"|"mail"|"teklif+mail"|"yok","aciklama":"<Türkçe: teklifte/mailde nerede karşılandı ya da tam olarak ne eksik/farklı>"}`;
@@ -270,14 +278,15 @@ ${metin}`;
 async function kontrol(b: any, kim: string) {
   const yd = +b.yd, tid = +b.teklif_id, html = String(b.html || ""); if (!yd || !tid || !html) throw new Error("yd/teklif/html eksik");
   const h = await hash(html);
-  const eski = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&kullanildi_at=is.null&order=id.desc&limit=1&select=id,sonuc,eksik`))?.[0];
+  let eski = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&kullanildi_at=is.null&order=id.desc&limit=1&select=id,sonuc,eksik`))?.[0];
+  if (eski && eski.sonuc?.pdf === false && !eski.sonuc.kova) eski = null; /* YAZISMA-KOVA: teklif PDF'i okunmadan yapılmış değerlendirme bir kez yenilenir */
   const arka = (id: number, YM: string) => { /* @ts-ignore */ EdgeRuntime.waitUntil(ikinciKayit(id, yd, tid, html, YM).catch((e) => console.error("ikinci", e))); };
   if (eski) { const z = eski.sonuc?.ikinci; if (!z || (z.durum !== "tamam" && !bekler(z))) { eski.sonuc = { ...eski.sonuc, ikinci: SURUYOR() }; await db(`yazisma_teklif_degerlendirme?id=eq.${eski.id}`, { method: "PATCH", body: JSON.stringify({ sonuc: eski.sonuc }) }); arka(eski.id, ""); }
     return { id: eski.id, sonuc: eski.sonuc, eksik: eski.eksik, hash: h, yeni: false }; }
   const ts = b.taslak_id ? (await db(`yazisma_taslak?id=eq.${+b.taslak_id}&select=id,soum_teklif_id,degerlendirme,degerlendirme_hash`))?.[0] : null;
   const YL = await yanitlarAl(yd, tid), YM = YL.length ? `\n\n## KULLANICI YANITLARI (önceki değerlendirmeye)\n${YANIT_KURAL}\n${kes(JSON.stringify(YL.map((y: any) => ({ konu: y.konu, yanit: y.metin }))), 8000)}` : "";
   let sonuc: any;
-  if (!YL.length && ts && ts.soum_teklif_id === tid && ts.degerlendirme_hash === h && ts.degerlendirme) sonuc = ts.degerlendirme;
+  if (!YL.length && ts && ts.soum_teklif_id === tid && ts.degerlendirme_hash === h && ts.degerlendirme && ts.degerlendirme.pdf !== false) sonuc = ts.degerlendirme;
   else {
     const K = await kaynaklar(yd, tid);
     const onceki = ts && ts.degerlendirme && Array.isArray(ts.degerlendirme.maddeler) && ts.degerlendirme.teklif_id === tid ? ts.degerlendirme.maddeler : null;
@@ -315,7 +324,7 @@ ${K.teklifMetin}`;
       sonuc = { maddeler: Array.isArray(o.maddeler) ? o.maddeler : [], ozet: String(o.ozet || ""), pdf: K.pdfVar, teklif_id: tid, at: new Date().toISOString() };
     }
   }
-  if (YL.length) sonuc = { ...sonuc, yanitlar: YL };
+  sonuc = { ...sonuc, kova: 1 }; if (YL.length) sonuc = { ...sonuc, yanitlar: YL };
   const arkada = !sonuc.ikinci || sonuc.ikinci.durum !== "tamam"; if (arkada) sonuc = { ...sonuc, ikinci: SURUYOR() };
   const eksik = sayim(sonuc.maddeler);
   const ins = (await db(`yazisma_teklif_degerlendirme`, { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ yd_satir_id: yd, soum_teklif_id: tid, taslak_id: ts ? ts.id : null, mail_hash: h, sonuc, eksik, kim }) }))?.[0];
