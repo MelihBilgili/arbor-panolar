@@ -53,5 +53,13 @@ try{
     if(!/kalan\.size < RP\.length\) throw/.test(my)||!/YAZISMA-ES-PDF/.test(td)||!/pdf === false && !eski\.sonuc\.kova/.test(td)) H.push("yazisma-es-pdf: iki PDF'li teklif eksik PDF'le gidebiliyor ya da PDF okunmadan değerlendiriliyor");
     if(!/if \(!K\.pdfVar\) return \{ durum: "yapilamadi"/.test(td)) H.push("ikinci-pdfsiz: ikinci okuma teklif PDF'i okunmadan sonuç veriyor");
     if(!/m\.isDraft\) return false/.test(my)||!/hasAttachments,isDraft"/.test(my)) H.push("yazisma-taslak: Outlook taslağı gelen mail sayılıyor"); }
+  // SOUM-261230-PANJUR-MOTOR / KANAT-OKU (Aulnay 11663, 33 Rodier 11666)
+  { const pv=new Function(al("panjurVar")+";return panjurVar;")(); [["","CK-PJ-12 Geplast",true],["Motorlu Geplast","CK-PJ-1",null],["Panjur Var","",true],["Panjur Yok","-PJ-",false],["","",false]].forEach(([a,m,b])=>{ if(b!==null&&!!pv(a,m)!==b) H.push("panjur-motor: «"+a+"» / «"+m+"» yanlış okunuyor"); });
+    const YF=require("../../app/soum/yaklasik_fiyat.js"), KC=require("../../app/soum/kendi_cizim.js"), tp=(x,L,H2)=>{ const c=YF.cozumle({poz:"X",tip:x,L:L,H:H2,acilim:""},{}); return c.kisi||KC.yapi(c).kanat+"/"+KC.yapi(c).sabit; };
+    if(tp("F bois 2 OF",1550,2370)!=="2/0"||tp("PF bois 1 fixe + 2 OF",2380,2280)!=="2/1"||tp("Fenêtre 1 vantail OF",900,1500)!=="1/0"||!/sığmıyor/.test(tp("F bois 4 OF asym.",1550,2750))) H.push("kanat-oku: «n OF» tipi yanlış kanat sayısıyla okunuyor");
+    if(!/SOUM-261230-E30-SOLAR/.test(t)) H.push("e30-solar: solar kaplamalı E30 camlar alternatiflerde yok"); }
+  // TK-DOSYA-TARAYICI
+  { const td=fs.readFileSync("app/tk_dosya.js","utf8"), F=new Function(td.slice(td.indexOf("  function agacKur("),td.indexOf("  function tarayici("))+";return {agacKur,icinde};")(); const D=[{klasor:"ETÜT/02-01 Reperaj"},{klasor:"ETÜT/02-01 Reperaj/P1"},{klasor:"ETÜT/02-01 Reperaj2"},{klasor:""}], K=F.agacKur(D);
+    if(K.n!==4||K.alt["ETÜT"].n!==3||D.filter(d=>F.icinde(d,"ETÜT/02-01 Reperaj")).length!==2) H.push("dosya-tarayici: klasör süzgeci yanlış"); }
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }
