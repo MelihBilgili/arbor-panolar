@@ -572,7 +572,7 @@
     el.querySelectorAll("[data-ekyol]").forEach(function(a){ a.onclick=async function(e){ e.preventDefault(); var r=await fn({islem:"ek",yol:a.dataset.ekyol}); if(r.url) window.open(r.url,"_blank"); }; });
     try{ var CI={}; L.forEach(function(x){ (x.ekler||[]).forEach(function(e){ if(e.cid&&e.yol) CI[e.cid]=e.yol; }); }); el.querySelectorAll("img[data-cid]").forEach(function(im){ var y=CI[im.getAttribute("data-cid")]; if(y) fn({islem:"ek",yol:y}).then(function(r){ if(r&&r.url){ im.src=r.url; im.style.maxWidth="100%"; } }); }); }catch(_e){} /* YAZISMA-GORSEL: zincirde satır içi görseller */
   }
-  /* YD-BANT-CIP (29.12.2026, Melih): uyarı bantları lacivert başlıkta «Son bırakılanlar»ın sağında düğme; tıklanınca liste altında açılır, sayısı 0 olan görünmez */
+  /* YD-BANT-CIP (29.12.2026, Melih): uyarı bantları lacivert başlığın ortasında düğme (YD-BANT-DUZEN 30.12.2026: Cevapsız soru, Eksik tutanak, Kazanana teklif); tıklanınca liste altında açılır, sayısı 0 olan görünmez */
   var CIPA=null;
   function cipYap(id,sira){ var y=document.getElementById("yz-cipler");
     if(!y){ var s=document.createElement("style"); s.textContent="#yz-cipler{display:contents}#yz-cipler>.yz-cip{display:inline-flex;gap:6px;align-items:center;font:13px 'Segoe UI',system-ui,sans-serif}"
@@ -580,8 +580,8 @@
         +"#yz-cipler .yz-cp{position:fixed;z-index:9000;right:10px;width:min(980px,96vw);max-height:62vh;overflow:auto;box-sizing:border-box;background:#fff;border:1px solid #b9c6d3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:6px 12px;line-height:1.4;color:#1c2430}"
         +"#yz-cipler .yz-cp .yt{font:inherit;font-size:11px;border:1px solid #9fb4c9;background:#fff;color:#16324f;border-radius:10px;padding:1px 8px;cursor:pointer}"
         +"#yz-cipler .yz-cl>a,#yz-cipler .yz-cl>span{display:block;margin:0!important;padding:5px 0;border-top:1px solid #e4ebf3}#yz-cipler .yz-cl>:first-child{border-top:0}"
-        +"header.arb-mh .hbar{flex:1 1 0;min-width:0}header .hbar .ydb{flex:1 1 0;min-width:0;flex-wrap:wrap;display:flex!important;gap:5px!important;margin-left:0}header .hbar .tkgsay:empty,header .hbar .msg:empty,header .hbar .ydm-durum:empty{display:none}header .hbar .ydb-cip,header .hbar .ydb-son,#yz-cipler .yz-cb{padding:0 8px;font-size:12px}@media print{#yz-cipler{display:none}}"; document.head.appendChild(s);
-      y=document.createElement("span"); y.id="yz-cipler"; var son=document.getElementById("ydb-son"); if(son) son.insertAdjacentElement("afterend",y); else (document.querySelector("header .hbar")||document.querySelector("header")||document.body).appendChild(y); }
+        +"#yd-uyari .yz-cp{right:auto!important;left:max(2vw,min(600px,calc(100vw - 990px)))}header .hbar .ydb-cip,#yz-cipler .yz-cb{padding:0 8px;font-size:12px}@media print{#yz-cipler{display:none}}"; document.head.appendChild(s);
+      y=document.createElement("span"); y.id="yz-cipler"; (document.getElementById("yd-uyari")||document.querySelector("header .hbar")||document.querySelector("header")||document.body).appendChild(y); }
     var b=document.createElement("span"); b.id=id; b.className="yz-cip"; b.dataset.sira=sira; var o=[].filter.call(y.children,function(c){ return +c.dataset.sira>sira; })[0]; y.insertBefore(b,o||null); return b; }
   function cipTus(ek,ad,acik,renk,ti){ return '<button type="button" class="yz-cb" title="'+esc(ti||"")+'" '+ek+' aria-expanded="'+!!acik+'" style="color:'+renk+(acik?';background:'+renk:'')+'">'+ad+' ▾</button>'; }
   function cipUst(){ var h=document.querySelector("header"); return Math.max(8,h?h.getBoundingClientRect().bottom+4:56); }
@@ -616,7 +616,7 @@
     if(!bant){ bant=cipYap("yz-top",5); }
     var bh=TOPB.map(function(x){ var t=new Date(x.bas).toLocaleDateString("tr-TR",{day:"2-digit",month:"2-digit"}), kr=+x.is_gunu>2, st='margin-right:10px;color:'+(kr?'#b00020':'#3b2f6b')+';font-weight:'+(kr?'700':'400');
       return x.yd_satir_id?'<a href="#" data-top="'+x.yd_satir_id+'" title="'+esc(x.konu||"")+'" style="'+st+'">'+esc(x.proje||("#"+x.yd_satir_id))+(x.proje_no?' ['+esc(x.proje_no)+']':'')+' '+t+'</a>':x.proje?'<span title="'+esc(x.konu||"")+'" style="'+st+'">'+esc(x.proje)+' '+t+'</span>'/* TOPLANTI-PROJE-AD (23.12.2026): YD satırı olmayan proje adıyla */:'<span title="Toplantı bir projeye eşleşmedi" style="'+st+'">'+esc(x.konu||"Toplantı")+' '+t+' (projesi belirsiz)</span>'; }).join("");
-    if(bant.dataset.sig===bh) return; bant.dataset.sig=bh; cipListe(bant,"🎙 Eksik tutanak: "+TOPB.length,bh,"#4b3a92","Tutanağı eksik toplantılar");
+    if(bant.dataset.sig===bh) return; bant.dataset.sig=bh; cipListe(bant,"🎙 Eksik tutanak: "+TOPB.length,bh,"#880015","Tutanağı eksik toplantılar");
     bant.querySelectorAll("[data-top]").forEach(function(a){ a.onclick=function(e){ e.preventDefault(); var tr=document.querySelector('tr[data-yd="'+a.dataset.top+'"]'); if(!tr) return; tr.scrollIntoView({block:"center"}); tr.style.outline="3px solid #8f7fc9"; setTimeout(function(){ tr.style.outline=""; },3000); }; }); }
   function topCiz(){ topBant(); document.querySelectorAll("tr[data-yd]").forEach(function(tr){ var L=TOP[tr.dataset.yd], sp=tr.querySelector(".yz-tp");
       if(!L){ if(sp){ if(sp.previousSibling&&sp.previousSibling.nodeName==="BR") sp.previousSibling.remove(); sp.remove(); } return; }
@@ -685,7 +685,7 @@
   async function kznRpc(ad,g){ try{ var r=await fetch(SB+"/rest/v1/rpc/"+ad,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(g)}); var o=await r.json().catch(function(){ return null; }); return r.ok?{v:o}:{hata:(o&&o.message)||"Kaydedilemedi; tekrar deneyiniz."}; }catch(e){ return {hata:"Bağlantı kurulamadı; tekrar deneyiniz."}; } }
   function kznMb(){ try{ return JSON.parse(atob(token().split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).email==="int@arbor.com.tr"; }catch(e){ return false; } }
   function kznCiz(){ var bant=document.getElementById("yz-kzn"); if(!KZN.length){ if(bant) bant.remove(); KZA=false; return; }
-    if(!bant){ bant=cipYap("yz-kzn",1);
+    if(!bant){ bant=cipYap("yz-kzn",7);
       bant.addEventListener("input",function(e){ if(e.target.dataset.kzi) KZY[e.target.dataset.kzi]=e.target.value; }); }
     var mb=kznMb(), h=cipTus("data-kzac","🏁 Kazanana teklif: "+KZN.length,KZA,"#a8442a","Kazanan firmaya teklif");
     if(KZA) h+='<div class="yz-cp" style="top:'+cipUst()+'px"><span data-kzm style="color:#b00020;font-weight:600"></span><div style="padding:6px 0;color:#6b5a55">Müşteri ihaleyi kaybetti. Kazanan firmayı müşteriden öğreniniz; «Kazanan için satır aç» deyince aynı proje o firma adına açılır, teklif ona göre düzenlenip gönderilir.</div>'
