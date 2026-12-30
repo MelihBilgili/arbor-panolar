@@ -36,8 +36,8 @@
   function nk(v){ return String(v==null?"":v).toLocaleLowerCase("tr-TR").replace(/\s+/g,""); }
   /* saf: GlassList → Map(poz adı → farklı cam adları) */
   function camMap(L){ var m=new Map(); (Array.isArray(L)?L:[]).forEach(function(p){ var k=nk(p&&p.name); if(!k) return; var a=m.get(k)||[]; (p.glasses||[]).forEach(function(g){ var t=String(g.stockName||"").replace(/\s+/g," ").trim(); if(t&&a.indexOf(t)<0) a.push(t); }); if(a.length) m.set(k,a); }); return m; }
-  /* saf: satıra önerilecek cam; Sayım lamine (ör. 44.2) istiyor, çizimin camı lamine değilse önerilmez */
-  function camOner(m,r){ var a=m&&m.get(nk(r&&r.poz)); if(!a||!a.length) return ""; var lam=/\b\d{2}\.\d\b/; if(lam.test(String(r.mcam||""))&&!a.every(function(t){ return lam.test(t); })) return ""; return a.join(" | "); }
+  /* saf: satıra önerilecek cam; Sayım lamine (ör. 44.2) istiyor, çizimin camı lamine değilse ya da Sayım satine / kumlu istiyor, çizimde yoksa önerilmez */
+  function camOner(m,r){ var a=m&&m.get(nk(r&&r.poz)); if(!a||!a.length) return ""; var lam=/\b\d{2}\.\d\b/; if(lam.test(String(r.mcam||""))&&!a.every(function(t){ return lam.test(t); })) return ""; var mat=/sat[iı]n|kumlu|dépoli|frosted|obscur/i; if(mat.test(String(r.mcam||"")+" "+String(r.pnot||""))&&!a.some(function(t){ return mat.test(t); })) return ""; return a.join(" | "); }
   async function camAl(yd,bitti){ yd=String(yd||""); if(!yd) return null; if(CAM.yd===yd) return CAM.m; if(CAM.is) return null; CAM.is=1;
     try{ var r=await X.sb().rpc("tk_claude_cizim",{p_yd:+yd}); if(r.error) throw r.error; var c=(r.data||[]).find(function(x){ return x.kendi&&x.durum==="hazir"&&x.teklif_var===true&&x.siparis_id&&!x.cam_hata&&!x.eski; }), m=null;
       if(c){ var g=await X.sb().functions.invoke("pencad-api",{body:{path:"Orders/"+c.siparis_id+"/GlassList",query:{includeImages:false}}}); if(g.error) throw g.error; m=camMap(g.data); }
