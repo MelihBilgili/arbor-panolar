@@ -46,5 +46,10 @@ try{
     if(F.frGuvYer({tip:"Fenêtre 2V sur allège"}).alt||!F.frGuvYer({tip:"Fenêtre 2V + allège vitrée fixe"}).alt) H.push("fr-güvenlik: dolu allège cam sayılıyor");
     const q={no:1,kod:"F1",camPdf:"44.2 / 16 / 4"}; if(F.frGuvListe([[q,{kat:"RDC"}],[q,{kat:"RDC"}],[q,{kat:"R+1"}]]).length!==1) H.push("fr-güvenlik: uyarı tek satırda toplanmıyor"); }
   if(/style="[^"]*max-height[^"]*;columns:\d/.test(t)) H.push("gizli-poz: max-height + columns kutusu fazla satırı sağa taşırıp gizler (SOUM-261229-AYK-POZ); grid kullanınız");
+  // YAZISMA-KOVA / YAZISMA-COK-REF (30.12.2026, Crimée #1188): yazisma/ yolu tk-arsiv kovasından okunur; «11297 / 11300» iki PDF'e dağılabilir
+  { const my=fs.readFileSync("kod/edge_functions/musteri-yazisma/index.ts","utf8"), td=fs.readFileSync("kod/edge_functions/teklif-degerlendir/index.ts","utf8");
+    const kb=new Function("yol","return "+my.match(/const kovaBul = \(yol: string\) => (.*);/)[1]); if(kb("yazisma/338/x/a.pdf")!=="tk-arsiv"||kb("pdf/1_a.pdf")!=="soum-teklif"||!/YAZISMA-KOVA/.test(td)) H.push("yazisma-kova: elle arşivlenen teklif PDF'i yanlış kovadan okunuyor");
+    const rv=new Function("tx","p","return "+my.match(/const refVar = \(tx: string, p: string\) => (.*);/)[1]); if(!rv("REF 11297\nPROJET","11297")||!rv("x 11601 - 3 y","11601 -3")||rv("REF 112970","11297")||rv("REF 11297","11300")) H.push("yazisma-cok-ref: çok referanslı teklif eklerde bulunamıyor");
+    if(!/m\.isDraft\) return false/.test(my)||!/hasAttachments,isDraft"/.test(my)) H.push("yazisma-taslak: Outlook taslağı gelen mail sayılıyor"); }
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }
