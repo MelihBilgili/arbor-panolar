@@ -112,6 +112,9 @@ const nrm = (x: any) => String(x ?? "").toLocaleLowerCase("tr").normalize("NFD")
 async function pdfMetin(u8: Uint8Array): Promise<string> {
   try { const { extractText, getDocumentProxy } = await import("npm:unpdf@0.12.1"); const pdf = await getDocumentProxy(u8); const { text } = await extractText(pdf, { mergePages: true }); return String(Array.isArray(text) ? text.join("\n") : text || ""); } catch (_e) { return ""; }
 }
+async function esPdf(yol: string) { /* YAZISMA-ES-PDF: aynı mailin öbür PDF ekleri, asıl adlarıyla */
+  const Y = await db(`tk_yazisma?ekler=cs.${encodeURIComponent(JSON.stringify([{ yol }]))}&select=ekler&limit=1`) || [];
+  return (Y[0]?.ekler || []).filter((e: any) => e.yol && e.yol !== yol && e.ok !== false && !e.atlandi && /\.pdf$/i.test(e.ad || "")).map((e: any) => ({ ad: e.ad, tip: "application/pdf", bucket: e.bucket || "tk-arsiv", yol: e.yol, parca: +e.parca || 0 })); }
 async function teklifHazirla(b: any, row: any, E: any[]) {
   const t = (await db(`soum_teklif?id=eq.${+b.teklif_id}&select=id,proje,firma,ref,yd_satir_id,gecerli,form_yolu,depo_yolu,dosya_adi,pdf_yolu,net_montaj_haric,iskonto,para_birimi`))?.[0];
   if (!t) throw new Error("Seçilen teklif arşivde yok.");
@@ -127,6 +130,7 @@ async function teklifHazirla(b: any, row: any, E: any[]) {
   /* YAZISMA-COK-REF (30.12.2026, MN; Crimée #1188): «11297 / 11300» gibi çok referanslı teklifte referanslar ayrı PDF'lerde olabilir; hepsi ekli PDF'lerin toplamında aranır */
   const RP = ref.split("/").map((x) => x.trim()).filter(Boolean), kalan = new Set(RP.length > 1 && RP.every((x) => /\d{4,}/.test(x)) ? RP : []);
   const refVar = (tx: string, p: string) => new RegExp("(^|\\D)" + p.replace(/\s+/g, "").split("").map((c) => c.replace(/[^\w]/g, "\\$&")).join("\\s*") + "(?!\\d)").test(tx);
+  const refDus = async (e: any) => { const tx = await pdfMetin(await oku(e.bucket, e.yol, +e.parca || 0, e.ad)); let v = false; for (const p of [...kalan]) if (refVar(tx, p)) { kalan.delete(p); v = true; } return v; };
   for (const e of E.filter((x: any) => /\.pdf$/i.test(x.ad || ""))) {
     if (!ref) { bulundu = true; break; }
     const tx = await pdfMetin(await oku(e.bucket, e.yol, +e.parca || 0, e.ad));
@@ -137,7 +141,10 @@ async function teklifHazirla(b: any, row: any, E: any[]) {
     const yol = t.pdf_yolu || (/\.pdf$/i.test(t.depo_yolu || "") ? t.depo_yolu : "");
     if (!yol) throw new Error(`Ekli PDF'lerde arşiv #${t.id} teklifinin referansı (${ref}) bulunamadı. Teklif Hazırlama'dan bu teklifin PDF'ini indirip ekleyiniz.`);
     const bucket = kovaBul(yol), ad = t.pdf_yolu && !(bucket === "tk-arsiv" && t.dosya_adi) ? String(yol).split("/").pop()!.replace(/^\d+_/, "") : (t.dosya_adi || "Offre.pdf");
-    if (!E.some((x: any) => x.yol === yol || nrm(x.ad) === nrm(ad))) E.push({ ad, tip: "application/pdf", bucket, yol, parca: 0 });
+    if (!E.some((x: any) => x.yol === yol || nrm(x.ad) === nrm(ad))) { const e = { ad, tip: "application/pdf", bucket, yol, parca: 0 }; E.push(e); if (kalan.size) await refDus(e); }
+    /* YAZISMA-ES-PDF (30.12.2026): çok referanslı teklifin öbür PDF'i, arşive alınan mailin eklerinden kendiliğinden eklenir; bulunamazsa eksik teklif müşteriye gitmez */
+    if (kalan.size && kalan.size < RP.length && bucket === "tk-arsiv") for (const f of await esPdf(yol)) { if (!kalan.size) break; if (E.some((x: any) => x.yol === f.yol || nrm(x.ad) === nrm(f.ad))) continue; if (await refDus(f)) E.push(f); }
+    if (kalan.size && kalan.size < RP.length) throw new Error(`Bu teklif ${RP.length} referanslı (${ref}); ekli PDF'lerde ${[...kalan].join(", ")} yok. Eksik PDF'i ekleyip yeniden Gönder'e basınız.`);
   }
   return t;
 }
@@ -359,7 +366,7 @@ async function geriTara(yd: number) { /* YAZISMA-GERI-TARA (15.12.2026, Melih): 
 }
 /* YAZISMA-ELLE-KAYIT (15.12.2026, Melih): formdan değil Outlook'tan gönderilen maili bulup satıra kaydetme (yalnız sistem / int@) */
 async function ara(b: any) { const kutu = (await kutular())[b.blok || "YD1"]; const since = new Date(Date.now() - (+b.gun || 2) * 864e5).toISOString();
-  const kl = b.klasor === "inbox" ? "inbox" : "sentitems";
+  const kl = b.klasor === "inbox" ? "inbox" : b.klasor === "drafts" ? "drafts" : "sentitems";
   const r: any = await g(`/users/${kutu}/mailFolders/${kl}/messages?$filter=receivedDateTime ge ${since}&$orderby=receivedDateTime desc&$top=50&$select=id,internetMessageId,subject,toRecipients,ccRecipients,receivedDateTime,hasAttachments,bodyPreview`);
   const qq = String(b.q || "").toLowerCase();
   return (r.value || []).filter((m: any) => !qq || (m.subject + " " + (m.toRecipients || []).map(adr).join(" ") + " " + m.bodyPreview).toLowerCase().includes(qq)).map((m: any) => ({ id: m.id, konu: m.subject, kime: (m.toRecipients || []).map(adr), cc: (m.ccRecipients || []).map(adr), tarih: m.receivedDateTime, ek: m.hasAttachments, oniz: String(m.bodyPreview || "").slice(0, 200) })); }
@@ -420,6 +427,10 @@ Deno.serve(async (req) => {
     if (b.islem === "esitle") { const s0 = await esitle(); const sn = await siniflandir(8).catch(() => 0); return j({ ok: true, sonuc: s0, siniflandirilan: sn }); }
     if (b.islem === "gecmis") { if (kim !== "sistem" && kim !== "int@arbor.com.tr") return j({ error: "yetkisiz" }, 401); return j({ ok: true, sonuc: await gecmis() }); }
     if (b.islem === "ara" || b.islem === "elle_kaydet") { if (kim !== "sistem" && kim !== "int@arbor.com.tr") return j({ error: "yetkisiz" }, 401); return j({ ok: true, sonuc: b.islem === "ara" ? await ara(b) : await elleKaydet(b) }); }
+    if (b.islem === "teklif_dene" || b.islem === "taslak_mi") { if (kim !== "sistem") return j({ error: "yetkisiz" }, 401); /* yalnız okur: mail açmaz, kayıt yazmaz */
+      if (b.islem === "teklif_dene") { const row = (await db(`satis_yd_akis?id=eq.${+b.yd}&select=id,blok,proje,musteri`))?.[0]; const E = (b.ekler || []).slice(); await teklifHazirla(b, row, E); const o: any[] = []; for (const e of E) o.push({ ad: e.ad, bucket: e.bucket, yol: e.yol, boyut: await boyutu(e.bucket, e.yol, e.ad) }); return j({ ok: true, ekler: o }); }
+      const R = await db(`tk_yazisma?id=in.(${(b.ids || []).map((x: any) => +x).filter((x: number) => x > 0).slice(0, 60).join(",")})&select=id,kutu,graph_id`) || [], o: any[] = [];
+      for (const x of R) { try { const m = await g(`/users/${x.kutu}/messages/${encodeURIComponent(x.graph_id)}?$select=isDraft,sentDateTime,from`); o.push({ id: x.id, taslak: m.isDraft, kimden: adr(m.from) }); } catch (e) { o.push({ id: x.id, hata: String(e).slice(0, 60) }); } } return j({ ok: true, sonuc: o }); }
     if (b.islem === "geri_tara") return j({ ok: true, sonuc: await geriTara(+b.yd) });
     if (b.islem === "siniflandir") return j({ ok: true, n: await siniflandir(+b.n || 20) });
     return j({ error: "islem?" }, 400);
