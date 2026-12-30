@@ -29,6 +29,7 @@ try{
   const dg=new Function("SRP","sruPrj","cipTus",yz.match(/var dg=function\(k[^\n]*/)[0]+";return dg;")(null,()=>1,()=>"DÜĞME");
   if(dg("sorulmadi","","",[],"")!==""||dg("soruldu","","",[1],"")!=="DÜĞME") H.push("yd-bant: sayısı 0 olan soru düğmesi görünüyor");
   if(!/cipKap\(null\); \},true\)/.test(yz)) H.push("yd-bant: «Son bırakılanlar» açılınca uyarı listesi açık kalıyor");
+  if(["1","2"].some(n=>!/id="yd-uyari"/.test(fs.readFileSync("app/satis-yd"+n+"/index.html","utf8")))||!/getElementById\("yd-uyari"\)/.test(yz)) H.push("yd-bant: uyarı düğmelerinin yeri (yd-uyari) kaybolmuş");
   if(["1","2"].some(n=>/karışık p\.b/.test(fs.readFileSync("app/satis-yd"+n+"/index.html","utf8")))) H.push("yd-bant: proje sayısı · net özeti başlığa geri gelmiş");
   global.window=globalThis; require("../../app/cam_kural.js"); [["4 / 16 Ar-We / 4 Low-e",760,2160,5],["4 / 16 Ar-We / 4 Low-e",990,1240,0],["44.2 / 16 / 44.2",2400,3000,66],["66.2 / 16 / 66.2",2400,3000,0],["6 / 16 / 6",2300,3000,0],["6 / 16 / 6",2400,3000,66],["6 / 8 / 6",1000,2600,12]].forEach(([a,w,h2,b])=>{ const x=camBoyut(a,w,h2); if(b?!x||!new RegExp("\\b"+b+"\\b").test(x.ger):x) H.push("cam-kalınlaştırma: "+a+" "+w+"×"+h2+" yanlış değerlendiriliyor (CAM-KALINLASTIRMA)"); });
   // FR-GUVENLIK-CAMI (#83)
