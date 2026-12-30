@@ -31,6 +31,9 @@ try{
   if(/body\.insertBefore\(bant/.test(yz)) H.push("yd-bant: uyarı gövdeye bant olarak ekleniyor (cipYap kullanınız)");
   const dg=new Function("SRP","sruPrj","cipTus",yz.match(/var dg=function\(k[^\n]*/)[0]+";return dg;")(null,()=>1,()=>"DÜĞME");
   if(dg("sorulmadi","","",[],"")!==""||dg("soruldu","","",[1],"")!=="DÜĞME") H.push("yd-bant: sayısı 0 olan soru düğmesi görünüyor");
+  // YD-SORU-HATIRLAT (30.12.2026): cevapsız soruda «Hatırlat» taslak açar, kendiliğinden göndermez
+  if(/"Sorulmadı olarak geri al"/.test(yz)||!/b\("hatirlat","Hatırlat"/.test(yz)||!/b\("gerek_yok","Gerek kalmadı"/.test(yz)) H.push("yd-soru: cevapsız soru düğmeleri değişmiş");
+  if(/islem:"gonder"/.test((yz.match(/if\(d\.srd==="hatirlat"\)[\s\S]*?YD-SORU-HATIRLAT/)||[""])[0])) H.push("yd-soru: «Hatırlat» mail gönderiyor");
   if(!/cipKap\(null\); \},true\)/.test(yz)) H.push("yd-bant: «Son bırakılanlar» açılınca uyarı listesi açık kalıyor");
   if(["1","2"].some(n=>!/id="yd-uyari"/.test(fs.readFileSync("app/satis-yd"+n+"/index.html","utf8")))||!/getElementById\("yd-uyari"\)/.test(yz)) H.push("yd-bant: uyarı düğmelerinin yeri (yd-uyari) kaybolmuş");
   if(["1","2"].some(n=>/karışık p\.b/.test(fs.readFileSync("app/satis-yd"+n+"/index.html","utf8")))) H.push("yd-bant: proje sayısı · net özeti başlığa geri gelmiş");
