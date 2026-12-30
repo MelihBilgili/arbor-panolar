@@ -60,7 +60,7 @@
       ka.data.forEach(function (k) { h += "<div style='margin-top:4px'>📂 <a href='" + esc(k.link) + "' target='_blank' rel='noopener'>" + esc(k.klasor) + "</a> <span style='color:#6a7888'>(" + boy(k.boyut) + ")</span></div>"; });
       h += "</div>";
     } else if (!ka.error) {
-      h += "<div style='margin-bottom:10px;color:#8a6d1f'>Bu projenin OneDrive klasörü henüz yok" + (AY.salt ? "." : "; ilk dosya eklendiğinde otomatik açılır.") + "</div>";
+      h += "<div style='margin-bottom:10px;color:#8a6d1f'>" + (AY.salt ? "Bu projede size açılmış klasör henüz yok" : "Bu projenin OneDrive klasörü henüz yok") + (AY.salt ? "." /* SANT-KLASOR-YETKI */ : "; ilk dosya eklendiğinde otomatik açılır.") + "</div>";
     }
     var so = await c.rpc("tk_dosya_son", { p_satir: AKTIF.satir }); /* TK-SON-YUKLENEN */
     if (!so.error) h += sonHtml(so.data || []);
