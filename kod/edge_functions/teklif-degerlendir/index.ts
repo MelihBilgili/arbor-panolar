@@ -75,7 +75,7 @@ async function kaynaklar(yd: number, tid: number) {
   if (!t) throw new Error("Teklif #" + tid + " yok");
   /* TASLAK-FIYAT-PDF (23.12.2026, Melih «a»): mailde fiyat yalnız eklenecek PDF'in toplamından. Montajı biz yapmıyorsak ve montajsız (SansPose) PDF varsa tutar ondan okunur */
   let tx = "", pdfAd = "";
-  const oku = async (y: string) => { const r = await fetch(`${URL}/storage/v1/object/soum-teklif/${y}`, { headers: AH }); if (!r.ok) { await r.body?.cancel(); return ""; } return await pdfMetin(new Uint8Array(await r.arrayBuffer())); };
+  const oku = async (y: string) => { const r = await fetch(`${URL}/storage/v1/object/${/^yazisma\//.test(y) ? "tk-arsiv" : "soum-teklif"}/${y}`, { headers: AH }); /* YAZISMA-KOVA (30.12.2026) */ if (!r.ok) { await r.body?.cancel(); return ""; } return await pdfMetin(new Uint8Array(await r.arrayBuffer())); };
   let tx2 = "", ad2 = "";
   if (t.pdf_yolu && /_Pose_/.test(t.pdf_yolu)) {
     const sp = t.pdf_yolu.replace("_Pose_", "_SansPose_"), x = await oku(sp);
