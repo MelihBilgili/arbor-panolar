@@ -3,6 +3,7 @@
 // magic-link token_hash döner; istemci verifyOtp ile rol hesabının oturumunu açar.
 // Rol hesaplarının parolası rastgeledir (kimse bilmez) → forma başka yoldan girilemez.
 // Hız sınırı: aynı IP 15 dk'da 5 hatalı · tüm sistem 1 saatte 40 hatalı deneme.
+// FORM-HARIC (30.12.2026, Melih): form_erisim.haric içindeki kişi, form herkese açık olsa da giremez.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CORS = {
@@ -50,7 +51,8 @@ Deno.serve(async (req) => {
   const { data: kisi } = await sb.from("kisiler").select("kod,tam_ad,aktif").eq("kod", ks.kod).maybeSingle();
   if (!kisi || kisi.aktif === false) { await log(false, "pasif", ks.kod); return J({ ok: false, hata: "Kod hatalı." }, 401); }
 
-  const izinli = kisi.kod === MB || fe.herkes === true || (fe.kisiler || []).includes(kisi.kod);
+  const izinli = kisi.kod === MB || (fe.kisiler || []).includes(kisi.kod) ||
+    (fe.herkes === true && !(fe.haric || []).includes(kisi.kod));
   if (!izinli) { await log(false, "yetki_yok", kisi.kod); return J({ ok: false, hata: "Bu forma giriş yetkiniz yok." }, 403); }
 
   const email = String((fe.rol_map || {})[kisi.kod] || fe.varsayilan_rol);
