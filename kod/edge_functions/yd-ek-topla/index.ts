@@ -25,6 +25,9 @@ async function gh(p: string): Promise<Response> {
 const temizAd = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9._-]+/g, "_").replace(/_+/g, "_").slice(-120);
 const uygun = (ad: string, boyut: number) => !BIZIM.test(ad) && !GURULTU.test(ad) && boyut <= MAX && (BELGE.test(ad) ? boyut > 5_000 : FOTO.test(ad) && boyut > 200_000);
 
+// MUSTERI-ACIKLAMALI (30.12.2026, 15GA Petit; Melih «7a»): müşteri bizim teklif PDF'imizi üzerine not düşüp geri yollar; aynı adlı kopyamızdan boyutu farklıysa müşteri belgesidir, ayrı adla alınır.
+const aciklamali = (ad: string, boyut: number, bizimki: number[]) => /\.pdf$/i.test(ad) && BIZIM.test(ad) && boyut <= MAX && bizimki.length > 0 && bizimki.every((b) => Math.abs(b - boyut) > 5_000);
+
 Deno.serve(async (req) => {
   const { data: a } = await srv.from("sistem_anahtar").select("deger").eq("ad", "dokuman_denetle").maybeSingle();
   const sir = req.headers.get("x-denetle") || ""; if (!sir || sir !== a?.deger) return json({ hata: "yetki yok" }, 403);
@@ -47,17 +50,20 @@ Deno.serve(async (req) => {
         alinan.push(ad);
       } catch (x) { hata.push(`${ad}: ${String((x as Error).message || x).slice(0, 120)}`); }
     };
+    const oku = async (y: any, e: any) => {
+      if (e.yol && !e.atlandi) { const { data, error } = await srv.storage.from(e.bucket || "tk-arsiv").download(e.yol); if (error) throw error; return new Uint8Array(await data.arrayBuffer()); }
+      if (!e.graph_ek || !y.graph_id) throw new Error("dosya yok");
+      const r = await gh(`/users/${y.kutu}/messages/${y.graph_id}/attachments/${e.graph_ek}/$value`); if (!r.ok) throw new Error(`ek ${r.status}`); return new Uint8Array(await r.arrayBuffer());
+    };
     for (const y of (Y || []) as any[]) {
       if (Date.now() - t0 > 100_000) { hata.push("süre doldu; sonraki taramada sürer"); break; }
       if (y.yon === "giden" && [...(y.kime || []), ...(y.cc || [])].some((m: string) => m && !IC.test(m))) continue; // müşteriye giden = bizim dosyalarımız
       for (const e of (y.ekler || []) as any[]) {
         const ad = String(e.ad || ""); if (e.cid || +e.parca) continue;
         if (uygun(ad, +e.boyut || 0)) {
-          await koy(y, ad, async () => {
-            if (e.yol && !e.atlandi) { const { data, error } = await srv.storage.from(e.bucket || "tk-arsiv").download(e.yol); if (error) throw error; return new Uint8Array(await data.arrayBuffer()); }
-            if (!e.graph_ek || !y.graph_id) throw new Error("dosya yok");
-            const r = await gh(`/users/${y.kutu}/messages/${y.graph_id}/attachments/${e.graph_ek}/$value`); if (!r.ok) throw new Error(`ek ${r.status}`); return new Uint8Array(await r.arrayBuffer());
-          });
+          await koy(y, ad, () => oku(y, e));
+        } else if (y.yon === "gelen" && !IC.test(y.kimden || "") && aciklamali(ad, +e.boyut || 0, (V || []).filter((x: any) => String(x.dosya_adi).toLowerCase() === ad.toLowerCase()).map((x: any) => +x.boyut || 0))) {
+          await koy(y, ad.replace(/\.pdf$/i, " (müşteri açıklamalı " + String(y.tarih).slice(0, 10) + ").pdf"), () => oku(y, e));
         } else if (y.yon === "gelen" && e.graph_ek && y.graph_id && !/\.[a-z0-9]{2,5}$/i.test(ad)) { // ek olarak iliştirilmiş mail: içindeki dosyalar
           const r = await gh(`/users/${y.kutu}/messages/${y.graph_id}/attachments/${e.graph_ek}?$expand=microsoft.graph.itemattachment/item`);
           if (!r.ok) { await r.body?.cancel(); continue; }
