@@ -254,11 +254,13 @@ function ciz(){
     const u=p.eksik&&p.eksik.ust; const kay=p.soum_teklif_id?("Teklif #"+p.soum_teklif_id):(u&&u.kaynak?u.kaynak:"");
     const hz=p.hazirlama_hata?'<span class="kir">'+esc(p.hazirlama_hata)+'</span>':(u?'<b>'+u.urun+'</b> ürün · '+u.poz+' poz':'<span class="gri">Bekliyor</span>');
     return '<tr data-id="'+p.id+'"><td>'+esc(p.blok)+' '+(window.ARB_YDNO?ARB_YDNO.html(p.yd_satir_id):'#'+p.yd_satir_id)+'</td><td class="ad">'+esc(p.proje)+'</td><td>'+esc(p.musteri)+'</td><td>'+esc(p.yd_durum)+'</td><td>'+esc(kay)+'</td><td>'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span>'+(NOTD[p.id]==="okunmadi"?'<div class="kir" title="Arbor İçin Notlar / aykırılık notları okunmadı">📌 Notlar okunmadı</div>':'')+'</td>'
-      +'<td class="bt"><button data-ac="'+p.id+'">Aç</button> <button data-xl="'+p.id+'"'+(u?'':' disabled')+'>⬇ Excel</button>'+(isilN(p)?' <button data-ik="'+p.id+'" title="Isıl kırılma checklist — Güney cephesi">🌡 '+isilN(p)+'</button>':'')+'</td></tr>';
+      +'<td class="bt"><button data-kl="'+p.id+'" title="Proje klasörü (OneDrive) ve Etüt dosyaları">📁</button> <button data-ac="'+p.id+'">Aç</button> <button data-xl="'+p.id+'"'+(u?'':' disabled')+'>⬇ Excel</button>'+(isilN(p)?' <button data-ik="'+p.id+'" title="Isıl kırılma checklist — Güney cephesi">🌡 '+isilN(p)+'</button>':'')+'</td></tr>';
   }).join("")||'<tr><td colspan="8">Kayıt yok.</td></tr>';
 }
 $("liste").onclick=async e=>{ const b=e.target.closest("button"); if(!b) return;
-  if(b.dataset.ac) ac(+b.dataset.ac); if(b.dataset.xl){ const p=await getir(+b.dataset.xl); if(p) excel(p); } if(b.dataset.ik) isilExcel(+b.dataset.ik); };
+  if(b.dataset.kl) klasorAc(L.find(x=>x.id===+b.dataset.kl)); if(b.dataset.ac) ac(+b.dataset.ac); if(b.dataset.xl){ const p=await getir(+b.dataset.xl); if(p) excel(p); } if(b.dataset.ik) isilExcel(+b.dataset.ik); };
+/* PGD-KLASOR (30.12.2026, Melih): projenin OneDrive klasörü + ETÜT alt klasörlerine part bazında yükleme (tk_dosya.js) */
+function klasorAc(p){ if(!p||!window.TK_DOSYA) return; const m=String(p.proje||"").split(" — "); TK_DOSYA.ac(p.yd_satir_id,m[0],{etut:true,part:(m[1]||"").replace(/\s*\(PRJ[^)]*\)/,"").trim()}); }
 function isilN(p){ const k=p&&p.isil_kirilma; return k&&k.form?k.form.length:0; }
 async function getir(id){ const {data,error}=await sb.from("pgd_hazirlik").select("*").eq("id",id).single(); if(error){ alert("Kayıt alınamadı: "+error.message); return null; } return data; }
 
@@ -285,6 +287,7 @@ function pdCiz(){
   $("pd").innerHTML='<div class="bas"><div><h3>'+esc(p.proje)+'</h3><div class="alt">'+esc([p.blok+" "+(window.ARB_YDNO?ARB_YDNO.ad(p.yd_satir_id):"#"+p.yd_satir_id),p.musteri,p.ulke,"YD: "+(p.yd_durum||""),p.soum_teklif_id?"Teklif #"+p.soum_teklif_id+(u.teklif_ref?" (Ref "+u.teklif_ref+")":""):(u.kaynak||"Teklif bağlı değil")].filter(Boolean).join(" · "))+'</div></div>'
     +'<button data-kapat title="Kapat (Esc)">✕</button></div><div class="ic">'
     +'<div class="row" style="margin-bottom:8px">Durum <select class="t" id="pd-dur">'+DURUMLAR.map(d=>'<option'+(d===p.durum?' selected':'')+'>'+d+'</option>').join("")+'</select>'
+    +'<button class="b" id="pd-kl" title="Proje klasörü (OneDrive) ve Etüt dosyaları">📁 Dosyalar</button>'
     +'<button class="b" id="pd-tek">Teklif seç</button><button class="b" id="pd-yen"'+(p.soum_teklif_id?'':' disabled')+'>↻ Teklifden yeniden hazırla</button>'
     +'<label class="b">Soum Excel yükle<input type="file" id="pd-xls" accept=".xls,.xlsx,.xlsm" hidden></label>'
     +'<button class="b g" id="pd-xl"'+(S.length?'':' disabled')+'>⬇ PGD Excel</button>'
@@ -309,6 +312,7 @@ function pdCiz(){
   { const d=$("pd-tey"); if(d) d.onclick=e=>{ const b=e.target.closest("[data-yo]"); if(b){ b.disabled=true; yukOnay(b.dataset.yo); } }; }
   notCiz();
   $("pd-dur").onchange=async e=>{ const v=e.target.value; if(!(await notTamam(p,v==="Hazır"||v==="Üretime Gönderildi"))){ e.target.value=CUR.durum; return; } await yaz({durum:v}); if(CUR.durum!==v) e.target.value=CUR.durum; };
+  $("pd-kl").onclick=()=>klasorAc(CUR);
   $("pd-tek").onclick=teklifSec; if(p.soum_teklif_id) $("pd-yen").onclick=yeniden;
   $("pd-xls").onchange=e=>{ const f=e.target.files[0]; if(f) soumYukle(f); e.target.value=""; };
   if(S.length){
@@ -591,6 +595,6 @@ async function isilExcel(id){
 let tm; $("f-ara").oninput=()=>{ clearTimeout(tm); tm=setTimeout(ciz,150); }; $("f-dur").onchange=ciz;
 listele();
 </script>
-<!-- FORM-LINKLER --><script src="../form_linkler.js?v=261123g"></script><!-- FORM-MENU -->
+<script src="../tk_dosya.js?v=261230a"></script><!-- PGD-KLASOR --><!-- FORM-LINKLER --><script src="../form_linkler.js?v=261123g"></script><!-- FORM-MENU -->
 </body>
 </html>

@@ -8,6 +8,7 @@
 // Yetki: x-denetle (sistem_anahtar dokuman_denetle) ya da geri çağrıda x-geri (sistem_anahtar tk_od_geri). Gövde {islem:'basla'|'toplu'|'aktar'|'tara'|'geri'|'zip_ac'|'form_oku', id|yol}
 // TK-OD-TOPLU (17.12.2026, Zapier tasarrufu): basla dosyayı yalnız 'sirada' yapar; dakikalık cron tk_od_toplu → {islem:'toplu'} sıradakileri
 // en çok TOPLU_MAX'lık tek istekle Zapier'e gönderir (dosya başına ~2 görev yerine 20 dosyaya ~2 görev). Geri çağrı sonuc.sonuclar[] ile gelir.
+// TK-ETUT-KLASOR (30.12.2026, Melih): kaynak «etut» dosyası projenin ETÜT/<alt klasör>/<part> klasörüne gider; satır damgası (No …) araya girmez.
 import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const srv = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -73,7 +74,7 @@ async function hedefBul(d: any) {
   const { data: dm, error: de } = await srv.rpc("tk_dosya_damga", { p_satir: d.satir_id });
   const [ilk, ...kalan] = alt.split("/");
   const ad = String(d.dosya_adi || "dosya").split("/").filter(Boolean).pop() || "dosya";
-  const s = yolSigdir(klasor, !de && dm ? [ilk, dm, ...kalan].join("/") : alt, ad);
+  const s = yolSigdir(klasor, !de && dm && d.kaynak !== "etut" ? [ilk, dm, ...kalan].join("/") : alt, ad);
   return { istek_id: d.id, klasor, alt: s.alt, ad: s.ad };
 }
 
@@ -295,7 +296,7 @@ async function zipAc(id: number) {
       const parca = parcaNo > 1 || (parcaNo === 1 && toplam >= PARCA) ? parcaNo : 0;
       acilan += toplam;
       const klasor = [d.klasor || "", zipAdi, ...parcalar].filter(Boolean).join("/");
-      const { error: e2 } = await srv.from("tk_musteri_dosya").insert({ satir_id: d.satir_id, birak_id: d.birak_id, kaynak: d.kaynak, dosya_adi: ad, dosya_yolu: yol, boyut: toplam, parca, tip: MIME[uzanti(ad)] || "application/octet-stream", sinif: "diger", klasor, yukleyen: `zip:${id}` });
+      const { error: e2 } = await srv.from("tk_musteri_dosya").insert({ satir_id: d.satir_id, birak_id: d.birak_id, kaynak: d.kaynak, dosya_adi: ad, dosya_yolu: yol, boyut: toplam, parca, tip: MIME[uzanti(ad)] || "application/octet-stream", sinif: d.kaynak === "etut" ? "etut" : "diger", klasor, yukleyen: `zip:${id}` });
       if (e2) throw new Error(`kayıt: ${e2.message}`);
       await srv.from("tk_musteri_dosya").update({ zip_ofset: i + 1, zip_at: new Date().toISOString() }).eq("id", id);
     }

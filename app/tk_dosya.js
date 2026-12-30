@@ -39,30 +39,36 @@
   bg.onclick = kapat;
   function kapat() { bg.style.display = "none"; pn.style.display = "none"; }
 
-  var AKTIF = { satir: null, baslik: "" };
-  async function ac(satir, baslik) {
-    AKTIF = { satir: +satir, baslik: baslik || "" };
+  /* TK-ETUT-KLASOR (30.12.2026, Melih): ayar {salt:true} = yalnız görüntüleme (şantiye formları); {etut:true, part} = ETÜT alt klasörüne yükleme (PGD formu) */
+  var AKTIF = { satir: null, baslik: "", ayar: {} };
+  async function ac(satir, baslik, ayar) {
+    AKTIF = { satir: +satir, baslik: baslik || "", ayar: ayar || {} };
     bg.style.display = "block"; pn.style.display = "block";
     pn.innerHTML = "<h3><span>📁 Proje dosyaları — #" + esc(satir) + (baslik ? " · " + esc(baslik) : "") + "</span><button title='Kapat'>✕</button></h3><div class='ic'><div class='dur'>Yükleniyor…</div></div>";
     pn.querySelector("h3 button").onclick = kapat;
     await yenile();
   }
   async function yenile() {
-    var c = await istemci(); var ic = pn.querySelector(".ic");
+    var c = await istemci(); var ic = pn.querySelector(".ic"), AY = AKTIF.ayar, benim = AKTIF;
     if (!c) { ic.innerHTML = "<div class='dur'>Oturum bulunamadı.</div>"; return; }
     var r = await c.rpc("tk_dosya_liste", { p_satir: AKTIF.satir });
     if (r.error) { ic.innerHTML = "<div class='dur'>Hata: " + esc(r.error.message) + "</div>"; return; }
     var L = r.data || [], h = "";
     var ka = await c.rpc("tk_arsiv_klasorleri", { p_satir: AKTIF.satir }); /* TK-ARSIV-ONEDRIVE · TK-OD: dosyalar tek yer OneDrive */
     if (!ka.error && ka.data && ka.data.length) {
-      h += "<div style='margin-bottom:10px;padding:8px 10px;background:#fff8e6;border:1px solid #f0d58c;border-radius:6px'><b>Proje dosyaları (OneDrive)</b> — klasörü açıp dosyaları görebilir, indirebilir ve ekleyebilirsiniz:";
+      h += "<div style='margin-bottom:10px;padding:8px 10px;background:#fff8e6;border:1px solid #f0d58c;border-radius:6px'><b>Proje dosyaları (OneDrive)</b> — klasörü açıp dosyaları görebilir ve indirebilirsiniz:";
       ka.data.forEach(function (k) { h += "<div style='margin-top:4px'>📂 <a href='" + esc(k.link) + "' target='_blank' rel='noopener'>" + esc(k.klasor) + "</a> <span style='color:#6a7888'>(" + boy(k.boyut) + ")</span></div>"; });
       h += "</div>";
     } else if (!ka.error) {
-      h += "<div style='margin-bottom:10px;color:#8a6d1f'>Bu projenin OneDrive klasörü henüz yok; ilk dosya eklendiğinde otomatik açılır.</div>";
+      h += "<div style='margin-bottom:10px;color:#8a6d1f'>Bu projenin OneDrive klasörü henüz yok" + (AY.salt ? "." : "; ilk dosya eklendiğinde otomatik açılır.") + "</div>";
     }
-    if (window.ARB_CEVIRI) h += "<div style='margin-bottom:10px'><button type='button' data-cvdos style='font:inherit;cursor:pointer;border:1px solid #9db3c8;border-radius:6px;background:#f3f7fb;padding:5px 10px'>🌐 Dosya çevir (Türkçe)</button></div>";
-    if (!L.length) h += "<div class='dur'></div>";
+    var so = await c.rpc("tk_dosya_son", { p_satir: AKTIF.satir }); /* TK-SON-YUKLENEN */
+    if (!so.error) h += sonHtml(so.data || []);
+    var EK = null;
+    if (AY.etut) { var ek = await c.rpc("tk_etut_klasorler"); EK = ek.data || []; }
+    if (benim !== AKTIF) return; /* bu arada başka proje açıldı */
+    if (window.ARB_CEVIRI && !AY.salt) h += "<div style='margin-bottom:10px'><button type='button' data-cvdos style='font:inherit;cursor:pointer;border:1px solid #9db3c8;border-radius:6px;background:#f3f7fb;padding:5px 10px'>🌐 Dosya çevir (Türkçe)</button></div>";
+    if (!L.length || AY.salt) h += "<div class='dur'></div>";
     else {
       h += "<table><thead><tr><th>Dosya</th><th style='width:90px'>Boyut</th><th style='width:110px'>Kaynak</th><th style='width:90px'>Tarih</th></tr></thead><tbody>";
       var onc = null;
@@ -73,16 +79,27 @@
       });
       h += "</tbody></table>";
     }
-    h += "<div class='drop'>Dosya eklemek için buraya sürükleyin ya da tıklayın — projenin OneDrive klasörüne kaydedilir<input type='file' multiple style='display:none'></div><div class='dur' id='tkd-dur'></div>";
+    if (AY.etut) h += "<div style='margin-top:12px'><b>Etüt klasörüne dosya ekle</b><div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:6px'><select id='tkd-ek' style='font:inherit;padding:5px'><option value=''>Klasör seçiniz…</option>" + EK.map(function (k) { return "<option data-p='" + (k.part ? 1 : 0) + "'>" + esc(k.ad) + "</option>"; }).join("") + "</select><input id='tkd-ep' maxlength='40' placeholder='Part (varsa)' value='" + esc(AY.part || "") + "' style='font:inherit;padding:5px;width:150px'></div></div>";
+    if (!AY.salt) h += "<div class='drop'>Dosya eklemek için buraya sürükleyin ya da tıklayın — projenin OneDrive klasörüne kaydedilir<input type='file' multiple style='display:none'></div>";
+    h += "<div class='dur' id='tkd-dur'></div>";
     ic.innerHTML = h;
+    var eks = document.getElementById("tkd-ek"), ekp = document.getElementById("tkd-ep");
+    if (eks) eks.onchange = function () { var o = eks.selectedOptions[0]; ekp.style.visibility = o && o.dataset.p === "0" ? "hidden" : ""; };
     var cv = ic.querySelector("[data-cvdos]"); if (cv) cv.onclick = function () { ARB_CEVIRI.proje(AKTIF.satir, AKTIF.baslik); };
     ic.querySelectorAll("a[data-y]").forEach(function (a) { a.onclick = function () { indir(a.dataset.y, +a.dataset.p, a.dataset.a); }; });
-    var dr = ic.querySelector(".drop"), inp = dr.querySelector("input");
+    var dr = ic.querySelector(".drop"); if (!dr) return; var inp = dr.querySelector("input");
     dr.onclick = function (e) { if (e.target !== inp) inp.click(); };
     inp.onchange = function () { yukle(inp.files); };
     dr.ondragover = function (e) { e.preventDefault(); dr.classList.add("on"); };
     dr.ondragleave = function () { dr.classList.remove("on"); };
     dr.ondrop = function (e) { e.preventDefault(); dr.classList.remove("on"); yukle(e.dataTransfer.files); };
+  }
+  function sonHtml(S) {
+    if (!S.length) return "";
+    return "<details open style='margin-bottom:10px'><summary style='cursor:pointer;font-weight:600;color:#33506e'>Son yüklenenler</summary><table>" + S.map(function (d) {
+      var t = d.tarih ? new Date(d.tarih).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+      return "<tr><td>" + esc(d.ad) + "<div style='color:#6a7888;font-size:12px'>" + esc(d.klasor) + "</div></td><td style='width:80px;white-space:nowrap'>" + t + "</td><td style='width:90px;color:" + (d.durum === "hata" ? "#b40000" : "#6a7888") + "'>" + (d.durum === "tamam" ? boy(d.boyut) : esc(d.durum)) + "</td></tr>";
+    }).join("") + "</table></details>";
   }
   async function indir(yol, parca, ad) {
     var c = await istemci(); var dur = document.getElementById("tkd-dur");
@@ -101,7 +118,10 @@
   async function yukle(files) {
     if (!files || !files.length) return;
     var c = await istemci(); var dur = document.getElementById("tkd-dur");
-    var bl = await c.rpc("tk_dosya_blok", { p_satir: AKTIF.satir });
+    var ET = AKTIF.ayar.etut ? { k: (document.getElementById("tkd-ek") || {}).value || "", p: (document.getElementById("tkd-ep") || {}).value || "" } : null;
+    if (ET && !ET.k) { alert("Önce Etüt klasörünü seçiniz."); return; }
+    var bl = await c.rpc(ET ? "tk_etut_blok" : "tk_dosya_blok", { p_satir: AKTIF.satir });
+    if (ET && (bl.error || !bl.data)) { alert("Etüt klasörüne dosya ekleme yetkiniz yok."); return; }
     if (bl.error || !bl.data) { /* TK-DOSYA-ESKI-OTURUM: rol eşlemesi değişince eski rol oturumu kalır (MKB Projeler 04.12 → cam.form@) */
       var em = ""; try { em = ((((await c.auth.getUser()) || {}).data || {}).user || {}).email || ""; } catch (e) {}
       if (em && em !== "int@arbor.com.tr" && confirm("Bu projeye dosya ekleme yetkiniz bu oturumda yok (" + em + "). Yetkiniz güncellenmiş olabilir: formdan çıkış yapılıp kodunuzla yeniden giriş istenecek. Devam edilsin mi?")) {
@@ -112,7 +132,7 @@
       alert("Bu projeye dosya ekleme yetkiniz yok."); return; }
     for (var k = 0; k < files.length; k++) {
       var f = files[k], ts = new Date().toISOString().replace(/[-:T.Z]/g, "").slice(0, 14);
-      var yol = bl.data + "/" + AKTIF.satir + "/form/" + ts + "_" + guvenli(f.name), parca = 0;
+      var yol = bl.data + "/" + AKTIF.satir + (ET ? "/etut/" : "/form/") + ts + "_" + k + "_" + guvenli(f.name), parca = 0;
       dur.textContent = (k + 1) + "/" + files.length + " yükleniyor: " + f.name;
       try {
         if (f.size > PARCA) {
@@ -121,14 +141,31 @@
         } else {
           var r2 = await c.storage.from("tk-arsiv").upload(yol, f, { upsert: false, contentType: f.type || "application/octet-stream" }); if (r2.error) throw r2.error;
         }
-        var k2 = await c.rpc("tk_dosya_kaydet", { p_satir: AKTIF.satir, p_ad: f.name, p_yol: yol, p_boyut: f.size, p_parca: parca, p_yukleyen: kisi() || ((await c.auth.getUser()).data.user || {}).email || "" });
+        var kim = kisi() || ((await c.auth.getUser()).data.user || {}).email || "";
+        var k2 = ET ? await c.rpc("tk_etut_kaydet", { p_satir: AKTIF.satir, p_ad: f.name, p_yol: yol, p_boyut: f.size, p_parca: parca, p_klasor: ET.k, p_part: ET.p, p_yukleyen: kim }) : await c.rpc("tk_dosya_kaydet", { p_satir: AKTIF.satir, p_ad: f.name, p_yol: yol, p_boyut: f.size, p_parca: parca, p_yukleyen: kim });
         if (k2.error) throw k2.error;
       } catch (e) { alert(f.name + " yüklenemedi: " + (e.message || e)); }
     }
     dur.textContent = "";
     await yenile();
   }
-  window.TK_DOSYA = { ac: ac };
+  window.TK_DOSYA = { ac: ac, santiye: santiye };
+  /* SANT-KLASOR (30.12.2026, Melih): şantiye formunda proje adının yanında 📁; yalnız o formun projeleri (rpc santiye_proje_klasor), yalnız görüntüleme */
+  async function santiye(form) {
+    var c = await istemci(); if (!c) return;
+    var r = await c.rpc("santiye_proje_klasor", { p_form: form }); if (r.error || !r.data) return;
+    var M = {}; r.data.forEach(function (x) { M[x.proje_no] = x; });
+    function koy() {
+      document.querySelectorAll("tr[data-pno]").forEach(function (tr) {
+        var x = M[tr.dataset.pno]; if (!x || tr.querySelector(".tkd-btn")) return;
+        var td = tr.querySelector("td[colspan]") || tr.cells[1]; if (!td) return;
+        var a = document.createElement("a"); a.className = "tkd-btn"; a.textContent = "📁"; a.title = "Proje dosyaları (görüntüle / indir)";
+        a.onclick = function (e) { e.stopPropagation(); ac(x.satir_id, x.proje, { salt: true }); };
+        td.insertBefore(a, td.firstChild);
+      });
+    }
+    koy(); if (!santiye.mo) { santiye.mo = new MutationObserver(function () { clearTimeout(santiye.t); santiye.t = setTimeout(koy, 200); }); santiye.mo.observe(document.body, { childList: true, subtree: true }); }
+  }
 
   /* YD1/YD2: her satırın No hücresine 📁 */
   function ydSusle() {
