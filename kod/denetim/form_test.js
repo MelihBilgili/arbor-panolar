@@ -51,6 +51,7 @@ try{
     const kb=new Function("yol","return "+my.match(/const kovaBul = \(yol: string\) => (.*);/)[1]); if(kb("yazisma/338/x/a.pdf")!=="tk-arsiv"||kb("pdf/1_a.pdf")!=="soum-teklif"||!/YAZISMA-KOVA/.test(td)) H.push("yazisma-kova: elle arşivlenen teklif PDF'i yanlış kovadan okunuyor");
     const rv=new Function("tx","p","return "+my.match(/const refVar = \(tx: string, p: string\) => (.*);/)[1]); if(!rv("REF 11297\nPROJET","11297")||!rv("x 11601 - 3 y","11601 -3")||rv("REF 112970","11297")||rv("REF 11297","11300")) H.push("yazisma-cok-ref: çok referanslı teklif eklerde bulunamıyor");
     if(!/kalan\.size < RP\.length\) throw/.test(my)||!/YAZISMA-ES-PDF/.test(td)||!/pdf === false && !eski\.sonuc\.kova/.test(td)) H.push("yazisma-es-pdf: iki PDF'li teklif eksik PDF'le gidebiliyor ya da PDF okunmadan değerlendiriliyor");
+    if(!/if \(!K\.pdfVar\) return \{ durum: "yapilamadi"/.test(td)) H.push("ikinci-pdfsiz: ikinci okuma teklif PDF'i okunmadan sonuç veriyor");
     if(!/m\.isDraft\) return false/.test(my)||!/hasAttachments,isDraft"/.test(my)) H.push("yazisma-taslak: Outlook taslağı gelen mail sayılıyor"); }
 }catch(e){ H.push("test çalışmadı: "+e.message); }
 if(H.length){ console.log(H.join("\n")); process.exit(1); }

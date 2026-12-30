@@ -123,6 +123,7 @@ const KISA = "Her açıklama en çok 25 kelime, alıntı en çok 150 karakter ol
 /* IKINCI-OKUMA: maddeler durumları silinerek verilir; ayrıca mail metnindeki sayı/tarih/şart teklif ve kaynaklarla karşılaştırılır */
 async function ikinciOku(K: any, html: string, L: any[], YM = "") {
   const at = () => new Date().toISOString();
+  if (!K.pdfVar) return { durum: "yapilamadi", neden: "teklif PDF'i okunamadı", at: at() }; /* IKINCI-PDFSIZ (30.12.2026): PDF okunmadan «yanlış» ya da «hata yok» denmez */
   try {
     const p = `Arbor (ahşap pencere üreticisi) müşteriye aşağıdaki teklifi ve mail metnini göndermek üzere. Bağımsız denetçisin; önceki değerlendirmeyi görmüyorsun.
 1) «durumlar»: MADDELER'deki her müşteri isteği/sorusu bu TEKLİF + MAİL METNİ ile karşılanıyor mu? Teklif metninde ilgili satırı bulup karar ver.
@@ -281,7 +282,7 @@ async function kontrol(b: any, kim: string) {
   let eski = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&kullanildi_at=is.null&order=id.desc&limit=1&select=id,sonuc,eksik`))?.[0];
   if (eski && eski.sonuc?.pdf === false && !eski.sonuc.kova) eski = null; /* YAZISMA-KOVA: teklif PDF'i okunmadan yapılmış değerlendirme bir kez yenilenir */
   const arka = (id: number, YM: string) => { /* @ts-ignore */ EdgeRuntime.waitUntil(ikinciKayit(id, yd, tid, html, YM).catch((e) => console.error("ikinci", e))); };
-  if (eski) { const z = eski.sonuc?.ikinci; if (!z || (z.durum !== "tamam" && !bekler(z))) { eski.sonuc = { ...eski.sonuc, ikinci: SURUYOR() }; await db(`yazisma_teklif_degerlendirme?id=eq.${eski.id}`, { method: "PATCH", body: JSON.stringify({ sonuc: eski.sonuc }) }); arka(eski.id, ""); }
+  if (eski) { const z = eski.sonuc?.ikinci; if (!z || (z.durum !== "tamam" && !bekler(z))) { eski.sonuc = { ...eski.sonuc, ikinci: SURUYOR() }; await db(`yazisma_teklif_degerlendirme?id=eq.${eski.id}`, { method: "PATCH", body: JSON.stringify({ sonuc: eski.sonuc, anladim_at: null }) }); arka(eski.id, ""); }
     return { id: eski.id, sonuc: eski.sonuc, eksik: eski.eksik, hash: h, yeni: false }; }
   const ts = b.taslak_id ? (await db(`yazisma_taslak?id=eq.${+b.taslak_id}&select=id,soum_teklif_id,degerlendirme,degerlendirme_hash`))?.[0] : null;
   const YL = await yanitlarAl(yd, tid), YM = YL.length ? `\n\n## KULLANICI YANITLARI (önceki değerlendirmeye)\n${YANIT_KURAL}\n${kes(JSON.stringify(YL.map((y: any) => ({ konu: y.konu, yanit: y.metin }))), 8000)}` : "";
