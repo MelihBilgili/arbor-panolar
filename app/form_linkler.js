@@ -185,7 +185,13 @@
     return {em:em,rows:rows};
   }
   /* FORM-YENILIK (29.12.2026, Melih): kişinin son okumasından beri yapılan form değişiklikleri; «Okudum, anladım» denmeden form kullanılamaz.
-     Kayıt: form_yenilik (yalnız SQL: form_yenilik_ekle); okuyan: form_yenilik_okundu. MB'ye çıkmaz. Liste okunamazsa form açık kalır. */
+     Kayıt: form_yenilik (yalnız SQL: form_yenilik_ekle); okuyan: form_yenilik_okundu. Melih'e de çıkar (YENILIK-MB, 30.12.2026, Melih «b»). Liste okunamazsa form açık kalır. */
+  /* supabase-js yüklemeyen sayfa (cam/): pano oturumuyla REST */
+  function restCli(){ function t(){ try{ return JSON.parse(localStorage.getItem("sb-zehysygpqxqmrzangvuc-auth-token")||"null"); }catch(e){ return null; } }
+    return {rpc:async function(ad,b){ var o=t(); for(var i=0;i<10&&o&&o.expires_at&&o.expires_at*1000<Date.now()+5000;i++){ await new Promise(function(z){ setTimeout(z,1500); }); o=t(); }
+      if(!o||!o.access_token) return {error:1};
+      var r=await fetch("https://zehysygpqxqmrzangvuc.supabase.co/rest/v1/rpc/"+ad,{method:"POST",cache:"no-store",headers:{apikey:"sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc",Authorization:"Bearer "+o.access_token,"Content-Type":"application/json"},body:JSON.stringify(b)});
+      return r.ok?{data:await r.json()}:{error:r.status}; }}; }
   async function yenilikBak(cli,bu,kisi){
     if(window.parent!==window||document.getElementById("arb-yenilik")) return;
     var L=null; try{ var r=await cli.rpc("form_yenilik_bekleyen",{p_yol:bu,p_kisi:kisi}); L=r&&!r.error&&r.data; }catch(e){}
@@ -231,7 +237,7 @@
     var bu=yol();
     var L=rows.filter(function(f){ if(f.yol!==bu&&GIZLI[f.yol]) return false; return f.yol===bu || kod==="MB" || (f.herkes && !(kod&&(f.haric||[]).indexOf(kod)>=0)) /* FORM-HARIC */ || (kod&&(f.kisiler||[]).indexOf(kod)>=0); });
     menuKur(L,bu);
-    if(cli&&em&&kod!=="MB") yenilikBak(cli,bu,kod||("rol:"+em)); /* FORM-YENILIK */
+    if(em) yenilikBak(cli||restCli(),bu,kod||("rol:"+em)); /* FORM-YENILIK */
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",function(){ setTimeout(calis,300); }); else setTimeout(calis,300);
 })();
