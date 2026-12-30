@@ -260,7 +260,7 @@ function ciz(){
 $("liste").onclick=async e=>{ const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.kl) klasorAc(L.find(x=>x.id===+b.dataset.kl)); if(b.dataset.ac) ac(+b.dataset.ac); if(b.dataset.xl){ const p=await getir(+b.dataset.xl); if(p) excel(p); } if(b.dataset.ik) isilExcel(+b.dataset.ik); };
 /* PGD-KLASOR (30.12.2026, Melih): projenin OneDrive klasörü + ETÜT alt klasörlerine part bazında yükleme (tk_dosya.js) */
-function klasorAc(p){ if(!p||!window.TK_DOSYA) return; const m=String(p.proje||"").split(" — "); TK_DOSYA.ac(p.yd_satir_id,m[0],{etut:true,part:(m[1]||"").replace(/\s*\(PRJ[^)]*\)/,"").trim()}); }
+function klasorAc(p){ if(!p||!window.TK_DOSYA) return; const m=String(p.proje||"").split(" — "); TK_DOSYA.ac(p.yd_satir_id,m[0],{etut:true,part:(m[1]||"").replace(/\s*\(PRJ[^)]*\)/,"").trim().replace(/^(\d+)\.\s*Part$/i,"Part-$1")}); }
 function isilN(p){ const k=p&&p.isil_kirilma; return k&&k.form?k.form.length:0; }
 async function getir(id){ const {data,error}=await sb.from("pgd_hazirlik").select("*").eq("id",id).single(); if(error){ alert("Kayıt alınamadı: "+error.message); return null; } return data; }
 
@@ -595,6 +595,6 @@ async function isilExcel(id){
 let tm; $("f-ara").oninput=()=>{ clearTimeout(tm); tm=setTimeout(ciz,150); }; $("f-dur").onchange=ciz;
 listele();
 </script>
-<script src="../tk_dosya.js?v=261230c"></script><!-- PGD-KLASOR --><!-- FORM-LINKLER --><script src="../form_linkler.js?v=261123g"></script><!-- FORM-MENU -->
+<script src="../tk_dosya.js?v=261230d"></script><!-- PGD-KLASOR --><!-- FORM-LINKLER --><script src="../form_linkler.js?v=261123g"></script><!-- FORM-MENU -->
 </body>
 </html>
