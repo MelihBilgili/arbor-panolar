@@ -24,7 +24,7 @@
 
   var css = document.createElement("style");
   css.textContent = "#tkd-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9998;display:none}" +
-    "#tkd{position:fixed;left:50%;top:6vh;transform:translateX(-50%);width:min(1240px,97vw);max-height:88vh;overflow:auto;background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.3);z-index:9999;display:none;font:13px system-ui,Segoe UI,sans-serif;color:#1d2b3a}" +
+    "#tkd{position:fixed;left:50%;top:2.5vh;transform:translateX(-50%);width:95vw;height:95vh;overflow:auto;background:#fff;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.3);z-index:9999;display:none;font:13px system-ui,Segoe UI,sans-serif;color:#1d2b3a}" +
     "#tkd h3{margin:0;padding:12px 16px;background:#1f3a5a;color:#fff;font-size:15px;display:flex;justify-content:space-between;align-items:center;border-radius:10px 10px 0 0}" +
     "#tkd h3 button{background:none;border:0;color:#fff;font-size:18px;cursor:pointer}" +
     "#tkd .ic{padding:12px 16px}#tkd table{width:100%;border-collapse:collapse}#tkd td,#tkd th{border-bottom:1px solid #e3e8ee;padding:5px 6px;text-align:left;vertical-align:top}" +
@@ -32,10 +32,10 @@
     "#tkd .drop{margin-top:10px;border:2px dashed #9db3c8;border-radius:8px;padding:14px;text-align:center;color:#4a6481;cursor:pointer}#tkd .drop.on{background:#eef5fc;border-color:#1f5fa8}" +
     "#tkd .dur{margin-top:6px;color:#6a7888;min-height:16px}.tkd-btn{cursor:pointer;font-size:12px;margin-left:3px;text-decoration:none}" +
     /* TK-DOSYA-TARAYICI */
-    "#tkd .tar{display:flex;gap:12px;align-items:stretch;margin-bottom:10px;border:1px solid #d9e1e9;border-radius:8px;overflow:hidden}#tkd .agac{width:270px;flex:none;background:#f7f9fb;border-right:1px solid #d9e1e9;padding:8px 0;max-height:52vh;overflow:auto}" +
+    "#tkd .tar{display:flex;gap:12px;align-items:stretch;margin-bottom:10px;border:1px solid #d9e1e9;border-radius:8px;overflow:hidden}#tkd .sol{width:330px;flex:none;display:flex;flex-direction:column;background:#f7f9fb;border-right:1px solid #d9e1e9}#tkd .sol.kp{width:auto}#tkd .sol.kp .agac,#tkd .sol.kp [data-gen],#tkd .sol.kp [data-dar]{display:none}#tkd .abas{display:flex;gap:5px;flex-wrap:wrap;padding:7px 8px;border-bottom:1px solid #d9e1e9}#tkd .abas button{font:inherit;font-size:12px;cursor:pointer;border:1px solid #9db3c8;border-radius:6px;background:#fff;padding:3px 7px}#tkd .agac{flex:1;padding:8px 0;max-height:66vh;overflow:auto}#tkd .agac div.bos span{color:#7b8896}" +
     "#tkd .agac div{display:flex;gap:6px;padding:4px 10px 4px 0;cursor:pointer;line-height:1.3;overflow-wrap:anywhere}#tkd .agac div:hover{background:#e9f0f7}#tkd .agac div.sec{background:#dbe8f5;font-weight:600}#tkd .agac i{font-style:normal;width:12px;flex:none;color:#5a6b7c;text-align:center}#tkd .agac u{margin-left:auto;text-decoration:none;color:#6a7888;font-weight:400}" +
-    "#tkd .orta{flex:1;min-width:0;max-height:52vh;overflow:auto;padding-right:8px}#tkd .orta b.bs{display:block;padding:8px 6px;color:#33506e}#tkd .orta th{position:sticky;top:0;white-space:nowrap}#tkd .orta td{overflow-wrap:anywhere}#tkd .orta td.nw{white-space:nowrap;overflow-wrap:normal}" +
-    "@media(max-width:760px){#tkd .tar{flex-direction:column}#tkd .agac{width:auto;max-height:28vh;border-right:0;border-bottom:1px solid #d9e1e9}}";
+    "#tkd .orta{flex:1;min-width:0;max-height:71vh;overflow:auto;padding-right:8px}#tkd .orta b.bs{display:block;padding:8px 6px;color:#33506e}#tkd .orta th{position:sticky;top:0;white-space:nowrap}#tkd .orta td{overflow-wrap:anywhere}#tkd .orta td.nw{white-space:nowrap;overflow-wrap:normal}" +
+    "@media(max-width:760px){#tkd .tar{flex-direction:column}#tkd .sol{width:auto;border-right:0;border-bottom:1px solid #d9e1e9}#tkd .agac{max-height:28vh}}";
   document.head.appendChild(css);
   var bg = document.createElement("div"); bg.id = "tkd-bg";
   var pn = document.createElement("div"); pn.id = "tkd";
@@ -69,8 +69,9 @@
     }
     var so = await c.rpc("tk_dosya_tara", { p_satir: AKTIF.satir }); /* TK-DOSYA-TARAYICI (30.12.2026, Deniz Aslan; Melih «12a»); TK-SON-YUKLENEN: açılış görünümü */
     var TL = so.error ? [] : so.data || [];
+    var sb1 = await c.rpc("tk_klasor_sablon_liste", { p_satir: AKTIF.satir }), SB = sb1.error ? [] : (sb1.data || []).map(function (x) { return x.yol; }); /* TK-KLASOR-SABLON (30.12.2026, Deniz Aslan; Melih «3a»): boş klasörler de ağaçta */
     if (so.error) h += "<div class='dur'>Dosya listesi okunamadı: " + esc(so.error.message) + "</div>";
-    else if (TL.length) h += "<div class='tar'><div class='agac'></div><div class='orta'></div></div>";
+    else if (TL.length || SB.length) h += "<div class='tar'><div class='sol'><div class='abas'><button type='button' data-pnl title='Klasör panelini aç / kapat'>◀ Klasörler</button><button type='button' data-gen>Tümünü Genişlet</button><button type='button' data-dar>Tümünü Daralt</button></div><div class='agac'></div></div><div class='orta'></div></div>";
     var EK = null;
     if (AY.etut) { var ek = await c.rpc("tk_etut_klasorler"); EK = ek.data || []; }
     if (benim !== AKTIF) return; /* bu arada başka proje açıldı */
@@ -91,7 +92,7 @@
     if (!AY.salt) h += "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;color:#4a6481'><span>Yüklenecek dosyanın bilgileri (isteğe bağlı):</span><select id='tkd-dp' style='font:inherit;padding:5px'>" + ["", "Etüt", "Teklif", "Satış", "Şantiye", "Üretim"].map(function (x) { return "<option value='" + x + "'>" + (x || "Departman (kendiliğinden)") + "</option>"; }).join("") + "</select>" + (AY.etut ? "" : "<input id='tkd-ep' maxlength='40' placeholder='İlgili part' style='font:inherit;padding:5px;width:130px'>") + "<input id='tkd-dn' maxlength='60' placeholder='Doküman no' style='font:inherit;padding:5px;width:150px'></div>";
     h += "<div class='dur' id='tkd-dur'></div>";
     ic.innerHTML = h;
-    if (TL.length) tarayici(ic.querySelector(".tar"), TL);
+    if (ic.querySelector(".tar")) tarayici(ic.querySelector(".tar"), TL, SB);
     var eks = document.getElementById("tkd-ek"), ekp = document.getElementById("tkd-ep");
     if (eks) eks.onchange = function () { var o = eks.selectedOptions[0]; ekp.style.visibility = o && o.dataset.p === "0" ? "hidden" : ""; };
     var cv = ic.querySelector("[data-cvdos]"); if (cv) cv.onclick = function () { ARB_CEVIRI.proje(AKTIF.satir, AKTIF.baslik); };
@@ -104,22 +105,24 @@
     dr.ondrop = function (e) { e.preventDefault(); dr.classList.remove("on"); yukle(e.dataTransfer.files); };
   }
   /* TK-DOSYA-TARAYICI: solda girintili klasör ağacı, ortada dokümanlar; açılışta son yüklenenler, klasöre basınca o klasör ve alt klasörleri */
-  function agacKur(L) {
+  function agacKur(L, S) {
     var K = { ad: "", yol: "", alt: {}, n: 0 };
     L.forEach(function (d) {
       var n = K, y = ""; K.n++;
       String(d.klasor || "").split("/").filter(Boolean).forEach(function (p) { y = y ? y + "/" + p : p; n = n.alt[p] || (n.alt[p] = { ad: p, yol: y, alt: {}, n: 0 }); n.n++; });
     });
+    (S || []).forEach(function (yol) { var n = K, y = ""; String(yol).split("/").filter(Boolean).forEach(function (p) { y = y ? y + "/" + p : p; n = n.alt[p] || (n.alt[p] = { ad: p, yol: y, alt: {}, n: 0 }); }); });
     return K;
   }
   function icinde(d, yol) { var k = String(d.klasor || ""); return !yol || k === yol || k.indexOf(yol + "/") === 0; }
-  function tarayici(kap, L) {
-    var K = agacKur(L), SEC = null, ACK = {}, ag = kap.querySelector(".agac"), or = kap.querySelector(".orta");
+  function yollar(K) { var o = []; (function g(n) { Object.keys(n.alt).forEach(function (a) { o.push(n.alt[a].yol); g(n.alt[a]); }); })(K); return o; }
+  function tarayici(kap, L, S) {
+    var K = agacKur(L, S), sol = kap.querySelector(".sol"), SEC = null, ACK = {}, ag = kap.querySelector(".agac"), or = kap.querySelector(".orta");
     Object.keys(K.alt).forEach(function (a) { ACK[a] = 1; });
     function dal(n, d) {
       return Object.keys(n.alt).sort(function (a, b) { return a.localeCompare(b, "tr", { numeric: true }); }).map(function (a) {
         var x = n.alt[a], v = Object.keys(x.alt).length > 0;
-        return "<div data-k='" + esc(x.yol) + "' class='" + (SEC === x.yol ? "sec" : "") + "' style='padding-left:" + (10 + d * 16) + "px'><i data-ac='" + (v ? 1 : 0) + "'>" + (v ? (ACK[x.yol] ? "▾" : "▸") : "") + "</i><span>" + esc(x.ad) + "</span><u>" + x.n + "</u></div>" + (v && ACK[x.yol] ? dal(x, d + 1) : "");
+        return "<div data-k='" + esc(x.yol) + "' class='" + (SEC === x.yol ? "sec" : "") + (x.n ? "" : " bos") + "' style='padding-left:" + (10 + d * 16) + "px'><i data-ac='" + (v ? 1 : 0) + "'>" + (v ? (ACK[x.yol] ? "▾" : "▸") : "") + "</i><span>" + esc(x.ad) + "</span><u>" + x.n + "</u></div>" + (v && ACK[x.yol] ? dal(x, d + 1) : "");
       }).join("");
     }
     function ciz() {
@@ -128,8 +131,11 @@
       or.innerHTML = "<b class='bs'>" + (SEC === null ? "Son yüklenenler" : SEC ? esc(SEC) : "Tüm dokümanlar") + "</b><table><thead><tr><th>Doküman Adı</th><th>Uzantı</th><th>Proje</th><th>Firma</th><th>Departman</th><th>İlgili Part</th><th>Doküman No</th><th>Tarih</th></tr></thead><tbody>" + S.map(function (d) {
         var tr = d.tarih ? new Date(d.tarih).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
         return "<tr><td>" + esc(d.ad) + "<div style='color:" + (d.durum === "hata" ? "#b40000" : "#6a7888") + ";font-size:12px'>" + (d.durum === "tamam" ? boy(d.boyut) : esc(d.durum)) + (SEC === null && d.klasor ? " · " + esc(d.klasor) : "") + "</div></td><td class='nw'>" + esc(d.uzanti) + "</td><td>" + esc(d.proje) + "</td><td>" + esc(d.firma) + "</td><td>" + esc(d.departman) + "</td><td>" + esc(d.part) + "</td><td>" + esc(d.dokuman_no) + "</td><td class='nw'>" + tr + "</td></tr>";
-      }).join("") + "</tbody></table>";
+      }).join("") + "</tbody></table>" + (S.length ? "" : "<div class='dur' style='padding:8px 6px'>Bu klasörde henüz dosya yok.</div>");
     }
+    kap.querySelector("[data-gen]").onclick = function () { yollar(K).forEach(function (y) { ACK[y] = 1; }); ciz(); };
+    kap.querySelector("[data-dar]").onclick = function () { ACK = {}; ciz(); };
+    kap.querySelector("[data-pnl]").onclick = function () { this.textContent = sol.classList.toggle("kp") ? "▶ Klasörler" : "◀ Klasörler"; };
     ag.onclick = function (e) {
       var s = e.target.closest("div[data-son],div[data-k]"); if (!s || !ag.contains(s)) return;
       if (s.hasAttribute("data-son")) SEC = null;
@@ -188,7 +194,7 @@
     dur.textContent = "";
     await yenile();
   }
-  window.TK_DOSYA = { ac: ac, santiye: santiye, _agac: agacKur, _icinde: icinde };
+  window.TK_DOSYA = { ac: ac, santiye: santiye, _agac: agacKur, _icinde: icinde, _yollar: yollar };
   /* SANT-KLASOR (30.12.2026, Melih): şantiye formunda proje adının yanında 📁; yalnız o formun projeleri (rpc santiye_proje_klasor), yalnız görüntüleme */
   async function santiye(form) {
     var c = await istemci(); if (!c) return;
