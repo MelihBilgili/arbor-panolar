@@ -179,7 +179,7 @@
     var t=null; try{ t=JSON.parse(localStorage.getItem("sb-zehysygpqxqmrzangvuc-auth-token")||"null"); }catch(e){}
     var em=((t&&t.user&&t.user.email)||"").toLowerCase(), rows=[];
     if(t&&t.access_token){ try{
-      var r=await fetch("https://zehysygpqxqmrzangvuc.supabase.co/rest/v1/form_erisim?select=yol,ad,sira,kisiler,herkes,rol_map,varsayilan_rol&order=sira",
+      var r=await fetch("https://zehysygpqxqmrzangvuc.supabase.co/rest/v1/form_erisim?select=yol,ad,sira,kisiler,herkes,haric,rol_map,varsayilan_rol&order=sira",
         {cache:"no-store",headers:{apikey:"sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc",Authorization:"Bearer "+t.access_token}});
       if(r.ok){ var j=await r.json(); if(Array.isArray(j)) rows=j; } }catch(e){} }
     return {em:em,rows:rows};
@@ -223,13 +223,13 @@
       var s=null; try{ s=await cli.auth.getSession(); }catch(e){}
       em=((s&&s.data&&s.data.session&&s.data.session.user&&s.data.session.user.email)||"").toLowerCase();
       if(!em){ if(Date.now()-t0<60000) setTimeout(calis,700); return; }
-      var r=null; try{ r=await cli.from("form_erisim").select("yol,ad,sira,kisiler,herkes,rol_map,varsayilan_rol").order("sira"); }catch(e){}
+      var r=null; try{ r=await cli.from("form_erisim").select("yol,ad,sira,kisiler,herkes,haric,rol_map,varsayilan_rol").order("sira"); }catch(e){}
       rows=(r&&!r.error&&r.data)||[];
     }
     CLI=cli; /* FORM-BANT2 */
     var kod=(em===MB)?"MB":kisiKod(em,rows);
     var bu=yol();
-    var L=rows.filter(function(f){ if(f.yol!==bu&&GIZLI[f.yol]) return false; return f.yol===bu || kod==="MB" || f.herkes || (kod&&(f.kisiler||[]).indexOf(kod)>=0); });
+    var L=rows.filter(function(f){ if(f.yol!==bu&&GIZLI[f.yol]) return false; return f.yol===bu || kod==="MB" || (f.herkes && !(kod&&(f.haric||[]).indexOf(kod)>=0)) /* FORM-HARIC */ || (kod&&(f.kisiler||[]).indexOf(kod)>=0); });
     menuKur(L,bu);
     if(cli&&em&&kod!=="MB") yenilikBak(cli,bu,kod||("rol:"+em)); /* FORM-YENILIK */
   }

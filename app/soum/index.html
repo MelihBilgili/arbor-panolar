@@ -424,6 +424,10 @@ function ARB_BOOT(){ (async function(){
   var s=await ARB_GATE_SB.auth.getSession();
   var em=(s && s.data && s.data.session && s.data.session.user && s.data.session.user.email || "").toLowerCase();
   var izin=ARB_ROLLER.map(function(r){return r.email;});
+  /* FORM-HARIC (30.12.2026, Melih): şantiye sorumluları Teklif Hazırlama'ya giremez (form_erisim.haric); açık oturumları kapanır */
+  var kk=(em&&em!==ARB_MB)?ARB_KISI_AL(em):null;
+  if(kk){ try{ var fh=await ARB_GATE_SB.from("form_erisim").select("haric").eq("yol",window.ARB_FORM_YOL).maybeSingle();
+    if(fh&&fh.data&&(fh.data.haric||[]).indexOf(kk.kod)>=0){ try{ await ARB_GATE_SB.auth.signOut({scope:"local"}); localStorage.removeItem("arb_kisi_"+window.ARB_FORM_YOL); }catch(e){} em=""; } }catch(e){} }
   if(izin.indexOf(em)<0){
     var m=await ARB_MB_SB.auth.getSession();
     var mem=(m && m.data && m.data.session && m.data.session.user && m.data.session.user.email || "").toLowerCase();
