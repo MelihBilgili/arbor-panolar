@@ -390,10 +390,22 @@
       q("[data-teklif]").innerHTML='<option value="">— Arşivden teklif seçiniz —</option>'+TL.map(function(t){ return '<option value="'+t.id+'">#'+t.id+' · '+esc(t.ref||"")+' · '+esc(t.firma||t.proje||"")+' · '+Number(t.net_montaj_haric).toLocaleString("tr-TR",{maximumFractionDigits:0})+' '+esc(t.para_birimi||"EUR")+' · '+new Date(t.olusturma).toLocaleDateString("tr-TR")+(t.form_yolu?"":" · eski şablon")+'</option>'; }).join("");
     }catch(e){ console.warn(e); }
     turDegis(); sablonUygula(true);
+    /* YD-SORU-HATIRLAT (30.12.2026, Melih): «Hatırlat» ile açıldıysa aynı muhatabın cevapsız soruları tek hatırlatma taslağında gelir (tablo yd_soru_hatirlatma); kullanıcı göndermeden mail gitmez */
+    var hat=SRH&&SRH.yd_satir_id===yd?SRH:null; SRH=null; CUR.hat=hat;
+    if(hat){ var hTik=hat.tik, hKoy=function(h){ hat=CUR.hat=h; if(h.dil) q("[data-dil]").value=h.dil; q("[data-tur]").value="yazisma"; turDegis(); ed.innerHTML=temizle(h.govde_html); CUR.oto=null; q("input[data-konu]").value=h.konu; CUR.otoKonu=null; q("[data-to]").value=h.kime?h.kime.replace(/[;\s]*$/,"")+"; ":""; q("[data-cc]").value=h.cc||""; try{ imlaDil(); }catch(_e){} };
+      hKoy(hat); q("[data-baslik]").textContent="Taslak — hatırlatma";
+      var hP={}, hY={}; SRU.forEach(function(x){ if(hat.soru_ids.indexOf(x.id)<0) return; hP[x.proje]=1; if(x.yeni_mail) hY[x.proje]=1; }); hP=Object.keys(hP); hY=Object.keys(hY);
+      q("[data-uy]").insertAdjacentHTML("beforeend",'<div data-htuy style="background:#eef7ee;border:1px solid #9ccc9c;color:#1f5130;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px">🔔 Hatırlatma taslağı kaydedildi, <b>gönderilmedi</b>. '+esc(hat.muhatap)+' adresinden cevap beklenen '+hat.soru_ids.length+' soru'+(hP.length>1?' ('+hP.length+' proje: '+esc(hP.join(", "))+')':'')+' bu mailde. <button type="button" class="yt" data-htk>💾 Taslağı kaydet</button> <button type="button" class="yt" data-hts>Taslağı sil</button> <span data-htm></span>'
+        +(hY.length?'<br><b style="color:#b40000">Sorudan sonra müşteriden mail geldi ('+esc(hY.join(", "))+'); cevaplamış olabilir. Göndermeden önce yazışmayı okuyunuz.</b>':'')
+        +(hat.fark?'<div data-htf style="color:#8a4b00;margin-top:3px">Siz taslağı düzelttikten sonra cevap bekleyen sorular değişti. <button type="button" class="yt" data-hty>Taslağı güncel sorularla yeniden yaz</button></div>':'')+'</div>');
+      var hM=function(t,ok){ var e=q("[data-htm]"); e.style.color=ok?"#1f6b43":"#b40000"; e.textContent=t; };
+      q("[data-htk]").onclick=async function(){ var k=q("input[data-konu]").value, ok=CUR.hat&&await sruRpc("yd_soru_hatirlat_kaydet",{p_id:hat.id,p_konu:k,p_kime:q("[data-to]").value,p_cc:q("[data-cc]").value,p_html:ed.innerHTML,p_kisi:kisi()||null}); if(ok) hat.konu=k; hM(ok?"Kaydedildi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}):"Kaydedilemedi; tekrar deneyiniz.",ok); };
+      q("[data-hts]").onclick=async function(){ if(!confirm("Hatırlatma taslağı silinsin mi? Mail gitmez, sorular listede kalır.")) return; if(!await sruRpc("yd_soru_hatirlat_kapat",{p_id:hat.id,p_durum:"iptal",p_kisi:kisi()||null})){ hM("Silinemedi; tekrar deneyiniz."); return; } CUR.hat=null; q("[data-htuy]").remove(); q("[data-baslik]").textContent="Yeni mail"; sablonUygula(true); sruYukle(); };
+      if(hat.fark) q("[data-hty]").onclick=async function(){ var h=await sruRpc("yd_soru_hatirlat",{p_id:hTik,p_kisi:kisi()||null,p_yenile:true}); if(!h||!h.id){ hM("Yenilenemedi; tekrar deneyiniz."); return; } hKoy(h); q("[data-htf]").remove(); }; }
     /* YAZISMA-TASLAK-TEKLIF (21.12.2026, Melih): teklif hazırsa gönderilmeye hazır taslak yüklenir */
     CUR.taslak=null;
     try{ var TS=(await rest("yazisma_taslak?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
-      if(TS){ CUR.taslak=TS; var tk0=(CUR.tl||[]).filter(function(x){ return x.id===TS.soum_teklif_id; })[0];
+      if(TS&&!hat){ CUR.taslak=TS; var tk0=(CUR.tl||[]).filter(function(x){ return x.id===TS.soum_teklif_id; })[0];
         q("[data-tur]").value=TS.tur==="rev"?"rev":"ilk"; if(TS.dil) q("[data-dil]").value=TS.dil; turDegis();
         if(tk0){ q("[data-teklif]").value=String(tk0.id); bil(); protoEk(); }
         sablonUygula(true);
@@ -426,7 +438,7 @@
         if(sH){ ed.innerHTML=temizle(sH.govde_html); if(sH.konu) q("input[data-konu]").value=sH.konu; if(sH.kime) q("[data-to]").value=sH.kime; if(sH.cc) q("[data-cc]").value=sH.cc; } } else SQ=null; }
     /* YD-DOSYA-EKSIK (26.12.2026, Melih «a»): metraj, şartname ya da çizim eksikse müşteriye gidecek mail taslak olarak hazır gelir; göndermeye satış görevlisi karar verir */
     CUR.eks=null;
-    if(!CUR.taslak&&!SQ) try{ var EK=(await rest("yd_dosya_eksik?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
+    if(!CUR.taslak&&!SQ&&!hat) try{ var EK=(await rest("yd_dosya_eksik?yd_satir_id=eq."+yd+"&durum=eq.bekliyor&select=*&limit=1"))[0];
       if(EK){ CUR.eks=EK; if(EK.dil) q("[data-dil]").value=EK.dil; q("[data-tur]").value="yazisma"; turDegis(); ed.innerHTML=temizle(EK.govde_html); CUR.oto=null; q("input[data-konu]").value=EK.konu; CUR.otoKonu=null; try{ imlaDil(); }catch(_e){}
         q("[data-baslik]").textContent="Taslak — eksik dosya isteği";
         q("[data-uy]").insertAdjacentHTML("beforeend",'<div data-ekuy style="background:#fff7e6;border:1px solid #f3d9a4;color:#7a4b00;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:12.5px">📎 Müşteriden gelen dosyalarda eksik: <b>'+esc(EK.eksik)+'</b>. İsteyen mail hazır; düzeltip <b>Gönder</b>\'e basabilirsiniz. <button type="button" class="yt" data-ekyok>Gerek yok, uyarıyı kapat</button> <span data-ekmsg></span></div>');
@@ -508,6 +520,7 @@
       if(CUR.taslak&&tkGonder&&r.teklif&&!r.teklif.hata){ yama("yazisma_taslak?id=eq."+CUR.taslak.id+"&durum=eq.bekliyor",{durum:"gonderildi",kapanis_at:new Date().toISOString()}); CUR.taslak=null; var tu=q("[data-tsuy]"); if(tu) tu.remove(); try{ tslYukle(); }catch(_e){} } /* YAZISMA-TASLAK-TEKLIF */
       if(CUR.eks&&(konuG===CUR.eks.konu||(function(){ var d=document.createElement("div"); d.innerHTML=CUR.eks.govde_html; var li=d.querySelector("li"); return !!li&&(kl.textContent||"").indexOf(li.textContent.trim())>=0; })())){ var ekO=await eksKapat(CUR.eks.yd_satir_id,"gonderildi"); if(ekO){ CUR.eks=null; var eu=q("[data-ekuy]"); if(eu) eu.remove(); eksYukle(); } } /* YD-DOSYA-EKSIK */
       try{ sruGitti(CUR.yd,Array.from(kl.querySelectorAll("li,p,div")).map(function(e){ return e.textContent; }).join(" ")+" "+kl.textContent); }catch(e){ console.warn(e); } /* YD-SORU */
+      if(CUR.hat) try{ await sruHatGitti(CUR.hat,konuG,kl.textContent); if(!CUR.hat.acik){ CUR.hat=null; var hu=q("[data-htuy]"); if(hu) hu.remove(); } }catch(e){ console.warn(e); } /* YD-SORU-HATIRLAT */
       CUR.gorsel={}; CUR.arsiv=[]; CUR.dosya=[]; seckinCiz(); CUR.yanit=null; CUR.yanitIid=null; q("[data-baslik]").textContent="Yeni mail"; q("[data-yeni]").style.display="none"; q("[data-tur]").value="yazisma"; q("[data-teklif]").value=""; turDegis(); sablonUygula(true); await liste(q);
     };
   }
@@ -651,7 +664,7 @@
     var tslT=null; new MutationObserver(function(){ clearTimeout(tslT); tslT=setTimeout(tslCiz,320); }).observe(document.documentElement,{childList:true,subtree:true}); }
   /* YD-SORU (27.12.2026, Melih): teklif talebinden müşteriye sorulacak sorular — üstte ayrı ayrı «sorulmamış» ve «cevaplanmamış» sayısı; tıklanınca proje proje liste.
      Soruları Claude hazırlıkta yazar (tablo yd_soru, talimat A1g); soru metni giden mailde geçiyorsa kendiliğinden «soruldu» olur, müşterinin cevabını Claude işler. */
-  var SRU=[], SRP=null, SRS=null;
+  var SRU=[], SRP=null, SRS=null, SRH=null;
   async function sruRpc(ad,g){ try{ var r=await fetch(SB+"/rest/v1/rpc/"+ad,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:JSON.stringify(g)}); return r.ok?await r.json():null; }catch(e){ return null; } }
   function sruIsaret(ids,durum,cevap){ return sruRpc("yd_soru_isaret",{p_ids:ids,p_durum:durum,p_kisi:kisi()||null,p_cevap:cevap||null}); }
   function sruBlok(){ return /satis-yd1/.test(location.pathname)?"YD1":/satis-yd2/.test(location.pathname)?"YD2":null; }
@@ -667,18 +680,23 @@
         return '<div style="padding:7px 0;border-top:1px solid #e4ebf3"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>'+esc(x.proje||("#"+x.yd_satir_id))+(x.proje_no?' ['+esc(x.proje_no)+']':'')+'</b>'+(x.teslim?'<span style="color:#5a6b7d">teklif teslim '+esc(String(x.teslim).split("-").reverse().join("."))+'</span>':'')
           +(SRP==="sorulmadi"?'<button type="button" class="yt" data-srt="'+x.yd_satir_id+'">✉ Soruları mail taslağı yap</button>':'<button type="button" class="yt" data-sry="'+x.yd_satir_id+'">✉ Yazışmaları aç</button>')+'</div>'
           +p.L.map(function(s,i){ var b=function(d,ad,ti){ return '<button type="button" class="yt" data-srd="'+d+'" data-sri="'+s.id+'"'+(ti?' title="'+ti+'"':'')+'>'+ad+'</button> '; };
-            return '<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:3px 0"><span style="flex:1 1 260px" title="'+esc(s.soru_musteri||"")+'">'+(i+1)+'. '+esc(s.soru)+(s.durum==="soruldu"?' <span style="color:#5a6b7d">· '+sruTar(s.soruldu_at)+' soruldu, cevap bekleniyor</span>':'')+(s.yeni_mail?' <span style="color:#1f6b43;font-weight:600">📨 müşteriden mail geldi</span>':'')+'</span><span style="white-space:nowrap">'+(s.durum==="sorulmadi"?b("soruldu","Soruldu – cevap bekleniyor"):b("sorulmadi","Sorulmadı olarak geri al"))+b("cevaplandi","Cevaplandı")+b("gerek_yok","Gerek yok","Soru takipten çıkar; cevap beklenmez") /* YD-SORU-BEKLENIYOR (28.12.2026, MN; Melih «a») */+'</span></div>'; }).join("")+'</div>'; }).join("")+'</div>'; }
+            return '<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:3px 0"><span style="flex:1 1 260px" title="'+esc(s.soru_musteri||"")+'">'+(i+1)+'. '+esc(s.soru)+(s.durum==="soruldu"?' <span style="color:#5a6b7d">· '+sruTar(s.soruldu_at)+' soruldu, cevap bekleniyor</span>':'')+(s.hatirlat_at?' <span style="color:#5a6b7d">· '+sruTar(s.hatirlat_at)+' hatırlatıldı</span>':'')+(s.hatirlat_taslak?' <span style="color:#1f4a73;font-weight:600">📝 hatırlatma taslağı hazır, gönderilmedi</span>':'')+(s.yeni_mail?' <span style="color:#1f6b43;font-weight:600">📨 müşteriden mail geldi</span>':'')+'</span><span style="white-space:nowrap">'+(s.durum==="sorulmadi"?b("soruldu","Soruldu – cevap bekleniyor"):b("hatirlat","Hatırlat","Aynı kişiden cevap beklenen bütün sorular tek hatırlatma mailinde taslak olur; mail gönderilmez"))+b("cevaplandi","Cevaplandı")+b("gerek_yok","Gerek kalmadı","Soru takipten çıkar; cevap beklenmez") /* YD-SORU-BEKLENIYOR (28.12.2026, MN; Melih «a») */+'</span></div>'; }).join("")+'</div>'; }).join("")+'</div>'; }
     if(bant.dataset.sig===h) return; var ic=bant.querySelector("div"), kay=ic?ic.scrollTop:0; bant.dataset.sig=h; bant.innerHTML=h; ic=bant.querySelector("div"); if(ic) ic.scrollTop=kay;
     bant.onclick=async function(e){ var b=e.target.closest("button"); if(!b) return; e.preventDefault(); var d=b.dataset;
       if(d.srk){ SRP=SRP===d.srk?null:d.srk; cipKap("sru"); sruCiz(); return; }
       var x=SRU.filter(function(y){ return String(y.yd_satir_id)===(d.srt||d.sry); })[0];
       if(d.srt||d.sry){ if(!x) return; SRS=d.srt?+d.srt:null; SRP=null; sruCiz(); ac(x.yd_satir_id,x.blok,x.proje); return; }
+      if(d.srd==="hatirlat"){ b.disabled=true; var hr=await kznRpc("yd_soru_hatirlat",{p_id:+d.sri,p_kisi:kisi()||null}), hx=hr.v; if(!hx||!hx.id){ b.disabled=false; bant.querySelector("[data-srm]").textContent=hr.hata||"Taslak oluşturulamadı; tekrar deneyiniz."; return; }
+        var hs=SRU.filter(function(y){ return y.yd_satir_id===hx.yd_satir_id; })[0]||SRU.filter(function(y){ return y.id===+d.sri; })[0]; hx.tik=+d.sri; SRH=hx; SRP=null; sruCiz(); ac(hx.yd_satir_id,hx.blok,hs.yd_satir_id===hx.yd_satir_id?hs.proje:null); sruYukle(); return; } /* YD-SORU-HATIRLAT */
       if(d.srd){ var cv=null; if(d.srd==="cevaplandi"){ cv=prompt("Müşterinin cevabı:",""); if(cv==null) return; if(!cv.trim()){ bant.querySelector("[data-srm]").textContent="Cevabı yazınız."; return; } }
         b.disabled=true; var n=await sruIsaret([+d.sri],d.srd,cv); if(!n){ b.disabled=false; bant.querySelector("[data-srm]").textContent="Kaydedilemedi; tekrar deneyiniz."; return; } sruYukle(); } }; }
   async function sruYukle(){ var blok=sruBlok(); if(!blok||!token()) return; var L=await sruRpc("yd_soru_liste",{p_blok:blok}); if(!Array.isArray(L)) return; SRU=L; sruCiz(); }
   function sruSade(t){ return String(t||"").replace(/[\s\u00a0\u202f]+/g," ").replace(/[’‘]/g,"'").trim().toLowerCase(); }
   /* giden mail metninde geçen sorular «soruldu» olur (taslaktan ya da elle yazılmış olsun) */
   async function sruGitti(yd,metin){ var t=sruSade(metin), L=await rest("yd_soru?yd_satir_id=eq."+yd+"&durum=eq.sorulmadi&select=id,soru_musteri"), ids=(L||[]).filter(function(x){ var s=sruSade(x.soru_musteri); return s&&t.indexOf(s)>=0; }).map(function(x){ return x.id; }); if(ids.length) await sruIsaret(ids,"soruldu"); sruYukle(); }
+  /* YD-SORU-HATIRLAT: giden mail hatırlatma taslağıysa (metinde sorusu ya da konusu duruyorsa) taslak kapanır, mailde duran sorulara hatırlatma tarihi yazılır */
+  async function sruHatGitti(h,konu,metin){ var t=sruSade(metin), L=await rest("yd_soru?id=in.("+h.soru_ids.join(",")+")&select=id,soru_musteri"), ids=(L||[]).filter(function(x){ var s=sruSade(x.soru_musteri); return s&&t.indexOf(s)>=0; }).map(function(x){ return x.id; });
+    if(!ids.length&&sruSade(konu)!==sruSade(h.konu)){ h.acik=1; return; } if(!await sruRpc("yd_soru_hatirlat_kapat",{p_id:h.id,p_durum:"gonderildi",p_kisi:kisi()||null,p_ids:ids.length?ids:null})) h.acik=1; sruYukle(); }
   if(sruBlok()){ setTimeout(sruYukle,4900); setInterval(sruYukle,120000); }
   /* YD-KAZANAN (29.12.2026, Melih): müşteri ihaleyi kaybedince (Müşteri İşi Alamadı) kazanan firma öğrenilir, aynı teklif ona gönderilir. Görev, kazanan için satır açılınca kapanır (tablo yd_kazanan). */
   var KZN=[], KZA=false, KZY={};
