@@ -26,6 +26,11 @@ for dosya, isaretler in json.loads((I / 'onlem_isaretleri.json').read_text(encod
     t = (K / dosya).read_text(encoding='utf-8', errors='replace') if (K / dosya).exists() else ''
     for i in isaretler:
         if i not in t: hata.append(f'ÖNLEM KAYIP: {dosya} içinde «{i}» yok')
+# 5) FORM-YENILIK-HEPSI (30.12.2026, Melih): değişiklik penceresi her formda çıkar; yeni form ortak betik ve ARB_ACTIVE olmadan yayınlanmaz (cam yalnız Melih'e açık)
+for f in K.glob('app/*/index.html'):
+    if f.parent.name in ('blueprint', 'tk-pdf', 'gayrimenkul', 'cam'): continue
+    t = f.read_text(encoding='utf-8', errors='replace')
+    if not re.search(r'<script src="\.\./form_linkler\.js', t) or not re.search(r'\bARB_ACTIVE\s*=', t): hata.append(f'FORM-YENILIK: {f} değişiklik penceresini göstermez (form_linkler.js ya da ARB_ACTIVE yok)')
 r = subprocess.run(['node', str(I / 'form_test.js')], capture_output=True, text=True)
 if r.returncode: hata.append('FORM TEST: ' + (r.stdout + r.stderr).strip()[:600])
 if kaynaksiz: print('KAYNAĞI REPODA YOK (get_edge_function ile bakılır):', ', '.join(kaynaksiz))
