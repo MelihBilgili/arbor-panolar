@@ -9,6 +9,7 @@
 // TK-OD-TOPLU (17.12.2026, Zapier tasarrufu): basla dosyayı yalnız 'sirada' yapar; dakikalık cron tk_od_toplu → {islem:'toplu'} sıradakileri
 // en çok TOPLU_MAX'lık tek istekle Zapier'e gönderir (dosya başına ~2 görev yerine 20 dosyaya ~2 görev). Geri çağrı sonuc.sonuclar[] ile gelir.
 // TK-ETUT-KLASOR (30.12.2026, Melih): kaynak «etut» dosyası projenin ETÜT/<alt klasör>/<part> klasörüne gider; satır damgası (No …) araya girmez.
+// TK-KLASOR-SABLON (30.12.2026, Deniz Aslan; Melih «3a»): {islem:'sablon', id: satır} projenin OneDrive klasöründe tk_klasor_sablon ağacını boş klasörlerle açar; var olana dokunmaz, hiçbir şey silmez.
 import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const srv = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -99,6 +100,23 @@ async function toplu() {
   } catch (_) { /* aşağıda sıraya geri alınır */ }
   if (durum < 200 || durum >= 300) await srv.from("tk_musteri_dosya").update({ od_durum: "sirada" }).in("id", idler).eq("od_durum", "oturum");
   return { adet: idler.length, hook: durum };
+}
+
+// ---------- TK-KLASOR-SABLON ----------
+async function sablon(id: number) {
+  const h = await hedefBul({ satir_id: id, kaynak: "etut", klasor: "x", dosya_adi: "x" });
+  if (!h) return { id, atla: "satır yok" };
+  const { data: s, error } = await srv.from("tk_klasor_sablon").select("yol").order("sira");
+  if (error || !s?.length) return { id, hata: error?.message || "şablon boş" };
+  const r = await fetch(await anahtar("tk_od_hook"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ islem: "sablon", istek_id: id, klasor: h.klasor, yollar: s.map((x) => x.yol), geri_url: kendin, geri_anahtar: await anahtar("tk_od_geri") }) });
+  return { id, klasor: h.klasor, hook: r.status };
+}
+async function geriSablon(b: any) {
+  const id = Number(b.istek_id), s = b.sonuc || {};
+  const { data: a } = await srv.from("satis_yd_akis").select("blok,proje").eq("id", id).maybeSingle();
+  if (a && s.klasor_id && s.link) await srv.rpc("tk_od_klasor_kaydet", { p_blok: a.blok, p_proje: a.proje, p_klasor: s.klasor, p_od_id: s.klasor_id, p_link: s.link });
+  await srv.from("tk_klasor_sablon_is").upsert({ satir_id: id, durum: s.ok ? "tamam" : "hata", klasor: s.klasor || null, acilan: s.acilan ?? null, vardi: s.vardi ?? null, hata: s.ok ? null : String(s.hata || "sonuç yok").slice(0, 500), at: new Date().toISOString() });
+  return { id, ok: !!s.ok };
 }
 
 async function geriToplu(b: any) {
@@ -338,7 +356,7 @@ Deno.serve(async (req) => {
   if (b.islem === "geri") {
     const g = req.headers.get("x-geri") || "";
     if (!g || g !== await anahtar("tk_od_geri")) return json({ hata: "yetki yok" }, 403);
-    return json(b.tur === "toplu" ? await geriToplu(b) : await geri(b));
+    return json(b.tur === "sablon" ? await geriSablon(b) : b.tur === "toplu" ? await geriToplu(b) : await geri(b));
   }
   const sir = req.headers.get("x-denetle") || "";
   if (!sir || sir !== await anahtar("dokuman_denetle")) return json({ hata: "yetki yok" }, 403);
@@ -347,6 +365,7 @@ Deno.serve(async (req) => {
   if (b.islem === "aktar") return json(await aktar(Number(b.id)));
   if (b.islem === "zip_ac") return json(await zipAc(Number(b.id)));
   if (b.islem === "form_oku") return json(await formOku(String(b.yol || "")));
+  if (b.islem === "sablon") return json(await sablon(Number(b.id)));
   if (b.islem === "tara") return json(await tara());
   return json({ hata: "islem?" }, 400);
 });
