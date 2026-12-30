@@ -23,6 +23,9 @@ try{
   r=yf([yr(332,1240,"1170"),yr(352,"1240",1170),yr(9,1240,1240),yr(10,"",1170)]); if(r.length!==1||r[0].poz!=="332, 352") H.push("pgd: yükseklik farkı tip başına tek satır uyarılmıyor (Orly 2,5 F-04)");
   if(yf([yr(332,1240,1170)],{"F-04|1240|1170":{}}).length) H.push("pgd: «Doğru» denen yükseklik farkı yeniden çıkıyor");
   if(yf([yr(332,1300,1170)],{"F-04|1240|1170":{}}).length!==1) H.push("pgd: ölçü değişince yükseklik farkı yeniden çıkmıyor");
+  // URUN-KONFIG-SABIT (30.12.2026): sabit pencerede 78t/78a sınırı 60 mm, kanatta değişmez
+  const ss=fs.readFileSync("app/seri-secim/index.html","utf8"), sm=v=>new Function("$",ss.match(/function sMax\(S\)[^\n]*/)[0]+";return sMax;")(()=>({value:v})), s78={max:46,maxNot:"Sabit 60 / Kanat 46 mm"};
+  if(sm("pencere")(s78)!==46||sm("sabit")(s78)!==60||sm("sabit")({max:54})!==54) H.push("urun-konfig: sabit pencere cam sınırı yanlış");
   // YD-BANT-CIP (29.12.2026): uyarılar başlıkta düğme; 0 olan görünmez; başka yere (ör. «Son bırakılanlar») tıklanınca kapanır
   const yz=fs.readFileSync("app/yazisma.js","utf8");
   if(/body\.insertBefore\(bant/.test(yz)) H.push("yd-bant: uyarı gövdeye bant olarak ekleniyor (cipYap kullanınız)");
