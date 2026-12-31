@@ -10,6 +10,8 @@
 // en çok TOPLU_MAX'lık tek istekle Zapier'e gönderir (dosya başına ~2 görev yerine 20 dosyaya ~2 görev). Geri çağrı sonuc.sonuclar[] ile gelir.
 // TK-ETUT-KLASOR (30.12.2026, Melih): kaynak «etut» dosyası projenin ETÜT/<alt klasör>/<part> klasörüne gider; satır damgası (No …) araya girmez.
 // TK-KLASOR-SABLON (30.12.2026, Deniz Aslan; Melih «3a»): {islem:'sablon', id: satır} projenin OneDrive klasöründe tk_klasor_sablon ağacını boş klasörlerle açar; var olana dokunmaz, hiçbir şey silmez.
+// TK-TEKNIK-DOKUMAN (31.12.2026, Melih): müşteriden gelen her yeni dosya (ilk temas, bağlantı, mail eki, formdan eklenen) proje hangi aşamada olursa olsun
+// «00-Teknik Dökümanlar/<İlk temas|Mail ekleri|Formdan eklenenler>/…» altına gider. Üretimdeki proje, etüt ve ARBOR TEKLİF dosyaları eski yerinde. {islem:'hedef', id} yalnız hedefi gösterir.
 import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const srv = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -64,7 +66,7 @@ function yolSigdir(klasor: string, alt: string, ad: string) {
 }
 
 async function hedefBul(d: any) {
-  const { data: a } = await srv.from("satis_yd_akis").select("blok,proje,musteri").eq("id", d.satir_id).maybeSingle();
+  const { data: a } = await srv.from("satis_yd_akis").select("blok,proje,musteri,durum").eq("id", d.satir_id).maybeSingle();
   if (!a) return null;
   const { data: kl } = await srv.rpc("tk_od_klasor_bul", { p_blok: a.blok, p_proje: a.proje });
   const klasor = (kl as string) || temiz(`${a.proje || "Proje"} (${a.musteri || ""})`.replace(/\(\s*\)$/, ""));
@@ -75,7 +77,8 @@ async function hedefBul(d: any) {
   const { data: dm, error: de } = await srv.rpc("tk_dosya_damga", { p_satir: d.satir_id });
   const [ilk, ...kalan] = alt.split("/");
   const ad = String(d.dosya_adi || "dosya").split("/").filter(Boolean).pop() || "dosya";
-  const s = yolSigdir(klasor, !de && dm && d.kaynak !== "etut" ? [ilk, dm, ...kalan].join("/") : alt, ad);
+  const teknik = /^(temas|mail_ek$|form$)/.test(d.kaynak || "") && ilk !== "ARBOR TEKLİF" && a.durum !== "Üretimde" ? "00-Teknik Dökümanlar/" : "";
+  const s = yolSigdir(klasor, teknik + (!de && dm && d.kaynak !== "etut" ? [ilk, dm, ...kalan].join("/") : alt), ad);
   return { istek_id: d.id, klasor, alt: s.alt, ad: s.ad };
 }
 
@@ -366,6 +369,7 @@ Deno.serve(async (req) => {
   if (b.islem === "zip_ac") return json(await zipAc(Number(b.id)));
   if (b.islem === "form_oku") return json(await formOku(String(b.yol || "")));
   if (b.islem === "sablon") return json(await sablon(Number(b.id)));
+  if (b.islem === "hedef") { const { data: d } = await srv.from("tk_musteri_dosya").select("id,satir_id,kaynak,dosya_adi,klasor").eq("id", Number(b.id)).maybeSingle(); return json(d ? await hedefBul(d) : { hata: "kayıt yok" }); }
   if (b.islem === "tara") return json(await tara());
   return json({ hata: "islem?" }, 400);
 });
