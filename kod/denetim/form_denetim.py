@@ -31,6 +31,14 @@ for f in K.glob('app/*/index.html'):
     if f.parent.name in ('blueprint', 'tk-pdf', 'gayrimenkul', 'cam'): continue
     t = f.read_text(encoding='utf-8', errors='replace')
     if not re.search(r'<script src="\.\./form_linkler\.js', t) or not re.search(r'\bARB_ACTIVE\s*=', t): hata.append(f'FORM-YENILIK: {f} değişiklik penceresini göstermez (form_linkler.js ya da ARB_ACTIVE yok)')
+# 6) DAP-PDF (31.12.2026, Melih): İngiltere müşterisine giden hazır PDF şablonlarında «DAP» geçmez (yalnız form metnine bakmak yetmedi)
+try:
+    import pymupdf
+    for ad in ('price_offer_en.pdf', 'process_stages_en.pdf'):
+        P = sorted((K / 'app/soum/sablon').glob(ad + '.p*'), key=lambda p: int(p.suffix[2:]))
+        for i, s in enumerate(pymupdf.open(stream=b''.join(p.read_bytes() for p in P), filetype='pdf')):
+            if re.search(r'\bDAP\b', s.get_text()): hata.append(f'DAP-PDF: {ad} s.{i+1} içinde «DAP» var')
+except ImportError: hata.append('DAP-PDF: pymupdf yok (pip install --break-system-packages pymupdf)')
 r = subprocess.run(['node', str(I / 'form_test.js')], capture_output=True, text=True)
 if r.returncode: hata.append('FORM TEST: ' + (r.stdout + r.stderr).strip()[:600])
 if kaynaksiz: print('KAYNAĞI REPODA YOK (get_edge_function ile bakılır):', ', '.join(kaynaksiz))

@@ -4050,7 +4050,7 @@ const SABLON={cgv:["cgv_fr_260925.pdf",0],cgv0:["cgv_fr_260925_sanspose.pdf",0]/
 async function ilkTeklifMi(){ if($("f_revize").value==="1"||(S.kaynak&&S.kaynak.revize)) return false; const id=ydId(); if(!id) return true;
   try{ const r=await SB.rpc("soum_ilk_teklif",{p_yd:+id,p_haric:(S.kaynak&&S.kaynak.id)?+S.kaynak.id:null}); if(!r.error&&r.data===false) return false; }catch(e){ console.warn("ilkTeklifMi",e); }
   return true; }
-async function sablonAl(k){ const [ad,n]=SABLON[k], al=u=>fetch(new URL("sablon/"+u+"?v=261130",location.href)).then(x=>{ if(!x.ok) throw new Error("Şablon okunamadı: "+u+" ("+x.status+")"); return x.arrayBuffer(); });
+async function sablonAl(k){ const [ad,n]=SABLON[k], al=u=>/* SOUM-PO-DAPSIZ */fetch(new URL("sablon/"+u+"?v=261231",location.href)).then(x=>{ if(!x.ok) throw new Error("Şablon okunamadı: "+u+" ("+x.status+")"); return x.arrayBuffer(); });
   const L=n?await Promise.all([...Array(n).keys()].map(i=>al(ad+".p"+i))):[await al(ad)], u=new Uint8Array(L.reduce((a,b)=>a+b.byteLength,0)); let o=0; L.forEach(b=>{ u.set(new Uint8Array(b),o); o+=b.byteLength; }); return u; }
 const frTeklif=()=>!EN()&&$("f_bolge").value==="fr";
 async function cgvEkle(b){ if(!frTeklif()) return b; try{ const P=await pdfLibAl(), d=await P.PDFDocument.load(await b.arrayBuffer()), c=await P.PDFDocument.load(await sablonAl($("f_mont").value==="0"?"cgv0":"cgv")); /* SOUM-261230-CGV-SANSPOSE (30.12.2026, Melih «a»): montajsız (Sans pose) teklifte Article 7'deki «offerts avec pose uniquement… ne peuvent pas être fournis sans pose» cümlesi bulunmayan şart metni */
