@@ -67,6 +67,11 @@ try{
     if(K.n!==4||K.alt["ETÜT"].n!==3||D.filter(d=>F.icinde(d,"ETÜT/02-01 Reperaj")).length!==2) H.push("dosya-tarayici: klasör süzgeci yanlış");
     // TK-KLASOR-SABLON: boş klasör ağaçta görünür, sayı şişmez
     const K2=F.agacKur(D,["ETÜT/02-01 Reperaj","ETÜT/02-04 Üretim Resmi/Part-1"]); if(K2.n!==4||K2.alt["ETÜT"].n!==3||!K2.alt["ETÜT"].alt["02-04 Üretim Resmi"].alt["Part-1"]||!/data-gen/.test(td)||!/data-dar/.test(td)) H.push("klasor-sablon: boş klasörler ağaçta yok"); }
+  // TK-TARAYICI-5: arşiv ve zip içi listede gizli, aramada ad / no / uzantı, yalnız Etüt klasörüne sürükleme; PGD-LISTE-DAR
+  { const td=fs.readFileSync("app/tk_dosya.js","utf8"), F=new Function(td.slice(td.indexOf("  function agacKur("),td.indexOf("  function tarayici("))+";return {agacKur,gorunur,bul,zipIci,yukHedef};")(), P="ETÜT/02-02 PGD", D=[{id:1,ad:"Plan İç.PDF",uzanti:"pdf",klasor:P},{id:2,ad:"b.pdf",klasor:P+"/0-Arşiv",dokuman_no:"AR-7"},{id:3,ad:"z.zip",uzanti:"zip",klasor:P},{id:4,ad:"c.dwg",klasor:P+"/z",zip_id:3},{id:5,ad:"d.dwg",klasor:P+"/y",zip_id:99}], n=x=>x.map(d=>d.id).join(), K=F.agacKur(D), z=F.zipIci(D);
+    if(n(F.gorunur(D,null))!=="1,3,4,5"||n(F.gorunur(D,P+"/0-Arşiv"))!=="2"||K.n!==4||K.alt["ETÜT"].alt["02-02 PGD"].alt["0-Arşiv"].n!==1) H.push("tarayici-5: arşivdeki doküman klasöre basılmadan listede");
+    if(n(D.filter(z))!=="4") H.push("tarayici-5: zip içi listede ya da zip'i olmayan dosya gizli"); if(n(F.bul(D,"plan ic"))!=="1"||n(F.bul(D,"ar-7"))!=="2"||n(F.bul(D,".zip"))!=="3") H.push("tarayici-5: arama yanlış");
+    const E=[{ad:"02-02 PGD"},{ad:"00-Teknik Dökümanlar"}]; if(F.yukHedef(P+"/Part-1",E)!==P+"/Part-1"||F.yukHedef(P+"/0-Arşiv",E)||F.yukHedef("",E)||F.yukHedef("İlk temas",E)||F.yukHedef("00-Teknik Dökümanlar",E)!=="00-Teknik Dökümanlar") H.push("tarayici-5: sürükleme hedefi yanlış"); }
   // TK-TOPLU-INDIR: ZIP içinde aynı ad çakışmaz; geçersiz karakter kalmaz
   { const td=fs.readFileSync("app/tk_dosya.js","utf8"), z=new Function(td.slice(td.indexOf("  function zipAdlari("),td.indexOf("  function gun("))+";return zipAdlari;")(); if(z([{ad:"a.pdf"},{ad:"A.pdf"},{ad:"a.pdf"},{ad:"x/y"}]).join("|")!=="a.pdf|A (2).pdf|a (3).pdf|x_y") H.push("toplu-indir: ZIP dosya adları çakışıyor"); }
   // SOUM-261230-CGV-SANSPOSE: Sans pose şart metni ayrı şablondan gelir
