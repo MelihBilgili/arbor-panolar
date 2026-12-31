@@ -3137,9 +3137,11 @@ function deSart(G){ if(!window.SOUM_DE) return G; const c=x=>x.charAt(0).toUpper
     if(m=/^One metal crate per site \((.+) excl\. VAT\) holds the timber crates\./.exec(t)) return "Ein Metallgestell pro Baustelle ("+m[1]+" zzgl. MwSt.) nimmt die Holzkisten auf. Das Gestell bleibt unser Eigentum und steht unter Ihrer Verantwortung, bis es am Ende der Arbeiten in gutem Zustand zurückgegeben wird.";
     if(m=/^Included: (.+)$/.exec(t)) return "Enthalten: "+kl(m[1]); if(m=/^Not included: (.+)$/.exec(t)) return "Nicht enthalten: "+kl(m[1]); return t; };
   return G.map(g=>({t:w(g.t),b:g.b.map(b=>({t:w(b.t),m:b.m.map(w)}))})); }
+/* SOUM-261231-DAP (31.12.2026, Melih): İngiltere müşterilerinin teklif metninde «Delivery DAP» ibaresi yer almaz; teslim ve boşaltma şartının kalanı aynen kalır */
+function dapYok(t,uk){ return uk?t.replace(/^Delivery DAP: the goods/,"The goods"):t; }
 function sartGruplar(){ const en=EN(), SR=en?window.SOUM_SART_EN:window.SOUM_SART, vrVar=S.poz.some(p=>p.ozl.panjur), K=GBP()?kur():1;
   const kasa=en?pE(3250*K,0):"3 250 €", ur=String(($("f_uretim")||{}).value||"").trim()||"10";
-  return deSart(karolajNot(en).concat(odGrup(SR.gruplar,en).map(g=>({t:g.t,b:g.b.filter(b=>!b.vr||vrVar).map(b=>{ let m=b.m.map(t=>t.replace("{KASA}",kasa).replace("{URETIM}",ur));
+  return deSart(karolajNot(en).concat(odGrup(SR.gruplar,en).map(g=>({t:g.t,b:g.b.filter(b=>!b.vr||vrVar).map(b=>{ let m=b.m.map(t=>dapYok(t.replace("{KASA}",kasa).replace("{URETIM}",ur),GBP()));
     if(nakH()&&/^(Livraison et transport|Delivery and transport)$/.test(b.t)) return en?{t:"Lead time and transport",m:["Lead time: "+ur+" weeks from sign-off for production.","Transport, unloading and distribution on site are not included in our offer."].concat(m.filter(t=>/^Storage:/.test(t)))}:{t:"Délai et transport",m:["Délai de fabrication : "+ur+" semaines à compter de la validation des plans de fabrication.","Le transport, le déchargement et la distribution sur chantier ne sont pas compris dans notre offre."]}; /* SOUM-261229-NAKLIYE */
     if(!en&&m.some(t=>/^Compris :/.test(t))) return {t:b.t,m:m.filter(t=>!/^(Non c|C)ompris :/.test(t)).concat(dipMetin())}; /* SOUM-DIPNOT */
     /* SOUM-INDIRIM: insertion opsiyon, hariçlerde kalır */ if(!en&&H&&H.pror) m=m.map(t=>t.replace(" proratas,","")); if(!en&&H&&H.opIns) m=m.map(t=>t.replace(" heures d'insertion,","")); /* SOUM-ETUT */
