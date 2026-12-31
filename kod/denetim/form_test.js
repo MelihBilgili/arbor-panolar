@@ -30,6 +30,9 @@ try{
   // URUN-KONFIG-SABIT (30.12.2026): sabit pencerede 78t/78a sınırı 60 mm, kanatta değişmez
   const ss=fs.readFileSync("app/seri-secim/index.html","utf8"), sm=v=>new Function("$",ss.match(/function sMax\(S\)[^\n]*/)[0]+";return sMax;")(()=>({value:v})), s78={max:46,maxNot:"Sabit 60 / Kanat 46 mm"};
   if(sm("pencere")(s78)!==46||sm("sabit")(s78)!==60||sm("sabit")({max:54})!==54) H.push("urun-konfig: sabit pencere cam sınırı yanlış");
+  // CAM-FR-PARANTEZ (31.12.2026): Fransızca cam adında kaplama kodu bölünmez (Melike Hanım, N(70 / 37))
+  { const a=t.indexOf("function camFr("), cf=new Function(t.slice(a,t.indexOf("function camEn(",a))+";return camFr;")();
+    if(cf("44.2 Solar Low-e N(70/37) / 16 Ar-We / 4 Temper, Ug=1,0")!=="44.2 Solar N(70/37) / 16 / 4 Temper FE, Argon, Warmedge, \nUg= 1,0"||cf("44.2 Satine / 16 Ar-We / 4 Temper Low-e").indexOf("44.2 Satine / 16 / 4 Temper FE")!==0) H.push("cam-fr: Fransızca cam adı yanlış"); }
   // CAM-KAL-YUVARLA (31.12.2026): kalınlık tam sayıya yuvarlanıp sınırla karşılaştırılır
   const as=ss.match(/asim:(sMax\(S\)!=null[^,/]*)/), af=as&&new Function("sMax","S","C","return "+as[1]);
   if(!af||af(()=>42,{},{k:42.06})||af(()=>42,{},{k:42.28})||!af(()=>42,{},{k:42.5})||af(()=>42,{},{k:null})) H.push("urun-konfig: cam kalınlığı yuvarlanmadan karşılaştırılıyor");
