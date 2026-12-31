@@ -31,6 +31,12 @@ for f in K.glob('app/*/index.html'):
     if f.parent.name in ('blueprint', 'tk-pdf', 'gayrimenkul', 'cam'): continue
     t = f.read_text(encoding='utf-8', errors='replace')
     if not re.search(r'<script src="\.\./form_linkler\.js', t) or not re.search(r'\bARB_ACTIVE\s*=', t): hata.append(f'FORM-YENILIK: {f} değişiklik penceresini göstermez (form_linkler.js ya da ARB_ACTIVE yok)')
+# 7) YATAY-KAYDIR (31.12.2026, Melih): ekrana sığmayan her sayfa yatay kaydırılabilir (ortak betik ya da sayfadaki stil; hiçbir sayfa !important ile kapatmaz)
+for f in list(K.glob('app/*/index.html')) + [K / 'app/index.html', K / 'anket/index.html']:
+    if f.parent.name == 'tk-pdf': continue
+    t = f.read_text(encoding='utf-8', errors='replace')
+    if 'id="yatay-kaydir"' not in t and not re.search(r'<script src="\.\./form_linkler\.js', t): hata.append(f'YATAY-KAYDIR: {f} yatay kaydırma kuralını yüklemiyor')
+    if re.search(r'(?:^|[}\s,;])(?:html|body)\s*(?:,\s*(?:html|body)\s*)?\{[^}]*overflow(?:-x)?\s*:\s*(?:hidden|clip)\s*!important', t): hata.append(f'YATAY-KAYDIR: {f} yatay kaydırmayı !important ile kapatıyor')
 # 6) DAP-PDF (31.12.2026, Melih): İngiltere müşterisine giden hazır PDF şablonlarında «DAP» geçmez (yalnız form metnine bakmak yetmedi)
 try:
     import pymupdf
