@@ -74,7 +74,7 @@
     if (so.error) h += "<div class='dur'>Dosya listesi okunamadı: " + esc(so.error.message) + "</div>";
     else if (TL.length || SB.length) h += "<div class='tar'><div class='sol'><div class='abas'><button type='button' data-pnl title='Klasör panelini aç / kapat'>◀ Klasörler</button><button type='button' data-gen>Tümünü Genişlet</button><button type='button' data-dar>Tümünü Daralt</button></div><div class='agac'></div></div><div class='orta'></div></div>";
     var EK = null;
-    if (AY.etut) { var ek = await c.rpc("tk_etut_klasorler"); EK = ek.data || []; }
+    if (AY.etut) { var ek = await c.rpc("tk_etut_klasorler", { p_satir: AKTIF.satir }); EK = ek.data || []; }
     if (benim !== AKTIF) return; /* bu arada başka proje açıldı */
     if (window.ARB_CEVIRI && !AY.salt) h += "<div style='margin-bottom:10px'><button type='button' data-cvdos style='font:inherit;cursor:pointer;border:1px solid #9db3c8;border-radius:6px;background:#f3f7fb;padding:5px 10px'>🌐 Dosya çevir (Türkçe)</button></div>";
     if (!L.length || AY.salt) h += "<div class='dur'></div>";
@@ -93,7 +93,7 @@
     if (!AY.salt) h += "<div style='display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center;color:#4a6481'><span>Yüklenecek dosyanın bilgileri (isteğe bağlı):</span><select id='tkd-dp' style='font:inherit;padding:5px'>" + ["", "Etüt", "Teklif", "Satış", "Şantiye", "Üretim"].map(function (x) { return "<option value='" + x + "'>" + (x || "Departman (kendiliğinden)") + "</option>"; }).join("") + "</select>" + (AY.etut ? "" : "<input id='tkd-ep' maxlength='40' placeholder='İlgili part' style='font:inherit;padding:5px;width:130px'>") + "<input id='tkd-dn' maxlength='60' placeholder='Doküman no' style='font:inherit;padding:5px;width:150px'></div>";
     h += "<div class='dur' id='tkd-dur'></div>";
     ic.innerHTML = h;
-    if (ic.querySelector(".tar")) tarayici(ic.querySelector(".tar"), TL, SB);
+    if (ic.querySelector(".tar")) tarayici(ic.querySelector(".tar"), TL, SB, AY.etut);
     var eks = document.getElementById("tkd-ek"), ekp = document.getElementById("tkd-ep");
     if (eks) eks.onchange = function () { var o = eks.selectedOptions[0]; ekp.style.visibility = o && o.dataset.p === "0" ? "hidden" : ""; };
     var cv = ic.querySelector("[data-cvdos]"); if (cv) cv.onclick = function () { ARB_CEVIRI.proje(AKTIF.satir, AKTIF.baslik); };
@@ -116,8 +116,9 @@
     return K;
   }
   function icinde(d, yol) { var k = String(d.klasor || ""); return !yol || k === yol || k.indexOf(yol + "/") === 0; }
+  function arsivde(d) { return /(^|\/)0-Arşiv(\/|$)/.test(String(d.klasor || "")); }
   function yollar(K) { var o = []; (function g(n) { Object.keys(n.alt).forEach(function (a) { o.push(n.alt[a].yol); g(n.alt[a]); }); })(K); return o; }
-  function tarayici(kap, L, S) {
+  function tarayici(kap, L, S, ETUT) {
     var K = agacKur(L, S), sol = kap.querySelector(".sol"), SEC = null, ACK = {}, ag = kap.querySelector(".agac"), or = kap.querySelector(".orta"), CK = {}, MES = false; /* CK: seçilen dosya id'leri; klasör değişince korunur */
     Object.keys(K.alt).forEach(function (a) { ACK[a] = 1; });
     function dal(n, d) {
@@ -130,7 +131,7 @@
       ag.innerHTML = "<div data-son class='" + (SEC === null ? "sec" : "") + "' style='padding-left:10px'><i>🕘</i><span>Son yüklenenler</span></div><div data-k='' class='" + (SEC === "" ? "sec" : "") + "' style='padding-left:10px'><i></i><span>Tüm dokümanlar</span><u>" + K.n + "</u></div>" + dal(K, 0);
       var S = SEC === null ? L.slice(0, 30) : L.filter(function (d) { return icinde(d, SEC); });
       GOR = S.filter(function (d) { return d.durum === "tamam"; });
-      or.innerHTML = "<div class='ubas'><button type='button' data-indir></button></div><b class='bs'>" + (SEC === null ? "Son yüklenenler" : SEC ? esc(SEC) : "Tüm dokümanlar") + "</b><table><thead><tr><th class='sk'><input type='checkbox' data-hep title='Görünenlerin tümünü seç' aria-label='Tümünü seç'></th><th>Doküman Adı</th><th>Uzantı</th><th>Proje</th><th>Firma</th><th>Departman</th><th>İlgili Part</th><th>Doküman No</th><th>Tarih</th></tr></thead><tbody>" + S.map(function (d) {
+      or.innerHTML = "<div class='ubas'>" + (ETUT ? "<button type='button' data-arsiv title='Seçilen dokümanlar bulundukları klasörün 0-Arşiv klasörüne taşınır; silinmez' style='margin-right:6px;background:#fff;color:#1f5fa8'>Arşive taşı</button>" : "") + "<button type='button' data-indir></button></div><b class='bs'>" + (SEC === null ? "Son yüklenenler" : SEC ? esc(SEC) : "Tüm dokümanlar") + "</b><table><thead><tr><th class='sk'><input type='checkbox' data-hep title='Görünenlerin tümünü seç' aria-label='Tümünü seç'></th><th>Doküman Adı</th><th>Uzantı</th><th>Proje</th><th>Firma</th><th>Departman</th><th>İlgili Part</th><th>Doküman No</th><th>Tarih</th></tr></thead><tbody>" + S.map(function (d) {
         var tr = d.tarih ? new Date(d.tarih).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul", day: "2-digit", month: "2-digit", year: "numeric" }) : "";
         return "<tr><td class='sk'>" + (d.durum === "tamam" ? "<input type='checkbox' data-id='" + (+d.id) + "'" + (CK[d.id] ? " checked" : "") + " aria-label='Seç: " + esc(d.ad) + "'>" : "") + "</td><td>" + esc(d.ad) + "<div style='color:" + (d.durum === "hata" ? "#b40000" : "#6a7888") + ";font-size:12px'>" + (d.durum === "tamam" ? boy(d.boyut) : esc(d.durum)) + (SEC === null && d.klasor ? " · " + esc(d.klasor) : "") + "</div></td><td class='nw'>" + esc(d.uzanti) + "</td><td>" + esc(d.proje) + "</td><td>" + esc(d.firma) + "</td><td>" + esc(d.departman) + "</td><td>" + esc(d.part) + "</td><td>" + esc(d.dokuman_no) + "</td><td class='nw'>" + tr + "</td></tr>";
       }).join("") + "</tbody></table>" + (S.length ? "" : "<div class='dur' style='padding:8px 6px'>Bu klasörde henüz dosya yok.</div>");
@@ -142,6 +143,7 @@
       var b = or.querySelector("[data-indir]"), n = secili().length, h = or.querySelector("[data-hep]"), g = GOR.filter(function (d) { return CK[d.id]; }).length;
       if (y !== undefined) ILER = y;
       b.textContent = MES ? "Hazırlanıyor… " + ILER : "Seçilenleri İndir (" + n + ")";
+      var ar = or.querySelector("[data-arsiv]"); if (ar) { var na = secili().filter(function (d) { return !arsivde(d); }).length; ar.disabled = MES || !na; ar.textContent = "Arşive taşı (" + na + ")"; }
       b.disabled = MES || !n; h.checked = !!GOR.length && g === GOR.length; h.indeterminate = g > 0 && g < GOR.length; h.disabled = !GOR.length;
     }
     or.addEventListener("change", function (e) {
@@ -150,6 +152,23 @@
       else if (x.dataset.id) { if (x.checked) CK[x.dataset.id] = 1; else delete CK[x.dataset.id]; }
       else return;
       dugme();
+    });
+    /* TK-KLASOR-DUZEN2 (31.12.2026, Deniz Aslan; Melih «1a»): yalnız Etüt; dosya bulunduğu klasörün «0-Arşiv»ine taşınır */
+    or.addEventListener("click", async function (e) {
+      if (!e.target.closest("[data-arsiv]") || MES) return;
+      var D = secili().filter(function (d) { return !arsivde(d); }); if (!D.length) return;
+      if (!confirm(D.length + " doküman bulunduğu klasörün «0-Arşiv» klasörüne taşınacak. Devam edilsin mi?")) return;
+      MES = true; dugme("");
+      var H = [], B = [], c = await istemci(), benim = AKTIF;
+      for (var i = 0; i < D.length; i++) { var r = await c.rpc("tk_dosya_arsivle", { p_id: D[i].id, p_kisi: String(kisi() || "") }); if (r.error) H.push(D[i].ad + ": " + r.error.message); else B.push(D[i]); }
+      for (var t0 = Date.now(); B.length && Date.now() - t0 < 120000;) {
+        await new Promise(function (z) { setTimeout(z, 3000); });
+        var q = await c.rpc("tk_dosya_arsiv_durum", { p_ids: B.map(function (d) { return d.id; }) }), M = {}; (q.data || []).forEach(function (x) { M[x.id] = x.durum; });
+        B = B.filter(function (d) { var s = M[d.id]; if (s === "tamam") return false; if (/^hata/.test(s || "")) { H.push(d.ad + ": " + s.slice(6)); return false; } return true; });
+      }
+      if (B.length) H.push(B.length + " dokümanın taşınması sürüyor; pencereyi birazdan yeniden açınız.");
+      if (H.length) alert(H.join("\n"));
+      if (benim === AKTIF) await yenile();
     });
     or.addEventListener("click", async function (e) {
       if (!e.target.closest("[data-indir]") || MES) return;
@@ -262,7 +281,7 @@
     dur.textContent = "";
     await yenile();
   }
-  window.TK_DOSYA = { ac: ac, santiye: santiye, _agac: agacKur, _icinde: icinde, _yollar: yollar, _zipAdlari: zipAdlari };
+  window.TK_DOSYA = { ac: ac, santiye: santiye, _agac: agacKur, _icinde: icinde, _yollar: yollar, _zipAdlari: zipAdlari, _arsivde: arsivde };
   /* SANT-KLASOR (30.12.2026, Melih): şantiye formunda proje adının yanında 📁; yalnız o formun projeleri (rpc santiye_proje_klasor), yalnız görüntüleme */
   async function santiye(form) {
     var c = await istemci(); if (!c) return;

@@ -10,6 +10,10 @@ try{
   if(r[0].db!=="35") H.push("sayim-db-silindi: tabloda dB boşken önerideki dB siliniyor (Villejuif MLE)");
   r=oneri({sayim:[{poz:"F1",kat:"R+1",bina:"A",db:"32"}]},[{poz:"F1",kat:"R+1",bina:"A",db:"30",adet:2}]);
   if(r[0].db!=="32") H.push("sayim: çalışanın yazdığı dB öneriyle eziliyor");
+  // GONDERIM-ONCESI (31.12.2026): Eversleigh «to be confirmed» / «not specified» notlarıyla müşteriye gitmek üzereydi
+  const ga=new Function(t.match(/const ACIK_RE=.*$/m)[0]+"\n"+al("gonderimAcik")+";return gonderimAcik;")(), nt=(d,en,fr)=>({durum:d,en,fr});
+  if(ga([nt("bekliyor","x"),nt("onaylandi","our offer includes glazing bars, to be confirmed on drawings"),nt("duzeltildi","spacer colour not specified"),nt("eklendi","","classement AEV non précisé dans la fiche")]).length!==4) H.push("gonderim-oncesi: açık aykırılık yakalanmıyor");
+  if(ga([nt("cikarildi","to be confirmed"),nt("onaylandi","You requested 22 mm bars; our offer includes 22 mm bars.","Vous avez demandé 10 ans ; notre offre prévoit 7 ans.")]).length) H.push("gonderim-oncesi: kesin not açık sayılıyor");
   // PGD uyarıları (PGD-DAIRE-SIRA): Orly 8A poz 185/136, 8D D.5.26 ve D.4.24
   const g=fs.readFileSync("app/pgd/index.html","utf8"), kes=(a,b)=>g.slice(g.indexOf(a),g.indexOf(b,g.indexOf(a)));
   const dk=new Function(kes("function daireKat(","\nfunction ")+"\n"+kes("function katSira(","\nfunction ")+";return daireKat;")();
