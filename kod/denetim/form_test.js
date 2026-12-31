@@ -67,6 +67,11 @@ try{
     const YF=require("../../app/soum/yaklasik_fiyat.js"), KC=require("../../app/soum/kendi_cizim.js"), tp=(x,L,H2)=>{ const c=YF.cozumle({poz:"X",tip:x,L:L,H:H2,acilim:""},{}); return c.kisi||KC.yapi(c).kanat+"/"+KC.yapi(c).sabit; };
     if(tp("F bois 2 OF",1550,2370)!=="2/0"||tp("PF bois 1 fixe + 2 OF",2380,2280)!=="2/1"||tp("Fenêtre 1 vantail OF",900,1500)!=="1/0"||!/sığmıyor/.test(tp("F bois 4 OF asym.",1550,2750))) H.push("kanat-oku: «n OF» tipi yanlış kanat sayısıyla okunuyor");
     if(!/SOUM-261230-E30-SOLAR/.test(t)) H.push("e30-solar: solar kaplamalı E30 camlar alternatiflerde yok"); }
+  // SOUM-261231-PENCAD-FARK (Villejuif MLE F1.B-OPALE, F9; Aulnay F01; Pedro 90f)
+  { const YF=require("../../app/soum/yaklasik_fiyat.js"), f=(r,p,ps)=>YF.farkBul(Object.assign({L:"900",H:"2500"},r),[p],ps||"").map(x=>x.k).join(), P=(ac,s)=>({acPdf:ac,seri:s||"68s"});
+    [[{tip:"Fenêtre 1V OF + allège fixe, dépoli",seri:"68s"},P("T.K.Çift Açılım-SAĞ"),"","acilim"],[{tip:"Fenêtre 1V OF + allège fixe",seri:"68s"},P("T.K. Tek Açılım-SAĞ"),"",""],[{tip:"Fenêtre 2 vantaux",acilim:"İçe – OB 1 kanat + OF 1 kanat",seri:"68s"},P("Fr. Aktif -Çift Açılım SAĞ"),"",""],
+     [{tip:"Fenêtre 1V OF",seri:"68s"},P("13 AKS T.K. Tek Açılım-SAĞ","78s"),"","seri"],[{tip:"Fenêtre 1V OF"},P("13 AKS T.K. Tek Açılım-SAĞ","78s"),"68s-78s",""],[{tip:"Fenêtre 1V OF"},P("T.K. Tek Açılım-SAĞ","78s"),"68s","seri"],[{tip:"90f"},P("13 AKS T.K. Tek Açılım-SAĞ","90s"),"78a",""],[{tip:"Fenêtre 1V OF",seri:"68f"},P("T.K. Tek Açılım","58f"),"",""]].forEach(([r,p,ps,b],n)=>{ if(f(r,p,ps)!==b) H.push("pencad-fark: örnek "+(n+1)+" «"+f(r,p,ps)+"» (beklenen «"+b+"»)"); });
+    if((t.match(/revEksik\(\)\|\|pcFarkDur\(\)\|\|notDur\(\)/g)||[]).length!==2) H.push("pencad-fark: PDF ya da Excel farkı denetlemeden oluşuyor"); }
   // TK-DOSYA-TARAYICI
   { const td=fs.readFileSync("app/tk_dosya.js","utf8"), F=new Function(td.slice(td.indexOf("  function agacKur("),td.indexOf("  function tarayici("))+";return {agacKur,icinde};")(); const D=[{klasor:"ETÜT/02-01 Reperaj"},{klasor:"ETÜT/02-01 Reperaj/P1"},{klasor:"ETÜT/02-01 Reperaj2"},{klasor:""}], K=F.agacKur(D);
     if(K.n!==4||K.alt["ETÜT"].n!==3||D.filter(d=>F.icinde(d,"ETÜT/02-01 Reperaj")).length!==2) H.push("dosya-tarayici: klasör süzgeci yanlış");
