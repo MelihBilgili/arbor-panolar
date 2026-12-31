@@ -7,8 +7,8 @@
   function tar(t){ var d=new Date(t); return t&&!isNaN(d)?d.toLocaleString("tr-TR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):""; }
   var DRM={sirada:["Sırada — henüz çizilmedi","#7a5c00"],ciziliyor:["Çiziliyor","#7a5c00"],hazir:["Hazır","#1d6b34"],cizilemedi:["Çizilemedi","#a32020"],birim:["Birim Pencad'de çizmiş","#4a5a6a"]};
   /* saf: sınanabilir satır metni */
-  function satir(r,yd){ var d=DRM[r.durum]||[r.durum||"",""], kendi=String(r.yd_satir_id)===String(yd), al=!!r.siparis_no&&r.teklif_var===true;
-    var b=(r.siparis_no?'<b>Pencad '+E(r.siparis_no)+'</b>':'<b>'+E(r.proje||"Çizim")+'</b>')+(kendi?"":' <span style="color:#a35a00">önceki satır '+E(r.proje_no||("#"+r.yd_satir_id))+'</span>')+' · <span style="color:'+d[1]+'">'+E(d[0])+'</span>';
+  /* SOUM-261231-CIZIM-AD (31.12.2026, Melih): başlıklar kaynağı söyler */ function satir(r,yd){ var d=DRM[r.durum]||[r.durum||"",""], kendi=String(r.yd_satir_id)===String(yd), al=!!r.siparis_no&&r.teklif_var===true;
+    var b=(r.siparis_no?'<b>Claude\'un '+(kendi?"":"önceki ")+'Pencad çizimi: '+E(r.siparis_no)+'</b>':'<b>'+E(r.proje||"Çizim")+'</b>')+(kendi?"":' <span style="color:#a35a00">önceki satır '+E(r.proje_no||("#"+r.yd_satir_id))+'</span>')+' · <span style="color:'+d[1]+'">'+E(d[0])+'</span>';
     var a=[]; if(r.poz_adet) a.push(E(r.poz_adet)+" poz"); if(r.urun_adet) a.push(E(r.urun_adet)+" adet"); if(r.cizildi_at) a.push(E(tar(r.cizildi_at)));
     if(r.eski) a.push('<span style="color:#a32020">çizimden sonra değer düzeltildi, çizim güncellenecek</span>');
     if(r.cam_hata) a.push('<span style="color:#a32020">'+E(r.cam_hata)+'</span>');
