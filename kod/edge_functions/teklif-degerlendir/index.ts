@@ -41,13 +41,13 @@ async function kaynaklar(yd: number, tid: number) {
   const row = (await db(`satis_yd_akis?id=eq.${yd}&select=id,blok,proje,musteri,ulke,proje_no,durum,adet,urun_tipi_serisi,talebe_iliskin_notlar,teklif_birimi_notlari,son_takip_notlari,istenen_tarih,ilgili_ad,ilgili_mail`).catch(() => db(`satis_yd_akis?id=eq.${yd}&select=*`)))?.[0] || {};
   const B: string[] = [];
   B.push(`## PROJE\n${row.proje} — müşteri ${row.musteri} — ülke ${row.ulke || "?"} — proje no ${row.proje_no || ""}\nTalebe ilişkin notlar: ${row.talebe_iliskin_notlar || "-"}\nTeklif birimi notları: ${row.teklif_birimi_notlari || "-"}\nTakip notları: ${row.son_takip_notlari || "-"}\nMüşterinin istediği teklif tarihi: ${row.istenen_tarih || "-"}`);
-  // mailler (eskiden yeniye); gelenler tam, gidenler kısa
+  // mailler (eskiden yeniye); GIDEN-TAM (31.12.2026): son 3 giden mail de tam okunur (müşteriye verilmiş termin, menfez, denizlik bilgisi yeniden «cevap gerekli» çıkmasın)
   const M = await db(`tk_yazisma?yd_satir_id=in.(${IN})&select=id,yon,kimden,kime,konu,govde_html,onizleme,tarih,ekler,mail_turu&order=tarih.asc&limit=200`) || [];
-  let mt = "", toplam = 0;
+  let mt = "", toplam = 0, gidenSay = 0;
   for (const m of M.slice().reverse()) { // en yeni önce bütçe
     const g = alintiAt(duz(m.govde_html || m.onizleme || ""));
     const ek = (m.ekler || []).map((e: any) => e.ad).filter(Boolean).join(", ");
-    const p = `### ${m.yon === "gelen" ? "MÜŞTERİDEN/DIŞARIDAN GELEN" : "ARBOR'DAN GİDEN"} mail #${m.id} · ${String(m.tarih).slice(0, 10)} · ${m.kimden}${m.mail_turu ? " · " + m.mail_turu : ""}\nKonu: ${m.konu || ""}${ek ? "\nEkler: " + ek : ""}\n${kes(g, m.yon === "gelen" ? 4000 : 1500)}\n`;
+    const p = `### ${m.yon === "gelen" ? "MÜŞTERİDEN/DIŞARIDAN GELEN" : "ARBOR'DAN GİDEN"} mail #${m.id} · ${String(m.tarih).slice(0, 10)} · ${m.kimden}${m.mail_turu ? " · " + m.mail_turu : ""}\nKonu: ${m.konu || ""}${ek ? "\nEkler: " + ek : ""}\n${kes(g, m.yon === "gelen" ? 4000 : ++gidenSay <= 3 ? 7000 : 1500)}\n`;
     if (toplam + p.length > 50000) break; toplam += p.length; mt = p + "\n" + mt;
   }
   B.push(`## YAZIŞMALAR (eskiden yeniye)\n${mt || "(kayıtlı yazışma yok)"}`);
@@ -224,7 +224,7 @@ async function hazirlaMail(id: number) {
   try {
     const K = await kaynaklar(ts.yd_satir_id, ts.soum_teklif_id), dil = ts.dil || dilBul(K.row), L = ts.degerlendirme.maddeler || [];
     const p = `Arbor (ahşap pencere üreticisi) müşteriye ${ts.tur === "rev" ? "revize teklifini" : "teklifini"} mail ile gönderecek. Müşterinin gereksinim/soru listesi ve her birinin teklifle karşılanma durumu aşağıda.
-Görev: müşteriye gidecek mail METNİNİ yaz (${DIL[dil] || "İngilizce"}, kibar ve kısa, satış sorumlusunun ağzından; imza YAZMA — standart imza ayrıca eklenir). Mail teklifi ekte sunar; müşterinin henüz cevaplanmamış sorularını ve teklifle ilgili isteklerini cevaplar: cevabı teklif metninden ya da kaynaklardan kesin çıkanları teklif değerleriyle açıkça yaz; teklifte karşılanmayan ya da müşteriden farklı olan hususları dürüstçe belirt (alternatif sunduysak açıkla). Kesin bilmediğin soruya UYDURMA cevap verme: yerine <span style="background:#fff59d">[[CEVAP GEREKLİ: kısa Türkçe açıklama]]</span> koy.
+Görev: müşteriye gidecek mail METNİNİ yaz (${DIL[dil] || "İngilizce"}, kibar ve kısa, satış sorumlusunun ağzından; imza YAZMA — standart imza ayrıca eklenir). Mail teklifi ekte sunar; müşterinin henüz cevaplanmamış sorularını ve teklifle ilgili isteklerini cevaplar: cevabı teklif metninden ya da kaynaklardan kesin çıkanları teklif değerleriyle açıkça yaz; teklifte karşılanmayan ya da müşteriden farklı olan hususları dürüstçe belirt (alternatif sunduysak açıkla). Önceki giden mailimizde müşteriye verilmiş bilgi (üretim ve teslim süresi, aksesuar, menfez, denizlik/pervaz fiyatı gibi) teklifle çelişmiyorsa cevap olarak kullan, yeniden sorma. Kesin bilmediğin soruya UYDURMA cevap verme: yerine <span style="background:#fff59d">[[CEVAP GEREKLİ: kısa Türkçe açıklama]]</span> koy.
 Fiyat: ${K.toplam.length ? `teklifin son toplamı ${K.toplam.map((x) => `${x.tutar} (${x.ad})`).join(" · ")}; mailde teklif tutarı olarak YALNIZ bunu aynen yaz, ara toplamları (Fourniture / Bureau d'étude, Pose vb.) yazma;` : ""} yazışmalardaki, notlardaki ya da eski tekliflerdeki tutarı yazma, kendin hesaplama. İskonto oranını, çarpanı, maliyeti ve iç notlarımızı müşteriye ASLA yazma. ${K.toplam.length ? "" : "Teklif PDF'i henüz yok: hiçbir tutar yazma; tutarın yerine <span style=\"background:#fff59d\">[[CEVAP GEREKLİ: ekteki teklif PDF'indeki toplam tutar]]</span> koy."}
 Garanti sorulduysa: İngiltere, Fransa, Almanya projelerinde 10 yıl, diğer ülkelerde 2 yıl.
 ${yd2Kapanis(K.row, dil) ? "KAPANIŞ: projeyi istediğimizi, değerlendirmelerini beklediğimizi ya da dönüş beklediğimizi söyleyen kapanış cümlesi YAZMA; standart kapanış metni sona kendiliğinden eklenir.\n" : ""}HTML yalnız <p>, <ul>, <li>, <b>, <span>. Konu satırı öner (proje adıyla).
