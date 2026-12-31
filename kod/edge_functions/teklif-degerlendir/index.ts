@@ -341,6 +341,24 @@ ${K.teklifMetin}`;
 /* SOUM-261223-AYKIRI (23.12.2026, Melih): müşteri talebi ile teklif arasındaki aykırılıklar — projenin tamamı ya da belli pozlar; teklifte «Écarts / Deviations» kutusu ve Notes sütununda koyu özellik */
 const AYK_DIL = `Metin biçimi: fr «Vous avez demandé … ; notre offre prévoit …», en «You requested …; our offer includes …», de «Sie haben … angefragt; unser Angebot sieht … vor», tr «Siz … istediniz; biz … sunduk». Tek cümle, en çok 35 kelime, kibar ve olgusal; özür, gerekçe uydurma ve vaat yok. Metnin içine poz adı ya da «şu pozlarda» YAZMA (form poz adlarını kendisi ekler). «ozellik» = teklifte sunulan özelliğin adı ve değeri, en çok 8 kelime (ör. fr «Vitrage 44.2 (P2A)», en «44.2 (P2A) glazing»).`;
 const AYK_SEMA = `{"kapsam":"proje"|"poz","pozlar":["<teklifteki poz adı aynen>"],"konu":"<Türkçe 2-4 kelime>","tr":"…","fr":"…","en":"…","de":"…","ozellik":{"tr":"…","fr":"…","en":"…","de":"…"},"kaynak":"<mail #id tarih | dosya adı s.N | toplantı tarihi>","alinti":"<kaynaktaki cümle aynen, ≤200 karakter>","emin":true|false,"kontrol":"<emin false ise Türkçe: hazırlayan neyi kontrol etmeli>"}`;
+/* AYK-TEKIL (31.12.2026, Melih «5. a»; 115 Eversleigh #333): aynı konu tek nota iner, pozlar birleşir; kullanıcının karar verdiği (çıkarılan dahil) konu aynı pozlar için yeniden gelmez */
+export function aykTekil(Y: any[], M: any[]): any[] {
+  const n = (s: any) => String(s ?? "").replace(/\s+/g, " ").trim().toLocaleLowerCase("tr"), pz = (m: any): string[] => m?.kapsam === "poz" && Array.isArray(m.pozlar) ? m.pozlar : [];
+  const ayni = (a: any, c: any) => (!!n(a.konu) && n(a.konu) === n(c.konu)) || (!!n(a.tr) && n(a.tr) === n(c.tr));
+  const oz = (m: any) => n(m?.ozellik?.en || m?.ozellik?.fr || m?.ozellik?.tr), son: any[] = [];
+  for (const y of Y) {
+    let m = y;
+    const eski = M.filter((e) => e && ayni(e, m));
+    if (eski.length) {
+      if (m.kapsam !== "poz") { if (eski.some((e) => e.kapsam !== "poz")) continue; }
+      else { if (eski.some((e) => e.kapsam !== "poz")) continue; const var_ = new Set(eski.flatMap(pz).map(n)), k = pz(m).filter((p) => !var_.has(n(p))); if (!k.length && pz(m).length) continue; m = { ...m, pozlar: k }; }
+    }
+    const i = son.findIndex((s) => s.kapsam === m.kapsam && ayni(s, m) && ((oz(s) === oz(m) && n(s.en || s.fr) === n(m.en || m.fr)) || pz(s).map(n).sort().join("|") === pz(m).map(n).sort().join("|")));
+    if (i < 0) { son.push(m); continue; }
+    if (m.kapsam === "poz") { const v = new Set(pz(son[i]).map(n)); son[i] = { ...son[i], pozlar: pz(son[i]).concat(pz(m).filter((p) => !v.has(n(p)))) }; }
+  }
+  return son;
+}
 async function aykirilik(b: any) {
   const yd = +b.yd; if (!yd || !b.teklif) throw new Error("yd/teklif eksik");
   const K = await kaynaklar(yd, 0), M = Array.isArray(b.mevcut) ? b.mevcut.slice(0, 60) : [];
@@ -374,7 +392,7 @@ ${kes(K.metin, 110000)}`;
   const o = await claude(p, 20000).catch((e) => { if (!/JSON/.test(String(e))) throw e; console.warn("aykirilik yeniden", String(e)); return claude(p + "\n\nÖNEMLİ: önceki yanıt geçersiz JSON'du; metin değerlerinin içinde çift tırnak kullanma.", 20000); });
   /* AYK-BOS-MADDE: modelin kendisinin «aykırılık yok» dediği madde forma gitmez */
   const bos = (m: any) => /aykırılık\s+(yok|değil)|maddeyi\s+çıkar/i.test(String(m?.kontrol || ""));
-  return { maddeler: Array.isArray(o.maddeler) ? o.maddeler.filter((m: any) => m && (m.fr || m.en) && m.alinti && !bos(m)) : [], tarama: Array.isArray(o.tarama) ? o.tarama : [], gecersiz: Array.isArray(o.gecersiz) ? o.gecersiz : [], at: new Date().toISOString() };
+  return { maddeler: Array.isArray(o.maddeler) ? aykTekil(o.maddeler.filter((m: any) => m && (m.fr || m.en) && m.alinti && !bos(m)), Array.isArray(b.mevcut) ? b.mevcut : []) : [], tarama: Array.isArray(o.tarama) ? o.tarama : [], gecersiz: Array.isArray(o.gecersiz) ? o.gecersiz : [], at: new Date().toISOString() };
 }
 async function aykirilikCevir(b: any) {
   const p = `Arbor (ahşap pencere üreticisi) teklifindeki aykırılık notu kullanıcı tarafından düzeltildi. Dolu dillerdeki metni esas al, anlamı değiştirmeden ve ekleme yapmadan bütün dilleri doldur; dolu alanları AYNEN koru. ${AYK_DIL}

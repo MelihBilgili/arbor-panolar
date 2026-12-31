@@ -1500,7 +1500,7 @@ async function tkSaveNote(key,val){
 /* DURUM-SAGTIK (08.10.2026, Melih): Durum sütunundan elle seçim kaldırıldı. Satıra sağ tıklayınca menü:
    Revizyon · Muhtemel · Kazandık · Üretimde · Kaybettik · Müşteri İşi Alamadı · İptal · Sil.
    Şartı tutmayan seçenek soluk ve tıklanamaz (neden title'da). Geçiş saveRow ile yapılır (aynı şart/kopya kuralları). */
-const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Takip Edilecek","Takip Bekleniyor"]/* TAKIP-EDILECEK-AD */,["Takipten çıkar","__takipcik"]/* TAKIPTEN-CIKAR-MB (14.12.2026, Melih) */,["Revizyon","Revizyon İstendi"],["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
+const CTX_SEC=[/* YD-ARSIV-CLAUDE: "Teklif arşivinden seç" kaldırıldı */["Teklifi Teklif Hazırlama'da aç","__soum"],/* YD-SOUM-AC */["Proje yazışmaları","__yaz"],/* FORM-YAZISMA */["Toplantı tutanağı oluştur","__tt"],/* TOPLANTI-TUTANAK (02.12.2026, Melih) */["Toplantı tutanaklarını görüntüle","__ttg"],/* TT-GORUNTULE (02.12.2026, Melih) */["Yeniden Aç","__ac"],["Sıkı Takip Edilecek","__siki"],["Takip Edilecek","Takip Bekleniyor"]/* TAKIP-EDILECEK-AD */,["Takipten çıkar","__takipcik"]/* TAKIPTEN-CIKAR-MB (14.12.2026, Melih) */,["Revizyon","Revizyon İstendi"],["Revizyondan geri al","__revgeri"]/* REV-GERI-AL */,["Muhtemel","Muhtemel"],["Kazandık","Kazandık"],["Üretimde","Üretimde"],["Kaybettik","Kaybettik"],["Müşteri İşi Alamadı","Müşteri İşi Alamadı"],["İptal","İptal"],["Sil","__sil"]];
 function ctxNeden(r,v){
   if(v==="__sil") return "";
   if(v==="__ars") return ""; /* YD-ARSIV-SAGTIK · YD-ARSIV-HERKES */
@@ -1508,6 +1508,7 @@ function ctxNeden(r,v){
   if(v==="__yaz") return r.id?"":"Önce satırı kaydedin"; /* FORM-YAZISMA */
   if(v==="__ttg") return ttSay(r)?"":"Bu proje için kayıtlı toplantı tutanağı yok"; /* TT-GORUNTULE */
   if(v==="__soum") return (r.soum_teklif_id||["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı","Revizyon İstendi"].indexOf(r.durum)>=0)?"":"Satıra işlenmiş teklif yok"; /* YD-SOUM-AC */
+  if(v==="__revgeri") return revGeriNeden(r); /* REV-GERI-AL */
   if(v==="__ac") return r.durum==="İptal"?"":"Yalnız İptal satırı yeniden açılır"; /* IPTAL-GERI-AL */
   if(v==="__takipcik") return (sikiMi(r)||r.durum==="Takip Bekleniyor")?(ARB_EKLEYEN==="MB"?"":"Yalnız MB takipten çıkarabilir"):"Yalnız Sıkı Takip Edilecek / Takip Edilecek satırında"; /* TAKIPTEN-CIKAR-MB */
   if(v==="__siki") return sikiListede(r)?"":(ARB_EKLEYEN!=="MB"?"Sıkı Takip Edilecek'e yalnız MB alabilir":null)||(/* TAKIP-MB-ELLE */(r.durum==="Teklif Teslim Edildi"||r.durum==="Takip Bekleniyor")?"":"Yalnız Teklif Teslim Edildi / Takip Edilecek satırında"); /* SIKI-TAKIP */
@@ -1532,6 +1533,26 @@ function ctxNeden(r,v){
   else if(["Teklif Teslim Edildi","Takip Bekleniyor","Muhtemel","Kazandık","Üretimde","Kaybettik","Müşteri İşi Alamadı"].indexOf(r.durum)<0) return "Teklif teslim edilmeden seçilemez";
   if(v==="Müşteri İşi Alamadı" && String(r.ihale||"")!=="Alınmadı") return "İhale? sütunu \"Alınmadı\" olmalı";
   return "";
+}
+/* REV-GERI-AL (31.12.2026, Melih): yanlışlıkla açılan revizyonu geri alır (rpc yd_revizyon_geri): özgün satır revizyondan önceki durumuna döner, teslim edilmemiş revizyon satırı İptal olur,
+   revizyonun arşivdeki teklifi kontrol / yönetim onayından çekilir. Zorunlu not iki satırın Talebe İlişkin Notlar alanına yazılır. Geri alma: drop function yd_revizyon_geri; menüden "__revgeri" çıkarılır. */
+function revKopya(r){ if(!r||!r.id) return null; const l=ROWS.filter(x=>x.id&&x.id!==r.id&&x.durum!=="İptal"&&(x.muhtemel_kaynak_id===r.id||(!x.muhtemel_kaynak_id&&+((/Revizyon — #(\d+)/.exec(String(x.teklif_birimi_notlari||""))||[])[1])===r.id))); l.sort((a,b)=>b.id-a.id); return l[0]||null; }
+function revGeriGorun(r){ return r.durum==="Revizyon İstendi"||(r.durum==="Muhtemel"&&ROWS.some(x=>x.muhtemel_kaynak_id===r.id)); }
+function revGeriNeden(r){
+  if(!revGeriGorun(r)) return "Yalnız Revizyon İstendi satırında";
+  const k=revKopya(r);
+  if(k&&(k.teklif_teslim_tarihi||["Teklif Talebi Geldi","Teklif İncelendi","Teklif Bekleniyor"].indexOf(k.durum||"Teklif Talebi Geldi")<0)) return "Revize teklif (#"+k.id+") teslim edilmiş ya da işlem görmüş; geri alınamaz";
+  return "";
+}
+async function revGeriAl(r){
+  if(revGeriNeden(r)) return;
+  const n=await ctxNotKutu("Revizyondan Geri Al"); if(!n) return;
+  const {error}=await sb.rpc("yd_revizyon_geri",{p_id:r.id,p_neden:n,p_kisi:ARB_EKLEYEN||""});
+  if(error){ setMsg("Geri alınamadı: "+error.message,false); return; }
+  const {data,error:e2}=await sb.from("satis_yd_akis").select("*").in("id",ROWS.filter(x=>x.id&&x.ana_no===r.ana_no).map(x=>x.id).concat([r.id]));
+  if(e2){ setMsg("Revizyon geri alındı; sayfayı yenileyiniz.",true); return; }
+  (data||[]).forEach(d=>{ const x=ROWS.find(q=>q.id===d.id); if(x) Object.assign(x,d); });
+  render(); setMsg("Revizyon geri alındı ✓ — durum: "+(r.durum||""),true);
 }
 /* IPTAL-GERI-AL (14.10.2026, Melih): İptal satırı sağ tık → "Yeniden Aç": zorunlu not (takip notlarına), durum dolu sütunlara göre
    yeniden hesaplanır (computeAutoTier; ilgili kartı eksikse Teklif İncelendi), en çok Teklif Teslim Edildi. */
@@ -1623,12 +1644,13 @@ async function ctxKaybetSebep(r){
 function ctxAc(i,x,y){
   ctxKapat(); const r=ROWS[i]; if(!r||!r.id) return; if(karolajKilit(r)){ setMsg("Karolajlı proje — bu aşamada satır değiştirilemez.",false); return; } /* YD1-KAROLAJ-KILIT */
   const m=document.createElement("div"); m.id="ctx-menu";
-  m.innerHTML=CTX_SEC.filter(([et,v])=>v!=="__ac"||r.durum==="İptal").map(([et,v])=>{ const n=ctxNeden(r,v); const et2=(v==="__siki"&&sikiListede(r))?"Sıkı Takipten Çıkar":(v==="__ttg"&&ttSay(r)?et+" ("+ttSay(r)+")":et); /* SIKI-TAKIP */ return '<button type="button" data-v="'+esc(v)+'" class="'+(n?'off':'')+(v==="__sil"?' ctx-sil':'')+'"'+(n?' title="'+esc(n)+'"':'')+'>'+esc(et2)+'</button>'; }).join('');
+  m.innerHTML=CTX_SEC.filter(([et,v])=>(v!=="__ac"||r.durum==="İptal")&&(v!=="__revgeri"||revGeriGorun(r))).map(([et,v])=>{ const n=ctxNeden(r,v); const et2=(v==="__siki"&&sikiListede(r))?"Sıkı Takipten Çıkar":(v==="__ttg"&&ttSay(r)?et+" ("+ttSay(r)+")":et); /* SIKI-TAKIP */ return '<button type="button" data-v="'+esc(v)+'" class="'+(n?'off':'')+(v==="__sil"?' ctx-sil':'')+'"'+(n?' title="'+esc(n)+'"':'')+'>'+esc(et2)+'</button>'; }).join('');
   document.body.appendChild(m);
   const w=m.offsetWidth,h=m.offsetHeight; m.style.left=Math.max(4,Math.min(x,innerWidth-w-4))+"px"; m.style.top=Math.max(4,Math.min(y,innerHeight-h-4))+"px";
   m.querySelectorAll("button").forEach(b=>b.onclick=async()=>{ if(b.classList.contains("off")) return; const v=b.dataset.v; ctxKapat();
     if(v==="__sil"){ await delRow(i); return; }
     if(v==="__ars"){ await arsAc(String(i)); return; } /* YD-ARSIV-SAGTIK */
+    if(v==="__revgeri"){ await revGeriAl(r); return; } /* REV-GERI-AL */
     if(v==="__ac"){ await iptalGeriAl(r); return; } /* IPTAL-GERI-AL */
     if(v==="__yaz"){ if(window.ARB_YAZISMA) ARB_YAZISMA.ac(r.id,BLOK,r.proje); else alert("Yazışma modülü yükleniyor, birkaç saniye sonra tekrar deneyin."); return; } /* FORM-YAZISMA */ if(v==="__soum"){ window.open("../soum/?"+(r.soum_teklif_id?"teklif="+encodeURIComponent(r.soum_teklif_id)+"&":"")+"yd="+encodeURIComponent(r.id),"_blank"); return; } /* YD-SOUM-AC (26.11.2026, Melih): kayıtlı teklif Teklif Hazırlama'da açılır, oradan indirilir */
     if(v==="__ttg"){ window.open("../tutanak/?satir="+encodeURIComponent(r.id),"_blank"); return; } /* TT-GORUNTULE */
