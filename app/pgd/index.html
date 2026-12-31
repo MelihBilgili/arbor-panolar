@@ -228,7 +228,7 @@ const GORUNEN=["PROJE NUMARASI","POZ NO","MÜŞTERİ POZ NO","BİNA","KAT","DAİ
 "AÇILIM TİPİ","CAM SAYISI","CAM İÇERİK","KOL MODEL RENGİ","DUVARA MONTAJ ŞEKLİ","İZOLASYON","IZOLASYON KALINLIĞI + KAPLAMA","DUVAR KALINLIĞI",
 "BRÜT BETON GENİŞLİĞİ","NET BETON GENİŞLİĞİ","BRÜT BETON YÜKSEKLİĞİ","NET BETON YÜKSEKLİĞİ","BETON PARAPET YÜKSEKLİĞİ","HSP","LENTO","ALT SABİT CAM YÜKSEKLİĞİ", /* PGD-ALTSABIT-GOR (25.12.2026, HB): alt sabit cam yüksekliği tabloda */
 "ALU KAPLAMA RENGİ","DAMLALIK","MENFEZ","PANJUR AÇILIM","PANJUR AÇILIM YÖNÜ","PANJUR KUTUSU","PANJUR LAMEL MALZEMESİ","PANJUR KUTU RENGİ","PANJUR LAMEL RENGİ","PANJUR BİTİM LAMEL RENGİ","PANJUR STOPER RENGİ","PANJUR RAY RENGİ","NOTLAR"]; /* PGD-PANJUR-GOR (14.12.2026, BÖ): panjur ayrıntıları tabloda */
-const DUZ=new Set(COLS.filter(c=>!["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI"].includes(c)).concat(["CEPHE"]));
+const DUZ=new Set(COLS.filter(c=>!["ŞEMA","POZ NO","MİKTAR","CALCUL POZ FİYATI"].includes(c)).concat(["CEPHE","CAM DARBE SINIFI"])); /* CAM DARBE SINIFI: yalnız formda, Excel sütunu değil (PGD-1B1) */
 const DURUMLAR=["Hazırlanıyor","Etüt Kontrolünde","Hazır","Üretime Gönderildi"];
 let L=[], CUR=null, SEC=new Set(), kayTm=null;
 
@@ -336,6 +336,7 @@ function pdCiz(){
     +(p.hazirlama_hata?'<div class="msg err">Hazırlama hatası: '+esc(p.hazirlama_hata)+'</div>':'')
     +(S.length?'<div class="hint">'+S.length+' ürün satırı'+(u.montaj_teklif?' · Teklifteki montaj: <b>'+esc(u.montaj_teklif)+'</b> (poz bazında teyit edilmeli)':'')+'</div>':'<div class="hint">PGD satırı yok. Teklif Hazırlama formundaki teklif bağlıysa otomatik hazırlanır; eski tekliflerde Soum Excel dosyasını yükleyin.</div>')
     +'<div id="pd-anot"></div>' /* PGD-ARBOR-NOT */
+    +'<div id="pd-1b1"></div>' /* PGD-1B1 */
     +'<div class="uclu">'+(ekL?'<div class="eks"><b>Eksik alanlar</b> (mimari plan/kesit, ERP part): '+ekL+'</div>':(S.length?'<div class="eks ok">Zorunlu alanlar tamam.</div>':''))
     +'<div class="eks" id="pd-ynot" style="background:#f6f2fb;border-color:#d9cdea"></div>' /* YAZISMA-URETIM-NOTU: yazışma notları PGD eki olarak */
     +(S.length?tipOzet(S):'')+'</div>'
@@ -351,7 +352,7 @@ function pdCiz(){
     +'</div>';
   { const yk=()=>{ const el=$("pd-ynot"); if(!el) return; if(window.ARB_YNOT) ARB_YNOT.panel(el,anaAd(p),{yazisma:false}); else setTimeout(yk,400); }; yk(); } /* YAZISMA-URETIM-NOTU */
   { const d=$("pd-tey"); if(d) d.onclick=e=>{ const b=e.target.closest("[data-yo]"); if(b){ b.disabled=true; yukOnay(b.dataset.yo); } }; }
-  notCiz();
+  notCiz(); b1Ciz();
   $("pd-dur").onchange=async e=>{ const v=e.target.value; if(!(await notTamam(p,v==="Hazır"||v==="Üretime Gönderildi"))){ e.target.value=CUR.durum; return; } await yaz({durum:v}); if(CUR.durum!==v) e.target.value=CUR.durum; };
   $("pd-kl").onclick=()=>klasorAc(CUR);
   $("pd-tek").onclick=teklifSec; if(p.soum_teklif_id) $("pd-yen").onclick=yeniden;
@@ -395,11 +396,25 @@ async function notCiz(){ const p=CUR, n=await notAl(p), el=$("pd-anot"); if(!el|
   if(n.durum==="bekliyor") setTimeout(()=>{ if(CUR===p) notCiz(); },8000);
   const b=$("pd-okudum"); if(b) b.onclick=async()=>{ b.disabled=true; const {error}=await sb.rpc("pgd_not_okundu",{p_id:p.id,p_kisi:KISI.kod||window.ARB_EM}); if(error){ b.disabled=false; alert(error.message); return; } await notAl(p,1); notCiz(); ciz(); }; }
 async function notTamam(p,gerek){ if(!gerek) return true; const n=await notAl(p,1); if(n.durum==="yok"||n.durum==="okundu") return true; alert(n.durum==="bekliyor"?"Teklifteki Arbor notları henüz alınamadı; birkaç dakika sonra yeniden deneyiniz.":"Önce projeyi açıp «Arbor İçin Notlar / Aykırılık notları»nı okuyunuz ve «Okudum»a basınız."); const el=$("pd-anot"); if(el) el.scrollIntoView({behavior:"smooth",block:"center"}); return false; }
-async function kaydet(){ await yaz({duzeltme:CUR.duzeltme||{}}); }
+async function kaydet(){ await yaz({duzeltme:CUR.duzeltme||{}}); b1Ciz(); }
 async function yaz(o){ o.updated_at=new Date().toISOString(); o.updated_by=KISI.kod||window.ARB_EM;
   const {error}=await sb.from("pgd_hazirlik").update(o).eq("id",CUR.id);
   const m=$("pd-msg"); if(m){ m.className="msg"+(error?" err":""); m.textContent=error?"Kaydedilemedi: "+error.message:"Kaydedildi "+new Date().toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"}); }
   if(!error) Object.assign(CUR,o); }
+
+/* PGD-1B1 (31.12.2026, Melih): 1B1 gereken pozda (yangın camlı kapı ve balkon kapısı; «CAM DARBE SINIFI», açıklama ya da notta 1B1 yazan poz) cam adına «(1B1 zorunlu)» kendiliğinden yazılır; marka istenmez. Uygun olmayan camla Excel inmez, Hazır yapılamaz. Kural tek yerde: DB pgd_1b1(), kilit trg_pgd_z_1b1 */
+const B1RE=/fire|brandschutz|yang[ıi]n|feu|flamm|pyro|contraflam|\bE[IW]?\s*-?\s*\d{2,3}\b|1\s?\(?B\)?\s?1/i, B1K=["POZ NO","REPER NUMARASI","SERİ","POZ AÇIKLAMASI","NOTLAR","CAM İÇERİK","ANA CAM KOMBİNASYONU","ÜST CAM KOMBİNASYONU","ALT CAM KOMBİNASYONU","CAM DARBE SINIFI"];
+async function b1Bak(p){ const al=o=>{ const x={}; B1K.forEach(k=>{ if(o&&o[k]!=null&&o[k]!=="") x[k]=o[k]; else if(o&&k in o) x[k]=""; }); return x; }, D={}, S=[];
+  ((p&&p.satirlar)||[]).forEach(r=>{ const n=r["POZ NO"], a=al(r), d=al((p.duzeltme||{})[n]); if(B1RE.test(JSON.stringify([a,d]))){ S.push(a); D[n]=d; } }); if(!S.length) return [];
+  const {data,error}=await sb.rpc("pgd_1b1",{p_satir:S,p_duz:D}); if(error) throw new Error(error.message);
+  (data||[]).forEach(x=>{ if(x.yeni===x.eski) return; const d=(p.duzeltme||{})[x.poz], r=p.satirlar.find(q=>String(q["POZ NO"])===String(x.poz)), h=d&&x.sutun in d?d:r; if(h&&h[x.sutun]===x.eski) h[x.sutun]=x.yeni; }); return data||[]; }
+let b1Sira=0;
+async function b1Ciz(){ const p=CUR, no=++b1Sira; let L; try{ L=await b1Bak(p); }catch(e){ console.warn("1B1",e); return; } const el=$("pd-1b1"); if(!el||CUR!==p||no!==b1Sira) return;
+  L.forEach(x=>{ if(x.yeni===x.eski) return; const i=[...document.querySelectorAll('#pd tr[data-n="'+x.poz+'"] input[data-c]')].find(q=>q.dataset.c===x.sutun); if(i&&i!==document.activeElement&&i.value===x.eski){ i.value=x.yeni; i.title=x.yeni; } });
+  const G=L.filter(x=>x.neden), N=new Set(G.map(x=>x.poz)), H={}; if(!N.size){ el.innerHTML=""; return; } G.filter(x=>x.hata).forEach(x=>{ const k=(x.reper||"—")+": "+x.hata; (H[k]=H[k]||new Set()).add(x.poz); }); const h=Object.entries(H);
+  el.innerHTML='<div class="eks" style="border:2px solid '+(h.length?'#c0392b;background:#fff4f2':'#2e7d54;background:#f1f9f3')+'"><b>1B1 cam gereken '+N.size+' ürün</b> (poz '+esc([...N].slice(0,12).join(", "))+(N.size>12?' …':'')+'). '+(h.length?'Aşağıdaki cam düzeltilmeden PGD Hazır yapılamaz ve Excel inmez:'+h.map(([k,P])=>'<div>⚠ Poz '+esc([...P].join(", "))+' — '+esc(k)+'</div>').join(""):'Cam adına «(1B1 zorunlu)» yazıldı; Excel’e böyle geçer.')+'</div>'; }
+async function b1Tamam(p){ let L; try{ L=await b1Bak(p); }catch(e){ alert("1B1 cam kontrolü yapılamadı, yeniden deneyiniz: "+e.message); return false; } const H=[...new Set(L.filter(x=>x.neden&&x.hata).map(x=>"Poz "+x.poz+" ("+(x.reper||"—")+"): "+x.hata))]; if(!H.length) return true;
+  alert("1B1 gereken pozda cam uygun değil:\n"+H.slice(0,10).join("\n")+(H.length>10?"\n… "+(H.length-10)+" poz daha":"")); return false; }
 
 /* PGD-POZ-ETUT (11.12.2026, DA talebi + BYT görüşü, Melih «b»): poz (instance) bazlı düzen — tip özeti, Etüt PGD Excel aktarımı (reper/poz no → Soum tipi), bina/kat sıralama, sürükle-bırak; POZ NO yeniden numaralanır, düzeltmeler taşınır */
 function tipOzet(S){ const G={}; S.forEach(r=>{ const k=(r["REPER NUMARASI"]||"—")+(r._poz?" · Soum poz "+r._poz:" · Soum dışı"); const g=G[k]=G[k]||{n:0,kat:0,mp:0}; g.n++; if(String(r["KAT"]||"").trim()) g.kat++; if(String(r["MÜŞTERİ POZ NO"]||"")!==String(r["REPER NUMARASI"]||"")) g.mp++; });
@@ -559,8 +574,9 @@ async function soumYukle(f){
 
 /* PGD Excel (ExcelJS): örnek PGD düzeni — başlık satırı, ürün başına bir satır, ŞEMA sütununda Pencad poz görseli, TOTAL */
 async function excel(p){
-  const S=satirlar(p); if(!S.length){ alert("PGD satırı yok."); return; }
+  if(!satirlar(p).length){ alert("PGD satırı yok."); return; }
   if(!(await notTamam(p,true))) return; /* PGD-ARBOR-NOT */
+  if(!(await b1Tamam(p))) return; const S=satirlar(p); /* PGD-1B1: cam adları «(1B1 zorunlu)» ile */
   const wb=new ExcelJS.Workbook(), ws=wb.addWorksheet("Sheet");
   ws.addRow(COLS); const h=ws.getRow(1); h.height=42;
   h.eachCell(c=>{ c.font={bold:true,size:9}; c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFD9D9D9"}}; c.alignment={horizontal:"center",vertical:"middle",wrapText:true};
