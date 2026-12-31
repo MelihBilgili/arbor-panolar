@@ -33,5 +33,20 @@
     else if((o.mr||o.dolasim)&&kotu(c.ic)) R.push((o.mr?"MR":"dolaşım alanı")+" camında iç cam ("+c.ic.ad+") lamine ya da temperli değil; insanın ulaşabildiği yüz güvenlikli olmalı.");
     if(o.alt&&!o.rdc&&c.dis){ const al=+o.alan||0, n=al>4.5?6:al>2?5:4, y=n===4?"44.2":n===5?"55.2":"66.2"; if(!c.dis.lam||c.dis.t<n||c.dis.pvb<2) R.push("üst katta alttaki sabit camın dış camı ("+c.dis.ad+(al?", "+al.toFixed(2).replace(".",",")+" m²":"")+") düşmeye karşı yetersiz; alt kenarı 0,90 m'den alçaksa ve önünde korkuluk yoksa dış cam en az "+y+" lamine olmalı."); if(al>6) R.push("alttaki sabit cam 6 m²'yi geçiyor; düşmeye karşı deneme gerekir."); }
     return R; };
+  /* YANGIN-CAM-1B1 (31.12.2026, Melih «1a»): yangın kapısında yangın camı iç tarafta ve EN 12600 1B1, dış cam lamine ya da temperli. 1B1, 2B2 ve 3B3'ü kapsar; tersi olmaz.
+     Sınıf üretici föyünden: Contraflam / Contraflam Lite 1B1 · Contraflam Door Lite 2B2 · Pyrobel 16 2B2 (EG 1B1) · Pyrobel 17N, 25 1B1 · Pyrobelite 7 3B3. Şu an Vetrotech kullanılıyor (Melih): markasız ve 13 mm'den kalın cam 1B1 sayılır;
+     markasız 17 mm (listede Pyrobel 16) ve 13 mm'den ince camda sınıf «belli değil»dir. kapi: bütün ülkeler; cift: Fransa'da iki yüzüne ulaşılan yer (#83), orada 2B2 ve 1C1 yeterlidir. */
+  const YANGIN=/fire|brandschutz|yang[ıi]n|coupe.?feu|pare.?flamm|pyro|contraflam|\b(?:EI|EW|E)\s*-?\s*\d{2,3}\b/i;
+  g.camYanginSinif=t=>{ t=String(t||""); const m=/\b([123])\s?\(?([ABC])\)?\s?([123])\b/i.exec(t); if(m) return m[1]+m[2].toUpperCase()+m[3];
+    if(/contraflam.*door/i.test(t)) return "2B2"; if(/contraflam/i.test(t)) return "1B1"; if(/pyrobelite[\s-]*7\b/i.test(t)) return "3B3"; if(/pyrobelite/i.test(t)) return null;
+    if(/pyrobel[\s-]*16/i.test(t)) return /\bEG\b/.test(t)?"1B1":"2B2"; if(/pyrobel[\s-]*(?:17|25)/i.test(t)) return "1B1"; if(/pyro/i.test(t)) return null;
+    const k=/^\s*(\d+(?:[.,]\d+)?)/.exec(t), n=k?+k[1].replace(",","."):0; return n>=13&&n!==17?"1B1":null; };
+  g.camYangin=(ad,o)=>{ o=o||{}; const K=katlar(ad), i=K.findIndex(x=>YANGIN.test(x)), R=[]; if(i<0||!(o.kapi||o.cift)) return R;
+    const y=K[i], s=g.camYanginSinif(y), yer=o.kapi?"yangın kapısında":"iki yüzüne ulaşılan yerde", yet=o.kapi?/^1B1$/:/^(?:1B1|1C1|2B2)$/;
+    if(!s) R.push("yangın camının ("+y+") darbe sınıfı belli değil; "+yer+" "+(o.kapi?"1B1":"en az 2B2")+" olmalı. Ürün adını tedarikçi föyünden kontrol ediniz.");
+    else if(!yet.test(s)) R.push("yangın camı ("+y+") "+s+" sınıfında, yetmez; "+yer+" "+(o.kapi?"1B1":"en az 2B2")+" olmalı.");
+    if(K.length>1){ if(i!==K.length-1) R.push("yangın camı ("+y+") iç tarafta değil; yangın camı içte, lamine ya da temperli cam dışta olmalı.");
+      else { const d=guvKat(K[0]); if(d&&!d.guv) R.push("dış cam ("+d.ad+") lamine ya da temperli değil; "+yer+" dış cam da güvenlikli olmalı."); } }
+    return R; };
   g.CAM_LAM_TEMPER_MSG="Aynı cam katında lamine ve temper birlikte kullanılamaz (optik bozulma). Temperli ve lamine camı farklı taraflara koyunuz: ör. 4 Temper / 16 Ar-We / 44.2.";
 })(typeof window!=="undefined"?window:globalThis);
