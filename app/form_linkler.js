@@ -4,6 +4,8 @@
    Bulunulan form koyu (tiklanmaz). Linkler yeni sekmede acilir. Kaynak kod/form_linkler.js -> app/form_linkler.js */
 (function(){
   if(window.__ARB_FLINK) return; window.__ARB_FLINK=1;
+  /* YATAY-KAYDIR (31.12.2026, Melih): ekrana sığmayan her sayfa yatay kaydırılır, alt çubuk görünür. Kaydırma kabı html; body visible kalır (sticky menüler bozulmasın). */
+  try{ var yk=document.createElement("style"); yk.id="yatay-kaydir"; yk.textContent="@media screen{html{max-width:none!important;overflow-x:auto!important;scrollbar-width:auto!important}body{max-width:none!important;overflow-x:visible!important}html::-webkit-scrollbar:horizontal{display:block!important;height:12px!important}html::-webkit-scrollbar-thumb:horizontal{background:#9aa9b8;border-radius:6px}html::-webkit-scrollbar-track:horizontal{background:#eef1f5}}"; (document.head||document.documentElement).appendChild(yk); }catch(e){}
   /* PROJE-NO-HEPSI (18.12.2026, Melih): tüm form ve panolarda YD no xxxxx-yy. ARB_YDNO.ad(id) → proje_no (yüklenene dek "#id");
      <span data-ydno="id"> öğeleri yükleme sonrası ve DOM değiştikçe doldurulur. */
   try{ if(!window.ARB_YDNO){ (function(){
