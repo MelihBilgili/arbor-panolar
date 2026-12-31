@@ -13,6 +13,7 @@
 // TK-TEKNIK-DOKUMAN (31.12.2026, Melih): müşteriden gelen her yeni dosya (ilk temas, bağlantı, mail eki, formdan eklenen) proje hangi aşamada olursa olsun
 // «00-Teknik Dökümanlar/<İlk temas|Mail ekleri|Formdan eklenenler>/…» altına gider. Üretimdeki proje, etüt ve ARBOR TEKLİF dosyaları eski yerinde. {islem:'hedef', id} yalnız hedefi gösterir.
 // TK-KLASOR-DUZEN2 (31.12.2026, Deniz Aslan; Melih «1a»): şablon beş klasör + 0-Arşiv; eski düzen yalnız daha önce üretime geçmiş projelerde (rpc tk_klasor_yeni). {islem:'arsivle', id} dosyayı bulunduğu klasörün «0-Arşiv»ine taşır (silmez).
+// TK-TARAYICI-5 (31.12.2026, Deniz Aslan; Melih «a»): arsiv_hedef doluysa dosya arşivden o klasöre taşınır (rpc tk_dosya_arsivden).
 import { createClient } from "npm:@supabase/supabase-js@2";
 const URL_ = Deno.env.get("SUPABASE_URL")!;
 const srv = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -126,9 +127,9 @@ async function geriSablon(b: any) {
 
 // ---------- TK-KLASOR-DUZEN2: Arşive taşı ----------
 async function arsivle(id: number) {
-  const { data: d } = await srv.from("tk_musteri_dosya").select("id,od_yol,arsiv_durum").eq("id", id).maybeSingle();
+  const { data: d } = await srv.from("tk_musteri_dosya").select("id,od_yol,arsiv_durum,arsiv_hedef").eq("id", id).maybeSingle();
   if (!d?.od_yol || d.arsiv_durum !== "istendi") return { id, atla: d?.arsiv_durum || "kayıt yok" };
-  const r = await fetch(await anahtar("tk_od_hook"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ islem: "tasi", istek_id: id, yol: d.od_yol, geri_url: kendin, geri_anahtar: await anahtar("tk_od_geri") }) });
+  const r = await fetch(await anahtar("tk_od_hook"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ islem: "tasi", istek_id: id, yol: d.od_yol, ...(d.arsiv_hedef ? { hedef: d.arsiv_hedef } : {}), geri_url: kendin, geri_anahtar: await anahtar("tk_od_geri") }) });
   if (!r.ok) await srv.from("tk_musteri_dosya").update({ arsiv_durum: "hata: OneDrive'a iletilemedi" }).eq("id", id);
   return { id, hook: r.status };
 }
