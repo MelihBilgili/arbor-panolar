@@ -170,6 +170,26 @@ async function degOnay(yd: number, tid: number, html: string) {
   const r = (await db(`yazisma_teklif_degerlendirme?yd_satir_id=eq.${yd}&soum_teklif_id=eq.${tid}&mail_hash=eq.${h}&anladim_at=gte.${son}&kullanildi_at=is.null&order=id.desc&limit=1&select=id`))?.[0];
   return r ? r.id : null;
 }
+/* YAZISMA-YANIT-TASINMIS (31.12.2026, MN, 15GA Petit): Outlook'ta klasörü değişen mailin graph_id'si geçersizleşir (404). Mail internetMessageId ile yeniden bulunur, yeni kimlik kaydedilir */
+async function mesajBul(kutu: string, gid?: string | null, iid?: string | null): Promise<string | null> {
+  let i = iid || "";
+  if (gid) {
+    try { const m = await g(`/users/${kutu}/messages/${encodeURIComponent(gid)}?$select=id,internetMessageId`); if (!i || m.internetMessageId === i) return m.id; }
+    catch (e) { if (!/graph (400|404)/.test(String(e))) throw e; }
+    if (!i) i = (await db(`tk_yazisma?graph_id=eq.${encodeURIComponent(gid)}&select=internet_id&limit=1`))?.[0]?.internet_id || "";
+  }
+  if (!i) return null;
+  const r: any = await g(`/users/${kutu}/messages?$filter=${encodeURIComponent(`internetMessageId eq '${i.replace(/'/g, "''")}'`)}&$select=id`), yeni = r?.value?.[0]?.id || null;
+  if (yeni) await db(`tk_yazisma?internet_id=eq.${encodeURIComponent(i)}&kutu=eq.${encodeURIComponent(kutu)}`, { method: "PATCH", body: JSON.stringify({ graph_id: yeni }) }).catch(() => null);
+  return yeni;
+}
+/* Yanıtlanan mail kutuda artık yoksa: kayıttaki metin alıntılanır, mail yine gider */
+const YB: Record<string, string[]> = { fr: ["De", "Envoyé", "À", "Objet"], de: ["Von", "Gesendet", "An", "Betreff"], tr: ["Kimden", "Gönderildi", "Kime", "Konu"], en: ["From", "Sent", "To", "Subject"] };
+function alinti(q: any, d: string) {
+  const k = YB[d] || YB.en, h = (s: any) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const t = new Date(q.tarih).toLocaleString(d === "en" ? "en-GB" : d, { timeZone: "Europe/Paris", dateStyle: "long", timeStyle: "short" });
+  return `<br><hr><p><b>${k[0]}:</b> ${h(q.kimden_ad || q.kimden)} &lt;${h(q.kimden)}&gt;<br><b>${k[1]}:</b> ${h(t)}<br><b>${k[2]}:</b> ${h((q.kime || []).join("; "))}<br><b>${k[3]}:</b> ${h(q.konu)}</p>` + String(q.govde_html || "").replace(/<img\b[^>]*\bcid[:=][^>]*>/gi, "");
+}
 async function gonder(b: any, kim: string) {
   const yd = +b.yd; const row = (await db(`satis_yd_akis?id=eq.${yd}&select=id,blok,proje,musteri,ilgili_mail,ulke,proje_no`))?.[0]; if (!row) throw new Error("YD satırı yok");
   const kutu = (await kutular())[row.blok]; if (!kutu) throw new Error("Blok kutusu yok");
@@ -183,12 +203,18 @@ async function gonder(b: any, kim: string) {
   else if (E.some((e: any) => /\.pdf$/i.test(e.ad || "") && TEKLIF_AD.test(e.ad || ""))) throw new Error("Teklif gönderiyorsanız «Teklif» alanından arşivdeki teklifi seçiniz; müşteriye teklif yalnız arşivden seçilerek gönderilir.");
   const im = b.imza === false ? null : await imza(kutu, dilBul(row, b.dil)).catch(() => null);
   const govde = String(b.html || "") + (im ? im.html : "");
-  let msg: any = null, rw = true;
+  let msg: any = null, rw = true, yid: string | null = null, ek0 = "", notu = "";
+  if (b.yanit_graph_id || b.yanit_internet_id) {
+    const q = (await db(`tk_yazisma?${b.yanit_internet_id ? `internet_id=eq.${encodeURIComponent(b.yanit_internet_id)}` : `graph_id=eq.${encodeURIComponent(b.yanit_graph_id)}`}&select=kimden,kimden_ad,kime,cc,konu,tarih,govde_html&limit=1`))?.[0];
+    /* YAZISMA-IC-ALINTI (31.12.2026): yalnız Arbor içinde dolaşmış mail, dış alıcıya giden mailin altına alıntılanmaz */
+    if (q && !icDeneme(b) && icDeneme({ to: [q.kimden, ...(q.kime || [])], cc: q.cc })) notu = "Yanıtlanan mail şirket içi olduğu için müşteriye giden maile eklenmedi.";
+    else { yid = await mesajBul(kutu, b.yanit_graph_id, b.yanit_internet_id); if (!yid && q) ek0 = alinti(q, dilBul(row, b.dil)); }
+  }
   try {
-    if (b.yanit_graph_id) {
-      msg = await g(`/users/${kutu}/messages/${b.yanit_graph_id}/createReplyAll`, { method: "POST", body: "{}" });
+    if (yid) {
+      msg = await g(`/users/${kutu}/messages/${yid}/createReplyAll`, { method: "POST", body: "{}" });
       await g(`/users/${kutu}/messages/${msg.id}`, { method: "PATCH", body: JSON.stringify({ subject: konu, toRecipients: to, ccRecipients: cc, body: { contentType: "HTML", content: govde + "<br><hr>" + (msg.body?.content || "") } }) });
-    } else msg = await g(`/users/${kutu}/messages`, { method: "POST", body: JSON.stringify({ subject: konu, toRecipients: to, ccRecipients: cc, body: { contentType: "HTML", content: govde } }) });
+    } else msg = await g(`/users/${kutu}/messages`, { method: "POST", body: JSON.stringify({ subject: konu, toRecipients: to, ccRecipients: cc, body: { contentType: "HTML", content: govde + ek0 } }) });
   } catch (e) { if (!/graph 403|ErrorAccessDenied/.test(String(e))) throw e; rw = false; }
   const ekler: any[] = [];
   if (!rw) { /* YAZISMA-SENDMAIL: Mail.ReadWrite yokken taslak açılamaz — sendMail/replyAll (Mail.Send), ekler satır içi, toplam ≈ 2,9 MB */
@@ -196,8 +222,8 @@ async function gonder(b: any, kim: string) {
     for (const e of E) { const u8 = await oku(e.bucket, e.yol, +e.parca || 0, e.ad); top += u8.length; if (top > 2.9 * 1024 * 1024) throw new Error("Ekler toplamı 2,9 MB'ı geçiyor. Büyük ekler için Microsoft 365'te Mail.ReadWrite izni gerekiyor (bilgi işlem); şimdilik dosyayı küçültünüz ya da bağlantı olarak gönderiniz.");
       A.push({ "@odata.type": "#microsoft.graph.fileAttachment", name: e.ad, contentType: e.tip || "application/octet-stream", contentBytes: b64(u8), ...(e.cid ? { isInline: true, contentId: e.cid } : {}) }); ekler.push({ ad: e.ad, boyut: u8.length, bucket: e.bucket, yol: e.yol, parca: +e.parca || 0, ...(e.cid ? { cid: e.cid } : {}) }); }
     if (im) A.push(...im.ekler);
-    const message = { subject: konu, toRecipients: to, ccRecipients: cc, body: { contentType: "HTML", content: govde }, attachments: A };
-    if (b.yanit_graph_id) await g(`/users/${kutu}/messages/${b.yanit_graph_id}/replyAll`, { method: "POST", body: JSON.stringify({ message }) });
+    const message = { subject: konu, toRecipients: to, ccRecipients: cc, body: { contentType: "HTML", content: govde + (yid ? "" : ek0) }, attachments: A };
+    if (yid) await g(`/users/${kutu}/messages/${yid}/replyAll`, { method: "POST", body: JSON.stringify({ message }) });
     else await g(`/users/${kutu}/sendMail`, { method: "POST", body: JSON.stringify({ message, saveToSentItems: true }) });
     const ti = TK && !icDeneme(b) ? await teklifIsle(row, TK, b, kim, `form#${yd}#${Date.now()}`).catch((e: any) => ({ hata: String(e) })) : null;
     return { ok: true, konu, teklif: ti, not: "Gönderildi; zincire birkaç dakika içinde eklenir." };
@@ -211,7 +237,7 @@ async function gonder(b: any, kim: string) {
   await g(`/users/${kutu}/messages/${msg.id}/send`, { method: "POST", body: "{}" });
   await db(`tk_yazisma?on_conflict=internet_id`, { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify({ yd_satir_id: yd, yon: "giden", kutu, internet_id: m2.internetMessageId, conversation_id: m2.conversationId, kimden: kutu, kime: (b.to || []), cc: (b.cc || []), konu, govde_html: govde.replace(/cid:arblogo|cid:arbbanner/g, "").replace(/src="cid:(g\d+@arbor)"/g, 'data-cid="$1"'), onizleme: String(b.html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 240), ekler, tarih: new Date().toISOString(), kaynak: "form", gonderen_kisi: b.kisi || kim, eslesme: "form", mail_turu: TK && icDeneme(b) ? "yazisma" : ["ilk", "rev", "takip", "yazisma"].includes(b.tur) ? b.tur : null }) }); /* YAZISMA-TUR */
   const ti = TK && !icDeneme(b) ? await teklifIsle(row, TK, b, kim, m2.internetMessageId || `form#${yd}`).catch((e: any) => ({ hata: String(e) })) : null;
-  return { ok: true, konu, teklif: ti, ...(TK && icDeneme(b) ? { not: "Yalnız Arbor adresine gitti (deneme): teklif gönderilmiş sayılmadı, taslak duruyor." } : {}) };
+  return { ok: true, konu, teklif: ti, ...(notu ? { not: notu } : {}), ...(TK && icDeneme(b) ? { not: "Yalnız Arbor adresine gitti (deneme): teklif gönderilmiş sayılmadı, taslak duruyor." } : {}) };
 }
 /* YAZISMA-AD-ESLES (14.12.2026, Melih): proje adı ile eşleştirme — konu (yoksa önizlemenin başı) içinde projenin anlamlı kelimelerinin hepsi geçmeli */
 const STOP = new Set(["lot", "lots", "les", "des", "the", "and", "for", "bat", "batiment", "logements", "logement", "project", "projet", "projekt", "phase", "tranche", "rue", "avenue", "site", "zac", "ilot", "ilots", "sur", "sous", "aux", "und", "der", "die", "das", "saint", "new", "devis", "offre", "quote", "angebot", "teklif"]);
@@ -431,8 +457,8 @@ Deno.serve(async (req) => {
     if (b.islem === "ara" || b.islem === "elle_kaydet") { if (kim !== "sistem" && kim !== "int@arbor.com.tr") return j({ error: "yetkisiz" }, 401); return j({ ok: true, sonuc: b.islem === "ara" ? await ara(b) : await elleKaydet(b) }); }
     if (b.islem === "teklif_dene" || b.islem === "taslak_mi") { if (kim !== "sistem") return j({ error: "yetkisiz" }, 401); /* yalnız okur: mail açmaz, kayıt yazmaz */
       if (b.islem === "teklif_dene") { const row = (await db(`satis_yd_akis?id=eq.${+b.yd}&select=id,blok,proje,musteri`))?.[0]; const E = (b.ekler || []).slice(); await teklifHazirla(b, row, E); const o: any[] = []; for (const e of E) o.push({ ad: e.ad, bucket: e.bucket, yol: e.yol, boyut: await boyutu(e.bucket, e.yol, e.ad) }); return j({ ok: true, ekler: o }); }
-      const R = await db(`tk_yazisma?id=in.(${(b.ids || []).map((x: any) => +x).filter((x: number) => x > 0).slice(0, 60).join(",")})&select=id,kutu,graph_id`) || [], o: any[] = [];
-      for (const x of R) { try { const m = await g(`/users/${x.kutu}/messages/${encodeURIComponent(x.graph_id)}?$select=isDraft,sentDateTime,from`); o.push({ id: x.id, taslak: m.isDraft, kimden: adr(m.from) }); } catch (e) { o.push({ id: x.id, hata: String(e).slice(0, 60) }); } } return j({ ok: true, sonuc: o }); }
+      const R = await db(`tk_yazisma?id=in.(${(b.ids || []).map((x: any) => +x).filter((x: number) => x > 0).slice(0, 60).join(",")})&select=id,kutu,graph_id,internet_id`) || [], o: any[] = [];
+      for (const x of R) { try { const mid = await mesajBul(x.kutu, x.graph_id, x.internet_id); if (!mid) { o.push({ id: x.id, hata: "kutuda yok" }); continue; } const m = await g(`/users/${x.kutu}/messages/${encodeURIComponent(mid)}?$select=isDraft,sentDateTime,from`); o.push({ id: x.id, taslak: m.isDraft, kimden: adr(m.from) }); } catch (e) { o.push({ id: x.id, hata: String(e).slice(0, 60) }); } } return j({ ok: true, sonuc: o }); }
     if (b.islem === "geri_tara") return j({ ok: true, sonuc: await geriTara(+b.yd) });
     if (b.islem === "siniflandir") return j({ ok: true, n: await siniflandir(+b.n || 20) });
     return j({ error: "islem?" }, 400);
