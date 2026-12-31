@@ -379,6 +379,10 @@ async function pdAc(a){
       let m=w.querySelector(".tkd-m"); if(m){ m.remove(); return; } m=document.createElement("div"); m.className="tkd-m";
       m.innerHTML=YDL.map(x=>'<a data-id="'+esc(x.id)+'">'+esc(x.t)+'</a>').join(""); w.appendChild(m);
       m.onclick=ev=>{ ev.stopPropagation(); const a=ev.target.closest("a[data-id]"); if(a){ m.remove(); TK_DEGER.ac(a.dataset.id,g.ad); } }; }; }
+  /* YANGIN-CAM-1B1 (31.12.2026, Melih): son geçerli teklifin yangın camı uyarıları proje penceresinin üstünde */
+  const uyT=new Map(); (data||[]).forEach(r=>{ const v=r.veri||{}; if(r.kaynak!=="Teklif Hazırlık") return; const k=v.yd_satir_id==null?"t"+v.id:v.yd_satir_id, o=uyT.get(k); if(!o||+v.id>+o.id) uyT.set(k,v); });
+  const uyL=[...new Set([...uyT.values()].flatMap(v=>Array.isArray(v.uyarilar)?v.uyarilar:[]))];
+  if(uyL.length) h.unshift('<div class="kay" style="padding:8px 12px;background:#fff3f3;border-color:#f0b4b4;color:#b00020">'+uyL.map(x=>'• '+esc(x)).join('<br>')+'</div>');
   ic.innerHTML='<div class="hint">'+G.size+' kaynak · '+(data||[]).length+' kayıt'+(PD_MB?'':' · tutar alanları gösterilmez')+'</div>'+h.join("");
   /* YAZISMA-PROJE + YAZISMA-URETIM-NOTU (14.12.2026, Melih): YD projesinde yazışma notları (üretim) ve tüm yazışmalar */
   const ydAd=((data||[]).find(r=>/Yurt Dışı Satış/.test(r.kaynak||"")&&(r.veri||{}).proje)||{}).veri;
