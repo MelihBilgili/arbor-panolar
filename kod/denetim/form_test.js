@@ -30,6 +30,9 @@ try{
   // URUN-KONFIG-SABIT (30.12.2026): sabit pencerede 78t/78a sınırı 60 mm, kanatta değişmez
   const ss=fs.readFileSync("app/seri-secim/index.html","utf8"), sm=v=>new Function("$",ss.match(/function sMax\(S\)[^\n]*/)[0]+";return sMax;")(()=>({value:v})), s78={max:46,maxNot:"Sabit 60 / Kanat 46 mm"};
   if(sm("pencere")(s78)!==46||sm("sabit")(s78)!==60||sm("sabit")({max:54})!==54) H.push("urun-konfig: sabit pencere cam sınırı yanlış");
+  // CAM-KAL-YUVARLA (31.12.2026): kalınlık tam sayıya yuvarlanıp sınırla karşılaştırılır
+  const as=ss.match(/asim:(sMax\(S\)!=null[^,/]*)/), af=as&&new Function("sMax","S","C","return "+as[1]);
+  if(!af||af(()=>42,{},{k:42.06})||af(()=>42,{},{k:42.28})||!af(()=>42,{},{k:42.5})||af(()=>42,{},{k:null})) H.push("urun-konfig: cam kalınlığı yuvarlanmadan karşılaştırılıyor");
   // YD-BANT-CIP (29.12.2026): uyarılar başlıkta düğme; 0 olan görünmez; başka yere (ör. «Son bırakılanlar») tıklanınca kapanır
   const yz=fs.readFileSync("app/yazisma.js","utf8");
   if(/body\.insertBefore\(bant/.test(yz)) H.push("yd-bant: uyarı gövdeye bant olarak ekleniyor (cipYap kullanınız)");

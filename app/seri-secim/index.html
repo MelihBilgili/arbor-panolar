@@ -425,7 +425,7 @@ function satirlar(genis){
       const d0=dbOf(S,C); let db=d0?d0.v:null, dbK=null, dbAlt=false, dbS=d0?d0.s:null; /* URUN-KONFIG-SERI-MIRAS */
       if(db==null&&C.rwc!=null){ CS.forEach(K=>{ const kv=dbOf(S,K); if(K.rwc<=C.rwc&&(db==null||kv.v>db||(kv.v===db&&K.rwc===C.rwc))){ db=kv.v; dbK=K; dbS=kv.s; } }); dbAlt=!!dbK&&dbK.rwc<C.rwc; }
       if(db==null&&uwRef==null&&uwHesap(S,C)==null) return; /* URUN-KONFIG-UWH-SUZ (19.10.2026): Hesaplanan Uw'si olan seride sertifika değeri olmayan camlar da listelenir */
-      (S.uf==="ahsap"?["cam","mese"]:[null]).forEach(ah=>R.push( /* URUN-KONFIG-58F-AGAC: 58f Çam/Lareks ve Meşe/Okaliptüs ayrı satır */{S,C,ah,sert,dbK,dbAlt,dbS,uwUst,db:db==null?null:db,uw:uwRef,est:!C.ref&&uwRef!=null,asim:sMax(S)!=null&&C.k!=null&&C.k>sMax(S),uf:ufHesap(S,C,ah),psi:C.y==="Üçlü"?S.p3:S.p2}));
+      (S.uf==="ahsap"?["cam","mese"]:[null]).forEach(ah=>R.push( /* URUN-KONFIG-58F-AGAC: 58f Çam/Lareks ve Meşe/Okaliptüs ayrı satır */{S,C,ah,sert,dbK,dbAlt,dbS,uwUst,db:db==null?null:db,uw:uwRef,est:!C.ref&&uwRef!=null,asim:sMax(S)!=null&&C.k!=null&&Math.round(C.k)>sMax(S)/* CAM-KAL-YUVARLA (31.12.2026, Melih): 42,06 → 42 */,uf:ufHesap(S,C,ah),psi:C.y==="Üçlü"?S.p3:S.p2}));
     });
   });
   /* URUN-KONFIG-SADE: aynı seri + aynı cam (ad, Ug, LT, g, cam Rw+Ctr, kalınlık) bir kez; sertifika satırı öncelikli */
