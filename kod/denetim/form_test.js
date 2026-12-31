@@ -77,6 +77,8 @@ try{
     if(n(F.gorunur(D,null))!=="1,3,4,5"||n(F.gorunur(D,P+"/0-Arşiv"))!=="2"||K.n!==4||K.alt["ETÜT"].alt["02-02 PGD"].alt["0-Arşiv"].n!==1) H.push("tarayici-5: arşivdeki doküman klasöre basılmadan listede");
     if(n(D.filter(z))!=="4") H.push("tarayici-5: zip içi listede ya da zip'i olmayan dosya gizli"); if(n(F.bul(D,"plan ic"))!=="1"||n(F.bul(D,"ar-7"))!=="2"||n(F.bul(D,".zip"))!=="3") H.push("tarayici-5: arama yanlış");
     const E=[{ad:"02-02 PGD"},{ad:"00-Teknik Dökümanlar"}]; if(F.yukHedef(P+"/Part-1",E)!==P+"/Part-1"||F.yukHedef(P+"/0-Arşiv",E)||F.yukHedef("",E)||F.yukHedef("İlk temas",E)||F.yukHedef("00-Teknik Dökümanlar",E)!=="00-Teknik Dökümanlar") H.push("tarayici-5: sürükleme hedefi yanlış"); }
+  // PGD-SATIR-TEK: her hücre tek satır, sığmayan içerik hücrede kaydırılır
+  { const p=fs.readFileSync("app/pgd/index.html","utf8"), s=p.slice(p.indexOf("return '<tr data-id="),p.indexOf('Kayıt yok.')); if(!/\.hk\{height:22px;[^}]*white-space:nowrap;overflow-x:auto/.test(p)||(s.match(/<td/g)||[]).length-1!==(s.match(/hk\(/g)||[]).length) H.push("pgd-satir: liste satırı uzuyor ya da hücre kaydırılmıyor"); }
   // TK-TOPLU-INDIR: ZIP içinde aynı ad çakışmaz; geçersiz karakter kalmaz
   { const td=fs.readFileSync("app/tk_dosya.js","utf8"), z=new Function(td.slice(td.indexOf("  function zipAdlari("),td.indexOf("  function gun("))+";return zipAdlari;")(); if(z([{ad:"a.pdf"},{ad:"A.pdf"},{ad:"a.pdf"},{ad:"x/y"}]).join("|")!=="a.pdf|A (2).pdf|a (3).pdf|x_y") H.push("toplu-indir: ZIP dosya adları çakışıyor"); }
   // SOUM-261230-CGV-SANSPOSE: Sans pose şart metni ayrı şablondan gelir
