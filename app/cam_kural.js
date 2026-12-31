@@ -39,7 +39,7 @@
     if(o.min&&kucuk(k.dt,en,boy)) return {seviye:"yok",mesaj:bas+kucM(k.dt)};
     if(o.min&&en>1.5*boy+KTOL){ if(en>1300+KTOL||en>2*boy+KTOL||al>1.005||(kg&&kg>30)) return {seviye:"yok",mesaj:bas+"; eni boyuna göre fazla. Eni boyunun 1,5 katını geçen kanatta sınır: en 1300 mm ve boyun 2 katı, 1,0 m², 30 kg."}; }
     const as=(s,kgS)=>olcAs(s,en,boy)||al>s[4]+0.005||(kg&&kg>kgS);
-    if(!as(k.dt,120)) return null; if(!as(k.dt,140)) return o.mam?null:{seviye:"dt160",mesaj:bas+"; DT 130 menteşe 120 kg taşır, DT 160 menteşe (140 kg) gerekir."};
+    if(!as(k.dt,120)) return null; if(!as(k.dt,140)) return o.mam?null:{seviye:"dt160",mesaj:bas+"; DT 130 menteşe 120 kg taşır, DT 160 menteşe (140 kg) gerekir; seçili değilse değiştiriniz."};
     if(!as(k.mam,200)) return o.mam?null:{seviye:"mammut",mesaj:bas+" ("+kgY(Math.round(al*100)/100)+" m²); DT menteşe sınırını aşıyor ("+sn(k.dt,", 3,0 m², 140 kg")+"). Mammut 220 menteşe önerilir."};
     return {seviye:"yok",mesaj:bas+" ("+kgY(Math.round(al*100)/100)+" m²); Mammut 220 menteşe sınırını da aşıyor ("+sn(k.mam,", 3,6 m², 200 kg")+"). Kanat bölünmeli ya da küçültülmeli."}; };
   /* FR-GUVENLIK-CAMI (#83, 29.12.2026, Melih «a»): yalnız Fransa. camKatGuv: dış ve iç cam için güvenlikli mi (lamine ya da temperli); okunamayan ya da özel cam (yangın, opak, panel) = null, uyarı verilmez.

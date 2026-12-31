@@ -119,7 +119,7 @@
   #pozlar input.eag:focus{border-color:#2e7d54!important}
 </style>
 <link rel="stylesheet" href="duzen.css?v=261223d"><!-- SOUM-261217-DUZEN -->
-<script src="../cam_kural.js?v=261231b"></script><!-- CAM-LAM-TEMPER -->
+<script src="../cam_kural.js?v=261231c"></script><!-- CAM-LAM-TEMPER -->
 </head>
 <body class="prjsiz">
 <header>
@@ -1182,10 +1182,10 @@ function camOlUyari(p){ const L=[], pz=""; if(!window.camBoyut) return L; const 
 /* SOUM-261231-KANAT-SINIR (31.12.2026, Melih «1. a»): kanat ölçüsü, alanı ve yaklaşık ağırlığı üretim tablolarıyla karşılaştırılır (cam_kural.js kanatSinir). Kanat ölçüsü = kanat camı + profil payı (80'lik profil 130, ZTS 110'luk 190, HBSB 170 mm).
    Kapsam dışı: dışa açılım (78t, 78a), «Kapı (ZTS)» ve giriş kapısı (menteşeleri farklı), pivot, katlanır, devirmeli sürme, kepenk; eski kayıtlı formlarda kanat ölçüsü olmadığı için uyarı çıkmaz. */
 function kanatOlUyari(p){ const L=[]; if(!window.kanatSinir||!p) return L; const n=nrmTxt((p.acPdf||"")+" "+(p.acikPdf||"")), g=p.gs||{}, O=p.camOl||[], ad0=(O[0]||{}).ad||p.camPdf||"", don=p.kDon||{}, ek=(tip,cw,ch,pay,ad,min)=>{ const en=cw+pay, by=ch+pay, s=kanatSinir(tip,en,by,kanatKg(ad||ad0,en,by,cw,ch),{mam:don.mam,araba:don.araba,seri:p.seri,min}); if(s&&!L.includes(s.mesaj)) L.push(s.mesaj); };
-  if(/hbsb|hebeschiebe|kaldirmali/.test(n+" "+nrmTxt(p.seri||""))){ O.forEach(o=>ek("hbsb",o.w,o.h,170,o.ad,1)); return L; }
-  if(/devirmeli|katlanir|pivot/.test(n)||(/kapi|sabit kanat/.test(n)&&!/balkon kapisi/.test(n))||/giris/.test(nrmTxt(p.seri||""))||(disaMi(p)&&!/giyotin/.test(n))) return L;
+  if(/hbsb|hebeschiebe|kaldirmali/.test(n+" "+nrmTxt(p.seri||""))){ O.forEach(o=>ek("hbsb",o.w,o.h,170,o.ad)); return L; }
+  if(/kepenk/.test(n+" "+nrmTxt(p.seri||""))||/devirmeli|katlanir|pivot/.test(n)||(/kapi|sabit kanat/.test(n)&&!/balkon kapisi/.test(n))||/giris/.test(nrmTxt(p.seri||""))||(disaMi(p)&&!/giyotin/.test(n))) return L;
   const pas=/\bpas\b|paralel/.test(n), pay=/\bzts\b/.test(n)?190:130;
-  (g.kl||[]).forEach(k=>{ if(!(k.cw>0&&k.ch>0)) return; const tip=pas?"pas":k.en==="Sash window"?"giyotin":k.en==="Tilt window"?"vasistas":k.en==="Tilt and turn window"?"cift":k.en==="Side Hung window"?"tek":""; if(!tip||(tip==="giyotin"&&/karsi agirlik/.test(n))) return;
+  (g.kl||[]).forEach(k=>{ if(!(k.cw>0&&k.ch>0)) return; const tip=pas&&k.en!=="Tilt window"?"pas":k.en==="Sash window"?"giyotin":k.en==="Tilt window"?"vasistas":k.en==="Tilt and turn window"?"cift":k.en==="Side Hung window"?"tek":""; if(!tip||(tip==="giyotin"&&/karsi agirlik/.test(n))) return;
     const m=O.filter(o=>Math.abs(o.w-k.cw)<=Math.max(40,0.08*o.w)&&Math.abs(o.h-k.ch)<=Math.max(40,0.08*o.h)).sort((a,b)=>Math.abs(a.w-k.cw)+Math.abs(a.h-k.ch)-Math.abs(b.w-k.cw)-Math.abs(b.h-k.ch))[0]; ek(tip,m?m.w:k.cw,m?m.h:k.ch,pay,m&&m.ad,!!m); });
   return L; }
 function camOlListe(P){ const M=new Map(); (P||[]).forEach(p=>camOlUyari(p).concat(kanatOlUyari(p)).forEach(m=>{ if(!M.has(m)) M.set(m,[]); M.get(m).push(esc(p.no)+" ("+esc(p.kod||"")+")"); })); return [...M].map(([m,L])=>"Poz "+L.join(", ")+": "+m); } /* aynı uyarı tek satır */
