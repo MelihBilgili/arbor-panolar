@@ -71,6 +71,12 @@
     return {SG:SG,sg:sg,sgTd:sgTd,shz:shz,kesOE:kesOE,urB:urB};
   }
   function gorevTd(r){ var bugun=new Date().toLocaleDateString("en-CA",{timeZone:"Europe/Istanbul"}); var k=sgKur(bugun); return k.sgTd(k.sg(r),r); }
+  /* GIRIS-PEM-TALEP (31.12.2026, Melih): Giriş panosundaki bütün PEM satırlarında (acil, normal, geçmiş, şahsi) Açıklama'da ERP talep bilgisi:
+     hücre "Talep · takip notları · Talep açıklaması", ipucunda tamamı alt alta. Kaynak rpc giris_pem_talep (pem_current; yalnız int@). */
+  async function talepAl(sb,nolar){ var m={}, L=(nolar||[]).map(String).filter(function(x,i,a){ return x&&a.indexOf(x)===i; }); if(!L.length) return m;
+    try{ var r=await sb.rpc("giris_pem_talep",{p_nolar:L}); if(!r.error&&r.data) m=r.data; }catch(e){} return m; }
+  function talepAck(m,no,not){ var t=(m&&m[String(no)])||{}, s=String(not==null?"":not), tm=function(x){ return String(x||"").replace(/\s*_x000d_\s*/gi,"\n").trim(); }, tl=tm(t.talep), ta=tm(t.aciklama);
+    return {k:[tl,s,ta].filter(Boolean).join(" · ").replace(/\s*\n\s*/g," · "), h:[s,tl?"Talep: "+tl:"",ta?"Talep açıklaması: "+ta:""].filter(Boolean).join("\n")}; }
   async function acilBlok(el,o){
     if(!el) return; o=o||{}; stil();
     var sb=o.sb, mod=o.mod||"giris", d;
@@ -84,6 +90,8 @@
     var sh=(mod==="giris"&&Array.isArray(o.sahsi))?o.sahsi:[]; /* GIRIS-ACIL-SAHSI */
     if(!rows.length&&!nor.length&&!sh.length){ el.innerHTML=""; if(o.sonra) try{ o.sonra(el); }catch(e){} return; }
     var mk=mod==="mk", gr=mod==="giris";
+    var tlp=gr?await talepAl(sb,rows.concat(nor).filter(function(r){ return r.tur==="PEM"; }).map(function(r){ return r.no; }).concat(sh.map(function(r){ return r.kod; }))):{}; /* GIRIS-PEM-TALEP */
+    var ackH=function(r){ var s=ackTers(r.aciklama); return gr&&r.tur==="PEM"?talepAck(tlp,r.no,s):{k:s,h:s}; };
     var ackTers=function(s){ return String(s==null?"":s).split("\n").reverse().join("\n"); }; /* MY-ACK-YENI-UST (10.11.2026, Melih): aciklama satirlari en yeni ustte */
     var ack=gr||mod==="oe"; /* MY-ACIKLAMA-OE (06.11.2026, Melih): Açıklama Ekle sütunu OE Faaliyet'te de (rpc my_aciklama_ekle onur.form@ → "OE" önekli) */
     /* MY-KESIN-YUKLEME (06.11.2026, Melih): Kesinleşen Yükleme Tarihi (OE girer; Giriş'te MB de). Durum 3 Sevke Hazır + boş → kırmızı satır "Yükleme tarihi gir";
@@ -114,7 +122,7 @@
       return '<tr class="my-sh" data-id="'+esc(r.id)+'" data-tur="PEM" data-no="'+esc(r.kod)+'"><td class="w" style="max-width:24ch" title="'+esc(e.durum)+'">'+esc(e.durum)+'</td>'+sgTd(g)+'<td>PEM '+esc(r.kod)+'</td>'
         +'<td class="w" title="'+esc((e.proje||"")+(e.ekbilgi?" · "+e.ekbilgi:""))+'">'+esc(e.proje)+'</td><td style="text-align:right">'+esc(e.adet)+'</td><td>'+fd(e.termin)+'</td><td></td><td></td>'
         +'<td><button class="del" data-id="'+esc(r.id)+'" title="Gündemden kapat (sil)">✕</button></td>'+(mk?'<td></td>':'')
-        +'<td class="w mack ged" data-f="konu" data-type="text" title="'+esc(r.konu)+'">'+esc(r.konu)+'</td></tr>'; }).join("")
+        +(function(){ var tk=talepAck(tlp,r.kod,""), tt=talepAck(tlp,r.kod,r.konu); return '<td class="w mack" title="'+esc(tt.h)+'"><span class="ged" style="display:inline-block;min-width:4ch" data-f="konu" data-type="text">'+esc(r.konu)+'</span>'+(tk.k?' · '+esc(tk.k):'')+'</td></tr>'; })(); }).join("")
       +(rows.length?'<tr class="my-grp"><td colspan="'+ncol+'">ACİL</td></tr>':'')):''; /* GIRIS-ACIL-SAHSI (10.11.2026, Melih): Giriş'te gündemdeki acil olmayan PEM'ler en üstte */
     var h='<div class="myab">'+(gr?'':'<h3>ACİL YÜKLEMELER</h3>')+'<div class="myw"><table class="mya'+(mk?' mk':'')+(el._ksAcik?'':' ks-kapali')+(el._tbAcik?'':' tb-kapali')+'"><thead><tr>'
       +'<th>Durum</th>'+(mk?'':'<th>Sorumlu</th><th>Görev</th>')+'<th title="Görevin terettüp ettiği günden bu yana geçen gün">Gün</th><th>No</th><th>Proje Adı</th><th>Adet</th><th>AÜP /<br>Termin</th><th>Hedef<br>Yükleme Tarihi</th><th>Kesinleşen<br>Yükleme Tarihi</th><th>Yükleme<br>Şekli</th>'+(mk?'<th></th>':'')+'<th>Açıklama'+(ack?' <span style="font-weight:400">(Ekle)</span>':'')+'</th>'+'</tr></thead><tbody>'+shH
@@ -125,10 +133,10 @@
         var grp=((i===0&&anaR.length)?'<tr class="my-grp"><td colspan="'+ncol+'">UÇAK YÜKLEMESİ ONAYI BEKLENENLER ('+anaR.length+')</td></tr>':'')+((i===anaR.length&&urR.length)?'<tr class="my-grp"><td colspan="'+ncol+'" style="color:#c62828">ÜRETİM BEKLENEN'+(gr?' ACİLLER':'LER')+' ('+urR.length+')</td></tr>':'')+((i===anaR.length+urR.length&&tbR.length)?(gr?'<tr class="my-grp"><td colspan="'+ncol+'">':'<tr class="my-grp my-tbbas" title="Aç / kapat"><td colspan="'+ncol+'"><span class="my-ok">'+(el._tbAcik?'▾':'▸')+'</span> ')+'YÜKLEME PLANLAMASI BEKLENENLER ('+tbR.length+')</td></tr>':'')+((i===anaR.length+urR.length+tbR.length&&kesR.length)?'<tr class="my-grp my-ksbas" title="Aç / kapat"><td colspan="'+ncol+'"><span class="my-ok">'+(el._ksAcik?'▾':'▸')+'</span> YÜKLENECEĞİ KESİNLEŞEN'+(gr?' ACİLLER':'LER')+' ('+kesR.length+')</td></tr>':''); /* GIRIS-ACIL-BASLIK (07.12.2026, Melih): Giriş'te ACİL YÜKLEMELER başlığı yok; grup adları ÜRETİM BEKLENEN ACİLLER / YÜKLENECEĞİ KESİNLEŞEN ACİLLER (diğer formlar aynen) */
         return grp+'<tr class="'+cls+'" data-tur="'+esc(r.tur)+'" data-no="'+esc(r.no)+'"><td class="w" style="max-width:24ch" title="'+esc(r.durum_erp)+'">'+esc(r.durum_erp)+'</td>'+sgTd(sg(r),r)+'<td title="'+esc(r.no)+'">'+esc(no)+'</td><td class="w" title="'+esc(r.proje)+'">'+esc(r.proje)+'</td>'
           +'<td style="text-align:right">'+esc(r.adet)+'</td><td>'+fd(r.tarih)+'</td><td><b>'+fd(r.hedef)+'</b></td><td>'+kesHtml(r)+'</td><td>'+sekilHtml(r)+'</td>'
-          +(mk?'<td>'+onay+'</td>':'')+'<td class="w mack'+(ack?' my-acked':'')+'" title="'+esc(ackTers(r.aciklama))+'">'+esc(ackTers(r.aciklama))+'</td>' /* MY-ACK-SATIR / MY-ACK-YENI-UST */+'</tr>';
+          +(mk?'<td>'+onay+'</td>':'')+'<td class="w mack'+(ack?' my-acked':'')+'" title="'+esc(ackH(r).h)+'">'+esc(ackH(r).k)+'</td>' /* MY-ACK-SATIR / MY-ACK-YENI-UST */+'</tr>';
       }).join("")+'</tbody></table></div>'
       +(nor.length?'<div class="myw" style="margin-top:6px"><table class="mya'+(el._nrAcik?'':' nr-kapali')+'"><tbody><tr class="my-grp my-nrbas" title="Aç / kapat"><td colspan="'+(gr?7:6)+'"><span class="my-ok">'+(el._nrAcik?'▾':'▸')+'</span> NORMAL TAKİPTEKİLER ('+nor.length+') · Acile çevirmek için satıra sağ tıklayın</td></tr>'
-        +nor.map(function(r){ var no=r.tur==="PEM"?("PEM "+r.kod):r.kod; return '<tr class="my-nr" data-tur="'+esc(r.tur)+'" data-no="'+esc(r.no)+'"><td class="w" style="max-width:24ch" title="'+esc(r.durum_erp)+'">'+esc(r.durum_erp)+'</td><td>'+esc(no)+'</td><td class="w" title="'+esc(r.proje)+'">'+(r.ek?'<span style="color:#5a6b7d;font-size:11px">['+esc(r.ek)+'] </span>':'')+esc(r.proje)+'</td><td style="text-align:right">'+esc(r.adet)+'</td><td>'+fd(r.tarih)+'</td>'+(gr?(function(){ var hy=r.hedef||r.plan, gt=r.istenen||hy, gc=!!gt&&String(gt).slice(0,10)<bugun; /* pem-gecmis-hatirlat ile aynı ölçüt */ return '<td title="Hedef Yükleme Tarihi'+(r.istenen?' · Şantiyede istenen: '+fd(r.istenen):'')+'"'+(gc?' style="color:#b40000"':'')+'><b>'+fd(hy)+'</b></td>'; })():'' /* GIRIS-NORMAL-HEDEF (03.12.2026, Melih): Giriş'te Normal takiptekilerde Hedef Yükleme Tarihi (hedef_yukleme, yoksa plan_hedef); geçmişse kırmızı */)+'<td>'+(r.talep?'<span style="color:#9aa5b1">'+esc(r.talep)+' talebi MY onayında</span>':'')+'</td></tr>'; }).join("")
+        +nor.map(function(r){ var no=r.tur==="PEM"?("PEM "+r.kod):r.kod; return '<tr class="my-nr" data-tur="'+esc(r.tur)+'" data-no="'+esc(r.no)+'"><td class="w" style="max-width:24ch" title="'+esc(r.durum_erp)+'">'+esc(r.durum_erp)+'</td><td>'+esc(no)+'</td><td class="w" title="'+esc(r.proje)+'">'+(r.ek?'<span style="color:#5a6b7d;font-size:11px">['+esc(r.ek)+'] </span>':'')+esc(r.proje)+'</td><td style="text-align:right">'+esc(r.adet)+'</td><td>'+fd(r.tarih)+'</td>'+(gr?(function(){ var hy=r.hedef||r.plan, gt=r.istenen||hy, gc=!!gt&&String(gt).slice(0,10)<bugun; /* pem-gecmis-hatirlat ile aynı ölçüt */ return '<td title="Hedef Yükleme Tarihi'+(r.istenen?' · Şantiyede istenen: '+fd(r.istenen):'')+'"'+(gc?' style="color:#b40000"':'')+'><b>'+fd(hy)+'</b></td>'; })():'' /* GIRIS-NORMAL-HEDEF (03.12.2026, Melih): Giriş'te Normal takiptekilerde Hedef Yükleme Tarihi (hedef_yukleme, yoksa plan_hedef); geçmişse kırmızı */)+(gr?'<td class="w mack" title="'+esc(ackH(r).h)+'">':'<td>')+(r.talep?'<span style="color:#9aa5b1">'+esc(r.talep)+' talebi MY onayında</span>'+(gr&&ackH(r).k?' · ':''):'')+(gr?esc(ackH(r).k):'')+'</td></tr>'; }).join("")
         +'</tbody></table></div>':'')+'</div>';
     el.innerHTML=h;
     /* GIRIS-KS-NR-YANYANA (07.12.2026, Melih): Giriş'te YÜKLENECEĞİ KESİNLEŞEN ACİLLER ayrı tabloya alınır ve NORMAL TAKİPTEKİLER ile yan yana durur;
@@ -587,7 +595,7 @@
   }
   /* HEDEF-GECMIS-UYARI (02.12.2026, Melih): hedef yükleme (şantiyede istenen − nakliye süresi) bugünden önceyse tarih işlenmez; uyarı + en erken tarih (rpc istenen_uyari) */
   async function hedefOk(sb,ist,no){ try{ var x=await sb.rpc("istenen_uyari",{p_istenen:ist,p_no:String(no),p_form:(typeof FORM_KODU!=="undefined"?FORM_KODU:null),p_ulke:null}); if(x.error) return true; if(x.data){ alert(x.data); return false; } }catch(e){} return true; }
-  window.MYACIL={hedefOk:hedefOk,gorevTd:gorevTd /* GIRIS-GECMIS-GOREV */,liste:liste,acilBlok:acilBlok,santiyeBlok:santiyeBlok,ayrinti:ayrinti,fd:fd,esc:esc,stil:stil,sevkPrjBlok:sevkPrjBlok,santiyeBirlestir:sBirlestir,SW:SW,yiSevkPemBlok:yiSevkPemBlok /* METIN-ISTENEN-YENI */,gecmisPencere:gecmisPencere,bugunIso:bugunIso};
+  window.MYACIL={talepAl:talepAl,talepAck:talepAck /* GIRIS-PEM-TALEP */,hedefOk:hedefOk,gorevTd:gorevTd /* GIRIS-GECMIS-GOREV */,liste:liste,acilBlok:acilBlok,santiyeBlok:santiyeBlok,ayrinti:ayrinti,fd:fd,esc:esc,stil:stil,sevkPrjBlok:sevkPrjBlok,santiyeBirlestir:sBirlestir,SW:SW,yiSevkPemBlok:yiSevkPemBlok /* METIN-ISTENEN-YENI */,gecmisPencere:gecmisPencere,bugunIso:bugunIso};
   /* Formlarda otomatik çizim */
   var t0=Date.now();
   async function oto(){
