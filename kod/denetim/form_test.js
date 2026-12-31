@@ -61,6 +61,9 @@ try{
     const rv=new Function("tx","p","return "+my.match(/const refVar = \(tx: string, p: string\) => (.*);/)[1]); if(!rv("REF 11297\nPROJET","11297")||!rv("x 11601 - 3 y","11601 -3")||rv("REF 112970","11297")||rv("REF 11297","11300")) H.push("yazisma-cok-ref: çok referanslı teklif eklerde bulunamıyor");
     if(!/kalan\.size < RP\.length\) throw/.test(my)||!/YAZISMA-ES-PDF/.test(td)||!/pdf === false && !eski\.sonuc\.kova/.test(td)) H.push("yazisma-es-pdf: iki PDF'li teklif eksik PDF'le gidebiliyor ya da PDF okunmadan değerlendiriliyor");
     if(!/if \(!K\.pdfVar\) return \{ durum: "yapilamadi"/.test(td)) H.push("ikinci-pdfsiz: ikinci okuma teklif PDF'i okunmadan sonuç veriyor");
+    /* YAZISMA-YANIT-TASINMIS / YAZISMA-IC-ALINTI (31.12.2026, 15GA Petit) */
+    if(/messages\/\$\{b\.yanit_graph_id\}/.test(my)||!/yid = await mesajBul\(/.test(my)||!/yanit_internet_id:CUR\.yanitIid/.test(yz)) H.push("yazisma-yanit-tasinmis: klasörü değişen maile yanıt 404 veriyor");
+    if(!/icDeneme\(\{ to: \[q\.kimden/.test(my)||/y\.graph_id&&y\.conversation_id===x\.conversation_id/.test(yz)) H.push("yazisma-ic-alinti: şirket içi mail müşteriye alıntılanabiliyor");
     if(!/m\.isDraft\) return false/.test(my)||!/hasAttachments,isDraft"/.test(my)) H.push("yazisma-taslak: Outlook taslağı gelen mail sayılıyor"); }
   // SOUM-261230-PANJUR-MOTOR / KANAT-OKU (Aulnay 11663, 33 Rodier 11666)
   { const pv=new Function(al("panjurVar")+";return panjurVar;")(); [["","CK-PJ-12 Geplast",true],["Motorlu Geplast","CK-PJ-1",null],["Panjur Var","",true],["Panjur Yok","-PJ-",false],["","",false]].forEach(([a,m,b])=>{ if(b!==null&&!!pv(a,m)!==b) H.push("panjur-motor: «"+a+"» / «"+m+"» yanlış okunuyor"); });
