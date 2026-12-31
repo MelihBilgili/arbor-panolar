@@ -5,12 +5,14 @@ async function kutular(): Promise<Record<string, string>> {
 }
 const adr = (a: any) => String(a?.emailAddress?.address || "").toLowerCase();
 const b64 = (u8: Uint8Array) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
-const KOVA = ["tk-arsiv", "soum-teklif"];
+const KOVA = ["tk-arsiv", "soum-teklif", "dokumanlar"];
+/* YD2-DOK-EK (31.12.2026): dokumanlar kovasından yalnız teklif mailine eklenen bu belgeler okunur */
+const DOK = ["985.pdf", "1067.pdf", "9005.pdf", "9007.pdf"], dokOlmaz = (b: string, y: string) => b === "dokumanlar" && !DOK.includes(y);
 /* YAZISMA-KOVA (30.12.2026): yazisma/ yolu tk-arsiv kovasındadır; 4xx kalıcı hatadır (dosya o yolda yok), «depo yanıt vermiyor» sayılıp yeniden denenmez */
 const kovaBul = (yol: string) => /^yazisma\//.test(yol) ? "tk-arsiv" : "soum-teklif";
 const ekYok = (s: number, ne: string, ad: string) => new Error(s >= 400 && s < 500 && s !== 408 && s !== 429 ? `Dosya depoda yok (${ad}). Eki listeden çıkarıp yeniden ekleyiniz.` : `Ek ${ne}: ${ad}`);
 async function oku(bucket: string, yol: string, parca: number, ad: string): Promise<Uint8Array> { /* YAZISMA-EK-BUYUK: depodan (parçalıysa birleştirerek) */
-  if (!KOVA.includes(bucket) || !yol || yol.includes("..")) throw new Error("Ek yolu geçersiz: " + ad);
+  if (!KOVA.includes(bucket) || !yol || yol.includes("..") || dokOlmaz(bucket, yol)) throw new Error("Ek yolu geçersiz: " + ad);
   const al = async (y: string) => { const r = await fetch(`${URL}/storage/v1/object/${bucket}/${y}`, { headers: AH }); if (!r.ok) throw ekYok(r.status, "okunamadı", ad); return new Uint8Array(await r.arrayBuffer()); };
   if (!parca) return await al(yol);
   const P: Uint8Array[] = []; let n = 0; for (let i = 0; i < parca; i++) { const p = await al(`${yol}.p${i}`); P.push(p); n += p.length; }
@@ -18,7 +20,7 @@ async function oku(bucket: string, yol: string, parca: number, ad: string): Prom
 }
 async function boyutu(bucket: string, y: string, ad: string) { const r = await fetch(`${URL}/storage/v1/object/${bucket}/${y}`, { method: "HEAD", headers: AH }); if (!r.ok) throw ekYok(r.status, "bulunamadı", ad); return +(r.headers.get("content-length") || 0); }
 async function ekleDepo(kutu: string, mid: string, e: any) { /* YAZISMA-EK-BUYUK: 3 MB altı tek seferde; üstü Graph yükleme oturumu, depodan parça parça (bellek ≤ 45 MB) */
-  if (!KOVA.includes(e.bucket) || !e.yol || String(e.yol).includes("..")) throw new Error("Ek yolu geçersiz: " + e.ad);
+  if (!KOVA.includes(e.bucket) || !e.yol || String(e.yol).includes("..") || dokOlmaz(e.bucket, String(e.yol))) throw new Error("Ek yolu geçersiz: " + e.ad);
   const yollar = +e.parca ? Array.from({ length: +e.parca }, (_, i) => `${e.yol}.p${i}`) : [e.yol];
   const B: number[] = []; for (const y of yollar) B.push(await boyutu(e.bucket, y, e.ad)); const top = B.reduce((a, b) => a + b, 0);
   if (top <= 3 * 1024 * 1024) { const u8 = await oku(e.bucket, e.yol, +e.parca || 0, e.ad); await g(`/users/${kutu}/messages/${mid}/attachments`, { method: "POST", body: JSON.stringify({ "@odata.type": "#microsoft.graph.fileAttachment", name: e.ad, contentType: e.tip || "application/octet-stream", contentBytes: b64(u8), ...(e.cid ? { isInline: true, contentId: e.cid } : {}) }) }); return top; }
@@ -131,7 +133,7 @@ async function teklifHazirla(b: any, row: any, E: any[]) {
   const RP = ref.split("/").map((x) => x.trim()).filter(Boolean), kalan = new Set(RP.length > 1 && RP.every((x) => /\d{4,}/.test(x)) ? RP : []);
   const refVar = (tx: string, p: string) => new RegExp("(^|\\D)" + p.replace(/\s+/g, "").split("").map((c) => c.replace(/[^\w]/g, "\\$&")).join("\\s*") + "(?!\\d)").test(tx);
   const refDus = async (e: any) => { const tx = await pdfMetin(await oku(e.bucket, e.yol, +e.parca || 0, e.ad)); let v = false; for (const p of [...kalan]) if (refVar(tx, p)) { kalan.delete(p); v = true; } return v; };
-  for (const e of E.filter((x: any) => /\.pdf$/i.test(x.ad || ""))) {
+  for (const e of E.filter((x: any) => x.bucket !== "dokumanlar" && /\.pdf$/i.test(x.ad || ""))) {
     if (!ref) { bulundu = true; break; }
     const tx = await pdfMetin(await oku(e.bucket, e.yol, +e.parca || 0, e.ad));
     if (tx.replace(/\s+/g, "").includes(ref.replace(/\s+/g, ""))) { bulundu = true; break; }
@@ -382,13 +384,13 @@ async function notTazele(n = 3) { const A: any[] = await db(`rpc/yazisma_not_bay
 /* YAZISMA-EK-AC (24.12.2026, Melih): gönderilecek eklerin formda açılması. Yalnız çağıranın görebildiği YD satırının projesine ait dosya için 10 dk'lık bağlantı */
 async function ekAc(req: Request, b: any, kim: string) {
   const yd = +b.yd, bucket = String(b.bucket || ""), yol = String(b.yol || ""), parca = Math.min(+b.parca || 0, 200);
-  if (!yd || !KOVA.includes(bucket) || !yol || yol.includes("..")) throw new Error("Ek yolu geçersiz");
+  if (!yd || !KOVA.includes(bucket) || !yol || yol.includes("..") || dokOlmaz(bucket, yol)) throw new Error("Ek yolu geçersiz");
   if (kim !== "sistem" && kim !== "teklif.form@arbor.com.tr") { /* satır RLS'i çağıranın oturumuyla; teklif.form iki kovayı zaten okur */
     const r0 = await fetch(`${URL}/rest/v1/satis_yd_akis?id=eq.${yd}&select=id`, { headers: { apikey: SRK, Authorization: req.headers.get("authorization") || "" } });
     if (!r0.ok || !(await r0.json())?.length) throw new Error("Bu projeye yetkiniz yok");
   }
   const ids = ((await db(`rpc/yd_proje_satirlari`, { method: "POST", body: JSON.stringify({ p_yd: yd }) })) || []).map((x: any) => +(x?.yd_proje_satirlari ?? x)).filter((x: number) => x > 0); if (!ids.includes(yd)) ids.push(yd);
-  let izin = false;
+  let izin = bucket === "dokumanlar"; /* YD2-DOK-EK: yalnız DOK listesi */
   if (bucket === "soum-teklif") {
     const T = await db(`soum_teklif?yd_satir_id=in.(${ids.join(",")})&select=id,pdf_yolu,depo_yolu`) || [];
     izin = T.some((t: any) => t.pdf_yolu === yol || t.depo_yolu === yol);
