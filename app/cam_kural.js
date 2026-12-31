@@ -11,16 +11,37 @@
   g.camLamTemper=k=>g.camLamTemperKat(k).length>0;
   /* CAM-KALINLASTIRMA (29.12.2026, Melih «a a»): «Arbor onaylı maksimum sabit pencere ölçüleri» tablosu. Ölçü CAMIN kendi ölçüsüdür (mm), alan m².
      En ince cam katmanı esastır (44.2 = 4 mm, 66.2 = 6 mm). 2,6 m² ve üstünde 5 mm yetmez, her katman en az 6 mm (URUN-KONFIG-KATMAN6 kararı).
+     CAM-KISA-KENAR (31.12.2026, Melih): kısa kenarı 700 mm'nin altında olan camda uzun kenar sınırına bakılmaz, yalnız alan sınırı geçerlidir; kural kanat ve sabit bütün camlar içindir.
      3000 mm ya da 6,9 m² üstünde camların hepsi en az 66 lamine olmalı. Sonuç: null = uygun ya da ad çözülemedi (kat=0), yoksa {t,uz,al,ger}. */
   const SINIR=[[6,[[12,3000,6.9],[9,2700,5.8],[0,2500,5.0]]],[5,[[12,2500,2.6],[9,2300,2.6],[0,2100,2.6]]],[4,[[12,2000,2.6],[9,1800,2.0],[0,1600,1.5]]],[0,[[12,1600,1.4],[9,1600,1.2],[0,1500,1.0]]]];
   g.camKatOku=k=>{ const s=String(k||"").split("|||")[0].split(/,\s*u[gw]\s*=/i)[0].replace(/\([^)]*\)/g," ").replace(/([A-Za-zÇĞİÖŞÜçğıöşü]\s?)(\d{2})\/(\d{2})/g,"$1$2-$3").replace(/^\s*(?:(?:Alt|Karolajlı)\s+)+/i,"").split("/"), K=[], B=[];
     for(let i=0;i<s.length;i++){ const m=/^\s*(\d+)(?:[.,](\d))?/.exec(s[i]); if(!m) return null; if(i%2){ B.push(+m[1]); continue; }
-      const a=m[1]; if(m[2]==null){ K.push({t:+a,lam:false}); continue; } const c=a.length===2?[+a[0],+a[1]]:a.length===3?[+a[0],+a.slice(1)]:a.length===4?[+a.slice(0,2),+a.slice(2)]:null; if(!c) return null; K.push({t:Math.min(c[0],c[1]),lam:true}); }
+      const a=m[1]; if(m[2]==null){ K.push({t:+a,mm:+a,lam:false}); continue; } const c=a.length===2?[+a[0],+a[1]]:a.length===3?[+a[0],+a.slice(1)]:a.length===4?[+a.slice(0,2),+a.slice(2)]:null; if(!c) return null; K.push({t:Math.min(c[0],c[1]),mm:c[0]+c[1],lam:true}); }
     return K.length?{K,bos:B.length?Math.min(...B):16}:null; };
   const sinir=(t,bos)=>SINIR.find(x=>t>=x[0])[1].find(x=>bos>=x[0]), sigar=(t,bos,u,al)=>{ const s=sinir(t,bos); return u<=s[1]+0.5&&(t<6?al<s[2]-1e-9:al<=s[2]+1e-9); };
-  g.camBoyut=(ad,w,h,alan)=>{ const c=g.camKatOku(ad); if(!c||!(w>0&&h>0)) return null; const u=Math.max(w,h), al=alan||w*h/1e6, t=Math.min(...c.K.map(x=>x.t));
+  g.camBoyut=(ad,w,h,alan)=>{ const c=g.camKatOku(ad); if(!c||!(w>0&&h>0)) return null; const kisa=Math.min(w,h)<700, u=kisa?0:Math.max(w,h), al=alan||w*h/1e6, t=Math.min(...c.K.map(x=>x.t));
     if(c.K.every(x=>x.lam&&x.t>=6)||sigar(t,c.bos,u,al)) return null; const s=sinir(t,c.bos), n=[4,5,6].find(x=>x>t&&sigar(x,c.bos,u,al));
-    return {t,uz:s[1],al:s[2],ger:c.bos<12&&sigar(t,12,u,al)?"ara boşluk en az 12 mm":n?"her cam katmanı en az "+n+" mm":"camların hepsi en az 66 lamine (ör. 66.2)"}; };
+    return {t,kisa,uz:s[1],al:s[2],ger:c.bos<12&&sigar(t,12,u,al)?"ara boşluk en az 12 mm":n?"her cam katmanı en az "+n+" mm":"camların hepsi en az 66 lamine (ör. 66.2)"}; };
+  /* KANAT-SINIR (31.12.2026, Melih «1. a»): «Arbor Üretim Standartları» kanat tabloları. Yalnız uyarı; çizim ve fiyat değişmez. Ölçü kanadın dış ölçüsüdür (mm), kg yaklaşık.
+     tip: tek (tek/Fransız tek açılım) · cift (çift açılım) · vasistas · hbsb · pas · giyotin. En ≥ 1,5 × boy olan yana açılır kanatta menteşe grafiğindeki ayrı bölge: ≤ 1300 mm, ≤ 2 × boy, ≤ 30 kg, ≤ 1,0 m².
+     o.min: cam ölçüsü çizimde yazılı ölçüyle eşleşti; yalnız o zaman en küçük ölçü ve geniş-alçak bölge denetlenir (karolaj kanadı bölünmüş gösterebilir).
+     Sonuç: null = uygun, yoksa {seviye:"dt160"|"mammut"|"yok", mesaj}. */
+  const KS={tek:{dt:[356,1600,396,2636,3],mam:[356,1836,396,2836,3.6]},cift:{dt:[356,1436,396,2636,3],mam:[356,1536,396,2836,3.6]},vasistas:[316,2400,316,1200,80],hbsb:[630,3385,730,2860,400],pas:[786,2036,877,2486,200],giyotin:[350,3000,350,1854,59.9]}, KTOL=10;
+  const olcAs=(s,e,b)=>e>s[1]+KTOL||b>s[3]+KTOL, kucuk=(s,e,b)=>e<s[0]-KTOL||b<s[2]-KTOL, kucM=(s)=>"; kanat çok küçük, en az "+s[0]+" × "+s[2]+" mm olmalı.", kgY=x=>String(Math.round(x*10)/10).replace(".",",");
+  g.kanatKg=(ad,en,boy,cw,ch)=>{ const c=g.camKatOku(ad); if(!c||!(en>0&&boy>0)) return null; return Math.round(2.5*c.K.reduce((t,x)=>t+x.mm,0)*(cw||en-130)*(ch||boy-130)/1e6+2.8*2*(en+boy)/1000); };
+  g.kanatSinir=(tip,en,boy,kg,o)=>{ const k=KS[tip]; o=o||{}; if(!k||!(en>0&&boy>0)) return null; en=Math.round(en); boy=Math.round(boy); const al=en*boy/1e6, bas="kanat ≈ "+en+" × "+boy+" mm"+(kg?", ≈ "+kg+" kg":""), sn=(s,x)=>"en "+s[0]+"–"+s[1]+", boy "+s[2]+"–"+s[3]+" mm"+x;
+    if(tip!=="tek"&&tip!=="cift"){ const ad={vasistas:"vasistas (DT 130)",hbsb:"kaldırmalı sürme (HBSB)",pas:"paralel sürme (PAS)",giyotin:"giyotin"}[tip];
+      if(tip==="pas"&&o.seri&&!/^(78s|90s)/i.test(o.seri)) return {seviye:"yok",mesaj:"paralel sürme (PAS) yalnız 78s ve 90s serisinde yapılır; seri "+o.seri+"."};
+      if(o.min&&kucuk(k,en,boy)) return {seviye:"yok",mesaj:bas+kucM(k)};
+      if(olcAs(k,en,boy)||(kg&&kg>k[4])) return {seviye:"yok",mesaj:bas+"; "+ad+" sınırını aşıyor ("+sn(k,", en çok "+kgY(k[4])+" kg")+")."};
+      if(tip==="hbsb"&&kg&&o.araba&&kg>o.araba) return {seviye:"yok",mesaj:bas+"; rapordaki araba takımı "+o.araba+" kg taşır, daha büyüğü seçilmeli."};
+      return null; }
+    if(o.min&&kucuk(k.dt,en,boy)) return {seviye:"yok",mesaj:bas+kucM(k.dt)};
+    if(o.min&&en>1.5*boy+KTOL){ if(en>1300+KTOL||en>2*boy+KTOL||al>1.005||(kg&&kg>30)) return {seviye:"yok",mesaj:bas+"; eni boyuna göre fazla. Eni boyunun 1,5 katını geçen kanatta sınır: en 1300 mm ve boyun 2 katı, 1,0 m², 30 kg."}; }
+    const as=(s,kgS)=>olcAs(s,en,boy)||al>s[4]+0.005||(kg&&kg>kgS);
+    if(!as(k.dt,120)) return null; if(!as(k.dt,140)) return o.mam?null:{seviye:"dt160",mesaj:bas+"; DT 130 menteşe 120 kg taşır, DT 160 menteşe (140 kg) gerekir."};
+    if(!as(k.mam,200)) return o.mam?null:{seviye:"mammut",mesaj:bas+" ("+kgY(Math.round(al*100)/100)+" m²); DT menteşe sınırını aşıyor ("+sn(k.dt,", 3,0 m², 140 kg")+"). Mammut 220 menteşe önerilir."};
+    return {seviye:"yok",mesaj:bas+" ("+kgY(Math.round(al*100)/100)+" m²); Mammut 220 menteşe sınırını da aşıyor ("+sn(k.mam,", 3,6 m², 200 kg")+"). Kanat bölünmeli ya da küçültülmeli."}; };
   /* FR-GUVENLIK-CAMI (#83, 29.12.2026, Melih «a»): yalnız Fransa. camKatGuv: dış ve iç cam için güvenlikli mi (lamine ya da temperli); okunamayan ya da özel cam (yangın, opak, panel) = null, uyarı verilmez.
      camGuvenFr(ad,{rdc,mr,alt,dolasim,alan}): alt = üst katta alttaki sabit cam. Sonuç uyarı cümleleri; ulaşılabilirlik ve korkuluk formda bilinmediği için cümlede şart olarak yazılır. */
   const BELIRSIZ=/fire|yang[ıi]n|pyro|contraflam|\b(?:EI|EW|E)\s*-?\s*\d{2,3}\b|panel|dolgu|emaye|emalit|émail|opak|opaque/i;
