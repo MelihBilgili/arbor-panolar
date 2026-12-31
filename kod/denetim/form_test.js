@@ -33,6 +33,9 @@ try{
   // CAM-FR-PARANTEZ (31.12.2026): Fransızca cam adında kaplama kodu bölünmez (Melike Hanım, N(70 / 37))
   { const a=t.indexOf("function camFr("), cf=new Function(t.slice(a,t.indexOf("function camEn(",a))+";return camFr;")();
     if(cf("44.2 Solar Low-e N(70/37) / 16 Ar-We / 4 Temper, Ug=1,0")!=="44.2 Solar N(70/37) / 16 / 4 Temper FE, Argon, Warmedge, \nUg= 1,0"||cf("44.2 Satine / 16 Ar-We / 4 Temper Low-e").indexOf("44.2 Satine / 16 / 4 Temper FE")!==0) H.push("cam-fr: Fransızca cam adı yanlış"); }
+  // CAM-PENCAD-AD (31.12.2026): formda cam Pencad adıyla görünür, onay anahtarı değişmez
+  { const a=t.indexOf("function pgAd("), g=new Function("S","pgNo",t.slice(a,t.indexOf("\n",t.indexOf("function pgGrup(",a)))+";return pgGrup;")({poz:[{camFr:"44.2 Solar FE",camPdf:"44.2 Solar Low-e"},{camFr:"elle",camElle:1,camPdf:"x"}]},i=>i)({k:"cam",al:p=>p.camFr});
+    if(g[0].ad!=="44.2 Solar Low-e"||g[0].vK!=="v|cam|44.2 Solar FE"||g[1].ad!=="elle") H.push("cam-ad: formda cam Pencad adıyla görünmüyor ya da onay anahtarı değişti"); }
   // CAM-KAL-YUVARLA (31.12.2026): kalınlık tam sayıya yuvarlanıp sınırla karşılaştırılır
   const as=ss.match(/asim:(sMax\(S\)!=null[^,/]*)/), af=as&&new Function("sMax","S","C","return "+as[1]);
   if(!af||af(()=>42,{},{k:42.06})||af(()=>42,{},{k:42.28})||!af(()=>42,{},{k:42.5})||af(()=>42,{},{k:null})) H.push("urun-konfig: cam kalınlığı yuvarlanmadan karşılaştırılıyor");
