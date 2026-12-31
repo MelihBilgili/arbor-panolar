@@ -27,7 +27,10 @@
   table.l td{border-bottom:1px solid #eef1f5;padding:6px 8px;vertical-align:middle;white-space:nowrap}
   table.l td.ad{font-weight:600;color:#16324f} table.l td.bt button{font:inherit;font-size:12px;border:1px solid #cdd8e4;background:#fff;border-radius:6px;padding:3px 9px;cursor:pointer}
   /* PGD-LISTE-DAR (31.12.2026, Melih): sütunlar 1920 px ekrandaki genişliğin %45/15/15/40/60/40/0 eksiği; No son 6 hane, düğmeler sağ tıkta */
-  table.l{table-layout:fixed;width:1194px} table.l td{overflow:hidden;text-overflow:ellipsis} table.l td.sr,table.l th.sr{padding-left:4px;padding-right:4px;white-space:normal} table.l td.sr:nth-child(4){font-size:11.5px}
+  table.l{table-layout:fixed;width:1194px} table.l td.sr,table.l th.sr{padding-left:2px;padding-right:2px} table.l td.sr{font-size:11.5px}
+  /* PGD-SATIR-TEK (31.12.2026, Melih): her satır tek satır yüksekliğinde; sığmayan içerik hücrenin içinde yatay kaydırılır */
+  table.l tbody td{padding-top:3px;padding-bottom:0} .hk{height:22px;line-height:17px;white-space:nowrap;overflow-x:auto;overflow-y:hidden} .hk.surukle{user-select:none;cursor:grabbing}
+  .hk::-webkit-scrollbar{height:4px} .hk::-webkit-scrollbar-thumb{background:#b4c0cc;border-radius:2px} .hk::-webkit-scrollbar-track{background:none}
   #liste tr[data-id]{cursor:context-menu;-webkit-touch-callout:none} #liste tr[data-id]:hover td,#liste tr.mac td{background:#f3f7fb} #liste tr:focus-visible{outline:2px solid #7aa7d6;outline-offset:-2px}
   #pgmenu{position:fixed;z-index:1900;background:#fff;border:1px solid #cdd8e4;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:4px;min-width:190px}
   #pgmenu button{display:block;width:100%;text-align:left;font:inherit;font-size:13px;border:0;background:none;border-radius:6px;padding:7px 10px;cursor:pointer;color:#16324f} #pgmenu button:hover:not(:disabled),#pgmenu button:focus{background:#eef4fb;outline:0} #pgmenu button:disabled{opacity:.45;cursor:default}
@@ -259,9 +262,12 @@ function ciz(){
     const u=p.eksik&&p.eksik.ust; const kay=p.soum_teklif_id?("Teklif #"+p.soum_teklif_id):(u&&u.kaynak?u.kaynak:"");
     const hz=p.hazirlama_hata?'<span class="kir">'+esc(p.hazirlama_hata)+'</span>':(u?'<b>'+u.urun+'</b> ürün · '+u.poz+' poz':'<span class="gri">Bekliyor</span>');
     const no=ydNo(p);
-    return '<tr data-id="'+p.id+'" tabindex="0"><td title="'+esc(p.blok+" "+no)+'">'+esc(no.slice(-6))+'</td><td class="ad" title="'+esc(p.proje)+'">'+esc(p.proje)+'</td><td title="'+esc(p.musteri)+'">'+esc(p.musteri)+'</td><td class="sr" title="'+esc(p.yd_durum)+'">'+esc(p.yd_durum)+'</td><td class="sr" title="'+esc(kay)+'">'+esc(kay)+'</td><td class="sr">'+hz+'</td><td><span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span>'+(NOTD[p.id]==="okunmadi"?'<div class="kir" title="Arbor İçin Notlar / aykırılık notları okunmadı">📌 Notlar okunmadı</div>':'')+'</td></tr>';
+    return '<tr data-id="'+p.id+'" tabindex="0"><td title="'+esc(p.blok+" "+no)+'">'+hk(esc(no.slice(-6)))+'</td><td class="ad" title="'+esc(p.proje)+'">'+hk(esc(p.proje))+'</td><td title="'+esc(p.musteri)+'">'+hk(esc(p.musteri))+'</td><td class="sr" title="'+esc(p.yd_durum)+'">'+hk(esc(p.yd_durum))+'</td><td class="sr" title="'+esc(kay)+'">'+hk(esc(kay))+'</td><td class="sr">'+hk(hz)+'</td><td>'+hk((NOTD[p.id]==="okunmadi"?'<span title="Arbor İçin Notlar / aykırılık notları okunmadı">📌 </span>':'')+'<span class="dur d'+DURUMLAR.indexOf(p.durum)+'">'+esc(p.durum)+'</span>'+(NOTD[p.id]==="okunmadi"?' <span class="kir">Notlar okunmadı</span>':''))+'</td></tr>';
   }).join("")||'<tr><td colspan="7">Kayıt yok.</td></tr>';
 }
+function hk(h){ return '<div class="hk">'+h+'</div>'; } /* PGD-SATIR-TEK */
+{ let k=null,x0=0,s0=0; $("liste").addEventListener("mousedown",e=>{ const h=e.target.closest(".hk"); if(e.button||!h||h.scrollWidth<=h.clientWidth) return; k=h; x0=e.clientX; s0=h.scrollLeft; if(e.offsetY<18||e.target!==h) e.preventDefault(); else k=null; }); /* fareyle sürükleme; alttaki ince çubuk kendi çalışır */
+  document.addEventListener("mousemove",e=>{ if(!k) return; k.classList.add("surukle"); k.scrollLeft=s0-(e.clientX-x0); }); document.addEventListener("mouseup",()=>{ if(k) k.classList.remove("surukle"); k=null; }); }
 function ydNo(p){ return window.ARB_YDNO?ARB_YDNO.ad(p.yd_satir_id):"#"+p.yd_satir_id; }
 { let n=0; const t=setInterval(()=>{ if(++n>120) return clearInterval(t); if(L&&L.length&&!ydNo(L[0]).startsWith("#")){ clearInterval(t); ciz(); } },500); } /* proje no'lar ortak betikten sonradan gelir */
 /* PGD-LISTE-DAR: satır menüsü — sağ tık, dokunmatikte basılı tutma, klavyede menü tuşu */
