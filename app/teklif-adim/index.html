@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teklif Hazırlık — adım adım</title>
+<!-- TEKLIF-ADIM (01.01.2027, Melih): dört adımlı teklif formu; Teklif Hazırlık (soum) ile aynı veritabanı. Bir kullanıcı denedikten sonra eski form kapatılıp bu form zorunlu olacak.
+     1-2 uygulamada; 3 = çizime hazır liste + Pencad karşılaştırması; 4 = mevcut form (../soum/) çerçevede. Kapılar sunucuda hesaplanır (tk_akis_oku). -->
+<style>
+:root{--lac:#16324f;--yes:#2e7d54;--cz:#d9e1e9;--zem:#f3f6f9;--gri:#5a6b7d;--sar:#fff8e1;--tur:#9a5a00;--kir:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--zem);color:#1c2430;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+header{background:var(--lac);color:#fff;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+header h1{font-size:17px;margin:0;font-weight:600}
+header select{font:inherit;max-width:min(560px,92vw);padding:6px 8px;border-radius:7px;border:0}
+header .kisi{margin-left:auto;font-size:12.5px;opacity:.85}
+#adimlar{display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-bottom:1px solid var(--cz);position:sticky;top:0;z-index:20}
+#adimlar button{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 14px;border-right:1px solid var(--cz);border-bottom:3px solid transparent;font-size:14px}
+#adimlar button b{display:block}
+#adimlar button small{color:var(--gri);font-size:12px}
+#adimlar button.sec{border-bottom-color:var(--lac);background:#eef3f8}
+#adimlar button.tam b::after{content:" ✓";color:var(--yes)}
+#adimlar button.kilit{color:#8b98a5;cursor:not-allowed}
+#adimlar button:focus-visible,.d:focus-visible{outline:2px solid #2b6cb0;outline-offset:-2px}
+main{padding:14px 16px 90px;max-width:1500px;margin:auto}
+section{background:#fff;border:1px solid var(--cz);border-radius:10px;margin:0 0 14px;padding:12px 14px}
+section h2{font-size:15px;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+section h2 .say{font-weight:400;color:var(--gri);font-size:12.5px}
+section h2 .sag{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+.kay{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{text-align:left;background:#eef3f8;font-weight:600;padding:6px 8px;border-bottom:1px solid var(--cz);white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid #edf1f5;vertical-align:top}
+tr.bek>td{background:var(--sar)}
+.kay0{color:var(--gri);font-size:12px;max-width:430px}
+.kay0 q{display:block;quotes:"«" "»"}
+.d{font:inherit;font-size:13px;border:1px solid #c2cedb;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.d:hover{background:#f0f4f8}.d:disabled{opacity:.5;cursor:not-allowed}
+.d.ana{background:var(--yes);border-color:var(--yes);color:#fff;font-weight:600}
+.d.lac{background:var(--lac);border-color:var(--lac);color:#fff}
+.kr{display:flex;gap:5px;flex-wrap:wrap}
+.ok{color:var(--yes);font-size:12.5px}.uy{color:var(--tur);font-size:12.5px;display:block;margin-top:3px}
+#alt{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--cz);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:30}
+#alt .bilgi{color:var(--gri);font-size:13px}
+#dur{font-size:13px;padding:7px 16px;display:none}#dur.var{display:block;background:#e8f1fb}#dur.hata{display:block;background:#fde8e6;color:var(--kir)}
+#sy td{padding:0;border:1px solid #e3e9ef}#sy th{position:static;padding:4px 6px}
+#sy input{font:inherit;font-size:12.5px;border:0;padding:5px 6px;width:100%;min-width:52px;background:transparent}
+#sy td.deg{background:#ffe9b8}#sy .no{padding:5px 6px;color:var(--gri);text-align:right}
+#sy .suz input{background:#f7fafc;border:1px solid var(--cz);border-radius:4px}
+dialog{border:0;border-radius:12px;padding:18px;width:min(560px,94vw);box-shadow:0 12px 50px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(15,30,48,.5)}
+dialog h3{margin:0 0 10px;font-size:16px}dialog label{display:block;margin:8px 0 3px;font-size:12.5px;color:var(--gri)}
+dialog input,dialog select,dialog textarea{width:100%;font:inherit;padding:8px;border:1px solid #c2cedb;border-radius:7px}
+dialog .alt2{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}dialog .hat{color:var(--kir);font-size:13px;min-height:18px;margin-top:6px}
+iframe{width:100%;height:calc(100vh - 210px);min-height:520px;border:1px solid var(--cz);border-radius:10px;background:#fff}
+.bos{color:var(--gri);padding:26px 6px}
+@media(max-width:760px){#adimlar{grid-template-columns:repeat(2,1fr)}main{padding:10px 8px 120px}section{padding:10px}header .kisi{margin-left:0}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header><h1>Teklif Hazırlık — adım adım</h1><select id="prj" aria-label="Proje"><option value="">Projeyi seçiniz</option></select><span class="kisi" id="kisi"></span></header>
+<nav id="adimlar"></nav><div id="dur" role="status"></div>
+<main id="ic"><p class="bos">Yükleniyor…</p></main>
+<div id="alt" hidden></div>
+<dialog id="dlg"></dialog>
+<script>
+window.ARB_FORM_YOL="teklif-adim/";
+const ARB_URL="https://zehysygpqxqmrzangvuc.supabase.co", ARB_KEY="sb_publishable_ZCcDv4S7qH1hc9tuiv4__A_YVxmIpWc", ROL="teklif.form@arbor.com.tr", MB_EM="int@arbor.com.tr";
+const ARB_NOSTORE=(u,o)=>fetch(u,Object.assign({},o||{},{cache:"no-store"}));
+/* oturum Teklif Hazırlık ile ortak (arbform_soum): 4. adımdaki çerçeve yeniden giriş istemez */
+const ARB_GATE_SB=supabase.createClient(ARB_URL,ARB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"arbform_soum"},global:{fetch:ARB_NOSTORE}});
+const ARB_MB_SB=supabase.createClient(ARB_URL,ARB_KEY,{global:{fetch:ARB_NOSTORE}});
+var ARB_ACTIVE=ARB_GATE_SB, ARB_EMAIL="";
+const kOku=y=>{ try{ return JSON.parse(localStorage.getItem("arb_kisi_"+y)||"null"); }catch(e){ return null; } }, kYaz=(y,k)=>{ try{ localStorage.setItem("arb_kisi_"+y,JSON.stringify(k)); }catch(e){} };
+window.ARB_KISI_AL=em=>{ const k=kOku(ARB_FORM_YOL); return k&&(!em||k.rol===em)?k:null; };
+const $=i=>document.getElementById(i), esc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let KISI="", MB=false, YD=null, V=null, ADIM=1, SY=null, SYD=new Set(), SUZ={}, FARK=null, MESGUL=false, AYKDENE="";
+
+async function giris(kod){ kod=String(kod||"").replace(/\D/g,""); if(kod.length!==6) return "Kod 6 haneli olmalıdır.";
+  try{ const r=await fetch(ARB_URL+"/functions/v1/form-giris",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",apikey:ARB_KEY},body:JSON.stringify({form:ARB_FORM_YOL,kod})}), j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok||!j.token_hash) return j.hata||"Kod hatalı."; const v=await ARB_GATE_SB.auth.verifyOtp({token_hash:j.token_hash,type:"magiclink"}); if(v.error) return "Giriş açılamadı: "+v.error.message;
+    const k={kod:j.kisi,ad:j.ad,rol:j.rol}; kYaz(ARB_FORM_YOL,k); kYaz("soum/",k); return ""; }catch(e){ return "Bağlantı hatası."; } }
+function girisUI(){ $("ic").innerHTML='<section style="max-width:360px;margin:40px auto"><h2>Giriş</h2><p class="kay0">Kişisel giriş kodunuzu giriniz.</p><p><input id="gk" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 haneli giriş kodu" style="width:100%;font:inherit;padding:9px;border:1px solid #c2cedb;border-radius:7px"></p><button class="d ana" id="gg">Giriş</button><p id="gm" class="uy"></p></section>';
+  const go=async()=>{ $("gm").textContent="Giriş yapılıyor…"; const h=await giris($("gk").value); if(h) $("gm").textContent=h; else location.reload(); }; $("gg").onclick=go; $("gk").onkeydown=e=>{ if(e.key==="Enter") go(); }; $("gk").focus(); }
+const emAl=async c=>{ const s=await c.auth.getSession(); return String((s.data&&s.data.session&&s.data.session.user&&s.data.session.user.email)||"").toLowerCase(); };
+async function basla(){
+  let em=await emAl(ARB_GATE_SB);
+  if(em===ROL){ const k=ARB_KISI_AL(em)||kOku("soum/"); let izin=false;
+    if(k&&k.kod){ const q=await ARB_GATE_SB.from("form_erisim").select("kisiler,herkes,haric").eq("yol",ARB_FORM_YOL).maybeSingle(), f=q.data; izin=!!f&&!(f.haric||[]).includes(k.kod)&&(f.herkes||(f.kisiler||[]).includes(k.kod)); }
+    if(izin){ kYaz(ARB_FORM_YOL,k); kYaz("soum/",k); KISI=k.ad||k.kod; } else em=""; }
+  else em="";
+  if(!em&&await emAl(ARB_MB_SB)===MB_EM){ ARB_ACTIVE=ARB_MB_SB; em=MB_EM; MB=true; KISI="MB"; }
+  if(!em){ girisUI(); return; }
+  ARB_EMAIL=em; $("kisi").textContent=MB?"Melih Bilgili":KISI; await listeYukle();
+  const u=new URL(location.href), id=u.searchParams.get("yd"); if(id){ $("prj").value=id; await ac(+id,+u.searchParams.get("adim")||0); } else ciz(); }
+
+const durum=(t,h)=>{ const d=$("dur"); d.textContent=t||""; d.className=t?(h?"hata":"var"):""; };
+async function rpc(ad,p){ const r=await ARB_ACTIVE.rpc(ad,p||{}); if(r.error) throw new Error(r.error.message||String(r.error)); return r.data; }
+async function is(t,f){ if(MESGUL) return false; MESGUL=true; durum(t); document.querySelectorAll("main .d,#alt .d").forEach(b=>b.disabled=true);
+  try{ await f(); durum(""); return true; }catch(e){ console.warn(e); durum(e.message||String(e),true); return false; }finally{ MESGUL=false; ciz(); } }
+async function listeYukle(){ const L=await rpc("tk_akis_liste")||[]; $("prj").innerHTML='<option value="">Projeyi seçiniz</option>'+L.map(x=>'<option value="'+x.id+'"'+(x.mevcut_form||!x.hazir?" disabled":"")+'>'+esc((x.proje_no||"#"+x.id)+" · "+x.proje+" · "+(x.musteri||""))+(x.mevcut_form?" — eski formda başlamış":!x.hazir?" — dosyaları okunuyor":x.a2?" — 2. adım tamam":x.a1?" — 1. adım tamam":"")+'</option>').join(""); if(YD) $("prj").value=YD; }
+async function oku(){ V=await rpc("tk_akis_oku",{p_yd:YD}); if(!SYD.size) SY=(V.satirlar||[]).map(r=>Object.assign({},r)); }
+const kilit=n=>{ const a=V&&V.akis; if(!a) return "Önce projeyi seçiniz."; if(n>=2&&!a.a1) return "Önce 1. adımı tamamlayınız."; if(n>=3&&!a.a2) return "Önce 2. adımı tamamlayınız."; if(n>=4&&!a.a3) return "Önce 3. adımı tamamlayınız."; return ""; };
+const taslakVar=()=>SYD.size&&!confirm("Sayım'da kaydedilmemiş değişiklik var. Kaydetmeden devam edilsin mi?");
+async function ac(id,adim){ YD=id; V=null; SY=null; SYD=new Set(); SUZ={}; FARK=null; AYKDENE=""; $("ic").innerHTML='<p class="bos">Proje açılıyor…</p>'; $("alt").hidden=true;
+  const u=new URL(location.href); u.searchParams.set("yd",id); u.searchParams.delete("adim"); history.replaceState(null,"",u);
+  await is("Proje açılıyor…",async()=>{ await oku(); let n=adim||(V.akis.a3?4:V.akis.a2?3:V.akis.a1?2:1); while(n>1&&kilit(n)) n--; ADIM=n; if(ADIM===2) await adim2Hazirla(); }); }
+async function git(n){ const k=kilit(n); if(k){ durum(k,true); return; } if(ADIM===1&&n!==1){ if(taslakVar()) return; if(SYD.size){ SYD=new Set(); SY=null; } } ADIM=n; await is("Yükleniyor…",async()=>{ await oku(); if(n===2) await adim2Hazirla(); }); }
+async function adim2Hazirla(){ if(V.akis.eskidi){ durum("Arbor'un sunacağı ürünler hesaplanıyor…"); await rpc("tk_sunum_hesapla",{p_yd:YD}); await oku(); } }
+async function yenile(){ await oku(); if(ADIM===2&&!kilit(2)) await adim2Hazirla(); while(ADIM>1&&kilit(ADIM)) ADIM--; }
+
+/* ---- çizim ---- */
+const AD=["Proje gereklilikleri","Arbor'un sunacağı","Pencad çizimi","Teklif"], AC=["müşteri ne istiyor","ürün, değer, şart, uyarı","çizim ve karşılaştırma","fiyat ve müşteri dosyası"];
+function ciz(){ const a=V&&V.akis, T=a?[a.a1,a.a2,a.a3,false]:[];
+  $("adimlar").innerHTML=AD.map((t,i)=>{ const n=i+1,k=V?kilit(n):""; return '<button data-ad="'+n+'" class="'+(n===ADIM&&V?"sec ":"")+(T[i]?"tam ":"")+(k||!V?"kilit":"")+'" title="'+esc(k)+'"><b>'+n+". "+esc(t)+'</b><small>'+esc(a&&!T[i]&&n<3&&!k?((n===1?a.b1:a.b2)+" karar bekliyor"):AC[i])+'</small></button>'; }).join("");
+  if(!V){ $("alt").hidden=true; if(!YD) $("ic").innerHTML='<p class="bos">Üstteki listeden projeyi seçiniz. Eski formda başlamış projeler orada tamamlanır.</p>'; return; }
+  const kx=scrollX, ky=scrollY; [0,ciz1,ciz2,ciz3,ciz4][ADIM](); scrollTo(kx,ky); }
+const kaynak=v=>'<div class="kay0">'+esc([v.dosya,v.sayfa?"s. "+v.sayfa:""].filter(Boolean).join(" · "))+(v.kural?"<br>"+esc(String(v.kural).slice(0,220)):"")+(v.alinti?"<q>"+esc(String(v.alinti).slice(0,420))+"</q>":"")+"</div>";
+const belirsiz=t=>/^\s*(-|belirtilmemiş|belirtilmedi.*)?\s*$/i.test(String(t||""));
+const karar=(d,kim)=>({onaylandi:"Onaylandı",duzeltildi:"Düzeltildi",kapsam_disi:"Teklifimizi ilgilendirmiyor",varsayim:"Varsayımla devam",cikarildi:"Çıkarıldı",oto:"Kuraldan"}[d]||d)+(kim?" · "+kim:"");
+function degerTablo(n,baslik){ const L=V.deger.filter(v=>v.adim===n), B=L.filter(v=>v.durum==="bekliyor"), TP=B.filter(v=>V.toplu[v.id]===1||V.toplu[v.id]===2);
+  return '<section><h2>'+baslik+' <span class="say">'+(B.length?B.length+" karar bekliyor":"tamam")+'</span><span class="sag">'+(TP.length?'<button class="d" data-is="toplu" data-ids="'+TP.map(v=>v.id)+'">Belgede veya kuralda açıkça yazan '+TP.length+' değeri onayla</button>':"")+'</span></h2><div class="kay"><table><tr><th>Özellik</th><th>Değer</th><th>Kaynak</th><th>Karar</th></tr>'
+   +L.map(v=>'<tr class="'+(v.durum==="bekliyor"?"bek":"")+'"><td>'+esc(v.etiket||v.alan)+'</td><td><b>'+esc(v.deger||"—")+'</b></td><td>'+kaynak(v)+'</td><td><div class="kr">'+(v.durum==="bekliyor"?'<button class="d ana" data-is="onay" data-id="'+v.id+'">'+(belirsiz(v.deger)?"Varsayımla devam":"Onayla")+'</button>':'<span class="ok">'+esc(karar(v.durum,v.onay_kim))+'</span>')+'<button class="d" data-is="duz" data-id="'+v.id+'">Düzelt</button></div></td></tr>').join("")+'</table></div></section>'; }
+
+/* 1. adım */
+const SK=[["poz","Poz"],["cephe","Cephe"],["bina","Bina"],["kat","Kat"],["oda","Oda"],["tip","Tip"],["acilim","Açılım"],["adet","Adet"],["L","L (mm)"],["H","H (mm)"],["mcam","Müşterinin camı"],["db","dB"],["uw","Uw"],["ug","Ug"],["sfw","Sfw"],["tlw","Tlw"],["boya","Boya"],["kar","Karolaj"],["menfez","Menfez"],["pmr","PMR"],["pnot","Not"]];
+const suzulu=()=>SY.map((r,i)=>i).filter(i=>SK.every(([k])=>!SUZ[k]||String(SY[i][k]||"").toLocaleLowerCase("tr").includes(SUZ[k].toLocaleLowerCase("tr"))));
+function syGovde(){ const Z=V.satirlar||[]; return suzulu().map(i=>'<tr data-i="'+i+'"><td class="no">'+(i+1)+'</td>'+SK.map(([k])=>'<td class="'+(String(SY[i][k]||"")!==String((Z[i]||{})[k]||"")||!Z[i]?"deg":"")+'"><input data-k="'+k+'" aria-label="'+esc(k)+'" value="'+esc(SY[i][k])+'" style="width:'+Math.min(34,Math.max(6,String(SY[i][k]||"").length+1))+'ch"></td>').join("")+'<td><button class="d" data-is="sysil" data-i="'+i+'" title="Satırı sil">×</button></td></tr>').join(""); }
+/* CIFT-OKUMA (01.01.2027, Melih: «çok yavaş da olsa hatasız olması önemli»): dosyalar birbirini görmeden iki kez okunur; çözülemeyen fark ve kontrol bulgusu kullanıcıya gelir, karar verilmeden adım tamamlanmaz */
+const FAD={poz:"Poz",adet:"Adet",olcu:"Ölçü",db:"dB",mcam:"Müşterinin camı",bina:"Bina",kat:"Kat",cephe:"Cephe",oda:"Oda",acilim:"Açılım",seri:"Seri",boya:"Boya",menfez:"Menfez",pmr:"PMR",pj:"Panjur",pjmotor:"Panjur motoru",kar:"Karolaj",kk:"Kanat kısıtlayıcı",uw:"Uw",ug:"Ug",sfw:"Sfw",tlw:"Tlw",sg:"Sfg",tl:"Tlg"};
+const fAd=a=>{ const [x,k]=String(a).split("."); if(k) return x==="olgu"?"Dosya bulgusu: "+k.replace(/_/g," "):(FAD[k]||k); const v=V.deger.find(z=>z.alan===a); return (v&&v.etiket)||(a==="sayim"?"Sayım":a==="dosya"?"Dosya":a==="atif"?"Atıf yapılan belge":a); };
+function ciftBolum(){ const c=V.cift||{}, F=c.farklar||[], K=c.kontrol||[], bk=F.filter(f=>!f.kullanici).length+K.filter(k=>!k.neden).length, sur=c.durum==="bekliyor"||c.durum==="fark_var";
+  return '<section><h2>Okuma kontrolü <span class="say">'+(bk?bk+" karar bekliyor":sur?"sürüyor":"tamam")+'</span></h2>'
+   +(sur?'<p class="uy">'+(c.acil?"İkinci bağımsız okuma henüz bitmedi. Teslim tarihi yakın olduğu için adım tamamlanabilir; adet, ölçü ve dB değerlerini müşteri dosyasından kendiniz kontrol ediniz.":"Dosyalar ikinci kez, ilk sonuca bakılmadan okunuyor. Bu okuma bitmeden 1. adım tamamlanamaz; şimdiden inceleyip onaylayabilirsiniz.")+'</p>':c.durum==="yapilamadi"?'<p class="uy">İkinci okuma yapılamadı: '+esc(c.neden)+'. Adet, ölçü ve dB değerlerini dosyadan kontrol ediniz.</p>':'<p class="ok">Dosyalar iki kez ayrı ayrı okundu: '+c.fark+" fark bulundu, "+c.duzeltilen+" değer düzeltildi, "+F.length+' fark size bırakıldı.</p>')
+   +(F.length?'<div class="kay"><table><tr><th>İki okumanın farkı</th><th>Formdaki</th><th>İkinci okuma</th><th>Kaynak</th><th>Karar</th></tr>'+F.map(f=>'<tr class="'+(f.kullanici?"":"bek")+'"><td>'+esc(fAd(f.alan))+'<div class="kay0">'+esc(f.poz)+'</div></td><td>'+esc(f.birinci)+'</td><td>'+esc(f.ikinci)+'</td><td>'+kaynak({dosya:f.dosya,sayfa:f.sayfa,alinti:f.okunan})+(f.aciklama?'<div class="kay0">'+esc(f.aciklama)+'</div>':"")+'</td><td>'+(f.kullanici?'<span class="ok">'+(f.kullanici==="duzelttim"?"Düzeltildi":"Formdaki doğru")+" · "+esc(f.kim)+'</span>':'<div class="kr"><button class="d" data-is="cdog" data-id="'+f.id+'">Formdaki doğru</button><button class="d" data-is="cduz" data-id="'+f.id+'" title="Önce aşağıda değeri düzeltiniz">Düzelttim</button></div>')+'</td></tr>').join("")+'</table></div>':"")
+   +(K.length?'<div class="kay"><table><tr><th>Kontrol bulgusu</th><th>Yer</th><th>Karar</th></tr>'+K.map(k=>'<tr class="'+(k.neden?"":"bek")+'"><td>'+esc(k.sorun)+'</td><td>'+esc(k.poz||fAd(k.alan))+'</td><td>'+(k.neden?'<span class="ok">Doğru: '+esc(k.neden)+" · "+esc(k.kim)+'</span>':'<button class="d" data-is="kbak" data-k="'+k.anahtar+'">Baktım, doğru</button>')+'</td></tr>').join("")+'</table></div><p class="kay0" style="max-width:none">Değeri düzelttiğinizde bulgu kendiliğinden kalkar.</p>':"")+'</section>'; }
+function ciz1(){ const g=V.gereksinim, gb=g.filter(x=>x.durum==="bekliyor").length, s=V.sayim, ad=SY.filter(r=>!r.opsiyon).reduce((t,r)=>t+(+r.adet||0),0);
+  $("ic").innerHTML=(V.denetim&&V.denetim.surer?'<section>Bu projede '+V.denetim.surer+' değer hâlâ denetleniyor; birkaç dakika sonra yenileyiniz.</section>':"")+ciftBolum()+degerTablo(1,"Proje bilgileri ve istenen değerler")
+   +'<section><h2>Müşterinin diğer istekleri <span class="say">'+(gb?gb+" karar bekliyor":g.length?"tamam":"kayıt yok")+'</span></h2>'+(g.length?'<div class="kay"><table><tr><th>Konu</th><th>İstek</th><th>Kaynak</th><th>Karar</th></tr>'+g.map(x=>'<tr class="'+(x.durum==="bekliyor"?"bek":"")+'"><td>'+esc(x.konu)+'</td><td>'+esc(x.istek)+(x.ilk?'<div class="kay0">Önceki: '+esc(x.ilk)+'</div>':"")+'</td><td>'+kaynak(x)+'</td><td><div class="kr">'+(x.durum==="bekliyor"?'<button class="d ana" data-is="gonay" data-id="'+x.id+'">Onayla</button><button class="d" data-is="gduz" data-id="'+x.id+'">Düzelt</button><button class="d" data-is="gvar" data-id="'+x.id+'" title="Kesin bilgi yok; bu hâliyle varsayılıp devam edilir">Varsayımla devam</button><button class="d" data-is="gdis" data-id="'+x.id+'">İlgilendirmiyor</button>':'<span class="ok">'+esc(karar(x.durum,x.kim))+'</span><button class="d" data-is="ggeri" data-id="'+x.id+'">Geri al</button>')+'</div></td></tr>').join("")+'</table></div>':"")+'</section>'
+   +'<section><h2>Sayım <span class="say">'+SY.length+" satır · "+ad+' adet</span><span class="sag"><button class="d" data-is="syuyg">Süzülen satırlara uygula</button><button class="d" data-is="syekle">Satır ekle</button>'+(SYD.size?'<button class="d" data-is="syvaz">Vazgeç</button><button class="d ana" data-is="sykay">Sayım düzeltmesini kaydet</button>':"")+'</span></h2>'+(s?kaynak(s):"")
+   +'<div class="kay" style="max-height:62vh;overflow:auto"><table id="sy"><thead><tr><th></th>'+SK.map(([k,t])=>'<th>'+t+'</th>').join("")+'<th></th></tr><tr class="suz"><td class="no">Süz</td>'+SK.map(([k])=>'<td><input data-suz="'+k+'" value="'+esc(SUZ[k])+'" aria-label="Süz"></td>').join("")+'<td></td></tr></thead><tbody id="syb">'+syGovde()+'</tbody></table></div></section>';
+  const a=V.akis, cb=V.cift&&!V.cift.acil&&(V.cift.durum==="bekliyor"||V.cift.durum==="fark_var"); alt(a.a1?'1. adım tamamlandı ('+esc(a.a1_kim)+').':a.b1?a.b1+" satır karar bekliyor. Bilgi eksikse «Varsayımla devam» yeterlidir.":SYD.size?"Sayım düzeltmesini kaydediniz.":cb?"İkinci okuma bitince tamamlanabilir.":"Bütün satırlar kararlaştırıldı.",a.a1?'<button class="d lac" data-git="2">2. adıma geç</button>':'<button class="d ana" data-is="bitir1"'+(a.b1||SYD.size||cb?" disabled":"")+'>1. adımı tamamla</button>'); }
+const alt=(t,b)=>{ $("alt").hidden=false; $("alt").innerHTML=(b||"")+'<span class="bilgi">'+t+"</span>"; };
+
+/* 2. adım */
+function ciz2(){ const S=V.sunum, U=S.filter(x=>x.tur==="urun"), A=S.filter(x=>x.tur==="aykiri"), K=S.filter(x=>x.tur==="sart"), ub=U.filter(x=>x.durum==="bekliyor"), te=ub.filter(x=>!x.uyari.length&&x.sunulan.seri&&x.sunulan.cam), a=V.akis, bek=x=>x.durum==="bekliyor";
+  const dg=(x,cik)=>'<div class="kr">'+(bek(x)?'<button class="d ana" data-is="sonay" data-id="'+x.id+'">Onayla</button>':'<span class="ok">'+esc(karar(x.durum,x.kim))+'</span>')+(x.durum==="cikarildi"?"":'<button class="d" data-is="sduz" data-id="'+x.id+'">Düzelt</button>')+(cik&&x.durum!=="cikarildi"?'<button class="d" data-is="scik" data-id="'+x.id+'">Çıkar</button>':"")+(!bek(x)&&x.durum!=="oto"?'<button class="d" data-is="sgeri" data-id="'+x.id+'">Geri al</button>':"")+'</div>';
+  U.sort((p,q)=>bek(q)-bek(p)||q.uyari.length-p.uyari.length||p.id-q.id);
+  $("ic").innerHTML='<section><h2>Ürünler <span class="say">'+(ub.length?ub.length+" grup karar bekliyor":"tamam")+' · aynı seri, cam şartı ve ağaçtaki pozlar tek satırdır</span><span class="sag">'+(te.length?'<button class="d" data-is="stoplu" data-ids="'+te.map(x=>x.id)+'">Uyarısız '+te.length+' grubu onayla</button>':"")+'</span></h2><div class="kay"><table><tr><th>Pozlar</th><th>Müşterinin isteği</th><th>Arbor\'un sunacağı</th><th>Karar</th></tr>'
+   +U.map(x=>{ const g=x.girdi,s=x.sunulan||{}; return '<tr class="'+(bek(x)?"bek":"")+'"><td>'+esc((g.pozlar||[]).join(", "))+'<div class="kay0">'+esc([g.adet+" adet",g.m2?String(g.m2).replace(".",",")+" m²":"",g.kat].filter(Boolean).join(" · "))+'</div></td><td>'+esc(g.mcam||"Cam belirtilmemiş")+'<div class="kay0">'+esc([g.acilim,g.db?g.db+" dB":"",g.uw?"Uw "+g.uw:"",g.ug?"Ug "+g.ug:"",g.sfw?"Sfw "+g.sfw:"",g.tlw?"Tlw "+g.tlw:""].filter(Boolean).join(" · "))+'</div></td><td><b>'+esc([s.seri||"Seri?",s.agac].filter(Boolean).join(" · "))+'</b><br>'+esc(s.cam||"Cam seçilmedi")+(s.db||s.ug?'<div class="kay0">'+esc([s.db?"pencere "+String(s.db).replace(".",",")+" dB":"",s.ug?"Ug "+String(s.ug).replace(".",","):""].filter(Boolean).join(" · "))+'</div>':"")+x.uyari.map(u=>'<span class="uy">⚠ '+esc(u)+'</span>').join("")+'</td><td>'+dg(x)+'</td></tr>'; }).join("")+'</table></div></section>'
+   +degerTablo(2,"Genel seçimler")
+   +'<section><h2>Şartlar</h2><div class="kay"><table>'+K.map(x=>'<tr class="'+(bek(x)?"bek":"")+'"><td style="width:170px">'+esc(x.girdi.baslik)+'</td><td>'+esc((x.sunulan||{}).metin)+'</td><td>'+dg(x)+'</td></tr>').join("")+'</table></div></section>'
+   +'<section><h2>Uyarılar: müşterinin istediğinden farklı sunduklarımız <span class="say">'+(a.ayk_at?(A.filter(bek).length?A.filter(bek).length+" karar bekliyor":A.length?"tamam":"fark bulunmadı"):"henüz karşılaştırılmadı")+'</span><span class="sag"><button class="d" data-is="ayk">Uyarıları yenile</button></span></h2>'+(a.ayk_at&&a.ayk_eski?'<span class="uy">Ürün ya da şart değişti; uyarılar yenilenmeli.</span>':"")+(A.length?'<div class="kay"><table>'+A.map(x=>'<tr class="'+(bek(x)?"bek":"")+'"><td>'+esc(x.girdi.baslik)+'<div class="kay0">'+esc((x.girdi.pozlar||[]).join(", ")||"Bütün pozlar")+'</div></td><td'+(x.durum==="cikarildi"?' style="text-decoration:line-through"':"")+'>'+esc((x.sunulan||{}).metin)+(x.girdi.madde&&x.girdi.madde.alinti?'<div class="kay0"><q>'+esc(x.girdi.madde.alinti)+'</q></div>':"")+(x.girdi.madde&&x.girdi.madde.kontrol?'<span class="uy">⚠ '+esc(x.girdi.madde.kontrol)+'</span>':"")+'</td><td>'+dg(x,true)+'</td></tr>').join("")+'</table></div>':"")+'</section>';
+  const kal=a.b2, hz=!kal&&!a.ayk_eski;
+  alt(a.a2?"2. adım tamamlandı ("+esc(a.a2_kim)+").":kal?kal+" satır karar bekliyor.":a.ayk_eski?"Son iş: uyarılar son değerlerle karşılaştırılacak.":"Bütün satırlar kararlaştırıldı.",a.a2?'<button class="d lac" data-git="3">3. adıma geç</button>':'<button class="d ana" data-is="bitir2"'+(hz?"":" disabled")+'>2. adımı tamamla</button>');
+  /* ürün, şart ve seçimler bitince karşılaştırma bir kez kendiliğinden çalışır */
+  if(!MESGUL&&!kal&&a.ayk_eski&&AYKDENE!==a.iz){ AYKDENE=a.iz; setTimeout(()=>{ if(ADIM===2) aykirilik(); },50); } }
+function teklifJson(){ const U=V.sunum.filter(x=>x.tur==="urun"), B={}; V.deger.forEach(v=>{ if(!belirsiz(v.deger)) B[v.etiket||v.alan]=v.deger; }); const Z=V.satirlar||[];
+  return {teklif_bilgileri:B,sartlar:V.sunum.filter(x=>x.tur==="sart").map(x=>x.girdi.baslik+": "+((x.sunulan||{}).metin||"")),musteriye_notlar:"",poz_gruplari:U.map(x=>({pozlar:x.girdi.pozlar,seri:x.sunulan.seri,agac:x.sunulan.agac,cam:x.sunulan.cam,ug:x.sunulan.ug,rw_ctr_pencere:x.sunulan.db,acilim:x.girdi.acilim,olcu_adet:(x.girdi.satirlar||[]).map(i=>Z[i-1]).filter(Boolean).map(r=>r.L+"×"+r.H+" mm × "+r.adet)}))}; }
+async function aykirilik(){ const yd=YD; await is("Müşteri istekleri sunacaklarımızla karşılaştırılıyor (1–3 dakika sürebilir)…",async()=>{ await oku(); const iz=V.akis.iz, M=V.sunum.filter(x=>x.tur==="aykiri"&&x.durum!=="bekliyor").map(x=>({id:x.anahtar,durum:x.durum,kapsam:(x.girdi.madde||{}).kapsam,pozlar:x.girdi.pozlar,konu:x.girdi.baslik,tr:(x.sunulan||{}).metin}));
+    const q=await ARB_ACTIVE.functions.invoke("teklif-degerlendir",{body:{islem:"aykirilik",yd,teklif:teklifJson(),mevcut:M}}); let h=q.error?q.error.message:(q.data&&q.data.error)||""; if(q.error&&q.error.context&&q.error.context.json){ try{ h=(await q.error.context.json()).error||h; }catch(e){} } if(h) throw new Error("Karşılaştırma yapılamadı: "+h+" — «Uyarıları yenile» ile tekrar deneyiniz.");
+    if(YD!==yd) return; await rpc("tk_sunum_aykiri",{p_yd:yd,p_sonuc:q.data,p_iz:iz}); await oku(); }); }
+
+/* 3. adım: çizime hazır liste + Pencad karşılaştırması */
+function pozListe(){ const Z=V.satirlar||[], O=[]; V.sunum.filter(x=>x.tur==="urun").forEach(x=>(x.girdi.satirlar||[]).forEach(i=>{ const r=Z[i-1]; if(r) O.push({i,poz:r.poz,kat:[r.bina,r.cephe,r.kat].filter(v=>v&&v!=="Belirtilmemiş").join(" · "),acilim:r.acilim,adet:+r.adet||0,L:r.L,H:r.H,seri:x.sunulan.seri,agac:x.sunulan.agac,cam:x.sunulan.cam,stok:x.sunulan.stok,kar:r.kar,not:r.pnot}); })); return O.sort((a,b)=>a.i-b.i); }
+const PK=[["poz","Poz"],["kat","Yer"],["acilim","Açılım"],["adet","Adet"],["L","L"],["H","H"],["seri","Seri"],["agac","Ağaç"],["cam","Cam"],["stok","Pencad stok no"],["kar","Karolaj"],["not","Not"]];
+const pozN=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/0+(?=\d)/g,m=>"").replace(/[^a-z0-9]/g,""), seriN=t=>(/(\d{2}\s*[a-z])/i.exec(String(t||""))||["",String(t||"").toLowerCase().trim()])[1].replace(/\s/g,"").toLowerCase(), camN=t=>String(t||"").toLowerCase().replace(/\s+/g,"");
+/* Pencad satırı: aynı pozun parçaları (partNo) tek sayılır */
+function farkBul(P,L){ const grup=(A,f)=>{ const m=new Map(); A.forEach(x=>{ const o=f(x), k=o.poz+"|"+o.seri; let g=m.get(k); if(!g) m.set(k,g={ad:o.ad,seri:o.seri,poz:o.poz,adet:0,olcu:new Set(),cam:new Map()}); g.adet+=o.adet; if(o.olcu) g.olcu.add(o.olcu); o.cam.forEach(([k2,t])=>g.cam.set(k2,t)); }); return m; };
+  const gor=new Set(), ck=(s,t)=>s?"s"+s:"c"+camN(t);
+  const B=grup(P,r=>({ad:r.poz,poz:pozN(r.poz),seri:seriN(r.seri),adet:r.adet,olcu:Math.round(+r.L)+"×"+Math.round(+r.H),cam:/opak/i.test(r.cam||"")?[]:[[ck(r.stok,r.cam),r.cam]]}));
+  const C=grup(L,x=>{ const k=x.poseNo!=null?String(x.poseNo):"l"+x.lineID, ilk=!gor.has(k); gor.add(k); return {ad:x.name,poz:pozN(x.name),seri:seriN(x.system),adet:ilk?(+x.piece||0):0,olcu:ilk?Math.round(x.combinedWidth||x.width)+"×"+Math.round(x.combinedHeight||x.height):"",cam:(x.glasses||[]).map(g=>[ck(g.stockNo,g.stockName),g.stockName])}; });
+  const F=[]; B.forEach((b,k)=>{ const c=C.get(k); if(!c){ const ba=[...C.values()].find(z=>z.poz===b.poz&&!B.has(z.poz+"|"+z.seri)); F.push({poz:b.ad,alan:ba?"Seri":"Poz",bizim:b.seri+" · "+b.adet+" adet",pencad:ba?ba.seri+" · "+ba.adet+" adet":"çizimde yok"}); return; }
+    if(b.adet!==c.adet) F.push({poz:b.ad+" ("+b.seri+")",alan:"Adet",bizim:b.adet,pencad:c.adet});
+    const oe=[...b.olcu].filter(o=>!c.olcu.has(o)); if(oe.length) F.push({poz:b.ad+" ("+b.seri+")",alan:"Ölçü",bizim:oe.join(", "),pencad:[...c.olcu].join(", ")});
+    const ce=[...b.cam].filter(([z])=>!c.cam.has(z)); if(ce.length) F.push({poz:b.ad+" ("+b.seri+")",alan:"Cam",bizim:ce.map(z=>z[1]).join(" | "),pencad:[...c.cam.values()].join(" | ")||"cam yok"}); });
+  C.forEach((c,k)=>{ if(!B.has(k)&&![...B.values()].some(b=>b.poz===c.poz&&!C.has(b.poz+"|"+b.seri))) F.push({poz:c.ad,alan:"Poz",bizim:"listede yok",pencad:c.seri+" · "+c.adet+" adet"}); }); return F; }
+function ciz3(){ const L=pozListe(), a=V.akis, F=FARK?FARK.F:null;
+  $("ic").innerHTML='<section><h2>Çizime hazır poz listesi <span class="say">'+L.length+" satır · "+L.reduce((t,r)=>t+r.adet,0)+' adet</span><span class="sag"><button class="d" data-is="kop">Kopyala</button><button class="d" data-is="csv">Excel için indir</button></span></h2><div class="kay" style="max-height:55vh;overflow:auto"><table><tr>'+PK.map(k=>'<th>'+k[1]+'</th>').join("")+'</tr>'+L.map(r=>'<tr>'+PK.map(k=>'<td>'+esc(r[k[0]])+'</td>').join("")+'</tr>').join("")+'</table></div></section>'
+   +'<section><h2>Pencad çizimini karşılaştır</h2><p class="kay0" style="max-width:none">Çizimi Pencad\'de siz yaparsınız. Sipariş numarasını yazınca poz, adet, ölçü, seri ve cam 2. adımda kararlaştırılanla karşılaştırılır.</p><p class="kr"><input id="pcno" inputmode="numeric" placeholder="Pencad sipariş no" value="'+esc(FARK?FARK.no:a.a3_siparis||"")+'" style="font:inherit;padding:6px 8px;border:1px solid #c2cedb;border-radius:6px;width:170px"><button class="d lac" data-is="pc">Karşılaştır</button></p>'
+   +(F?(F.length?'<div class="kay"><table><tr><th>Poz</th><th>Fark</th><th>2. adımdaki</th><th>Pencad\'deki</th></tr>'+F.map(f=>'<tr class="bek"><td>'+esc(f.poz)+'</td><td>'+esc(f.alan)+'</td><td>'+esc(f.bizim)+'</td><td>'+esc(f.pencad)+'</td></tr>').join("")+'</table></div><p class="kay0" style="max-width:none">Çizim yanlışsa Pencad\'de düzeltip yeniden karşılaştırınız. Çizim doğruysa 1. ya da 2. adımı düzeltiniz veya farkın nedenini yazarak devam ediniz.</p>':'<p class="ok">Çizim 2. adımla aynı.</p>'):a.a3_at?'<p class="kay0">Son karşılaştırma: sipariş '+esc(a.a3_siparis)+", "+(a.a3_fark||[]).length+" fark"+(a.a3_not?" · "+esc(a.a3_not):"")+'</p>':"")+'</section>'
+   +(MB?'<section><h2>Claude\'un gölge çizimi <span class="say">yalnız size görünür</span></h2><div id="golge" class="kay0" style="max-width:none">Yükleniyor…</div></section>':"");
+  alt(a.a3?"3. adım tamamlandı ("+esc(a.a3_kim)+", sipariş "+esc(a.a3_siparis)+").":F?(F.length?F.length+" fark var.":"Fark yok."):"Önce Pencad siparişini karşılaştırınız.",a.a3?'<button class="d lac" data-git="4">4. adıma geç</button>':'<button class="d ana" data-is="bitir3"'+(F?"":" disabled")+'>Çizim nihai</button>');
+  if(MB) rpc("tk_claude_cizim",{p_yd:YD}).then(r=>{ const e=$("golge"), x=(r||[])[0]; if(e) e.textContent=x?[x.siparis_no?"Sipariş "+x.siparis_no:"",x.durum,x.eski?"değerler çizimden sonra değişti":"",x.cam_hata?"cam kontrolü: "+x.cam_hata:"",x.not_].filter(Boolean).join(" · "):"Bu projede gölge çizim yok."; }).catch(()=>{ const e=$("golge"); if(e) e.textContent="Okunamadı."; }); }
+async function pencad(no){ const cag=async b=>{ const q=await ARB_ACTIVE.functions.invoke("pencad-api",{body:b}); let h=q.error?q.error.message:""; if(q.error&&q.error.context&&q.error.context.json){ try{ const j=await q.error.context.json(); h=j.hata||j.error||h; }catch(e){} } if(h) throw new Error("Pencad okunamadı: "+h); return q.data; };
+  const lst=x=>Array.isArray(x)?x:(x&&(x.items||x.data&&(Array.isArray(x.data)?x.data:x.data.items)||x.sonuc))||[];
+  const o=lst(await cag({path:"Orders",query:{orderNo:no,limit:5,page:1}})).find(x=>+x.orderNo===no); if(!o) throw new Error(no+" numaralı Pencad siparişi bulunamadı.");
+  return lst(await cag({path:"Orders/"+o.id+"/GlassList",query:{includeImages:false}})); }
+
+/* 4. adım: mevcut form çerçevede (aynı arşiv, aynı kayıt) */
+function ciz4(){ if(!$("cer")||$("cer").dataset.yd!==String(YD)){ $("ic").innerHTML='<section style="padding:8px 12px"><span class="kay0" style="max-width:none">Teklif, mevcut Teklif Hazırlık formuyla hazırlanır: Pencad siparişini okutunuz, kontrol edip kaydediniz. 1. ve 2. adımın değerleri, camları ve uyarıları forma işlenir.</span> <span id="akt" class="ok"></span></section><iframe id="cer" title="Teklif" data-yd="'+YD+'" src="../soum/index.html?ydsec='+YD+'"></iframe>'; aktar($("cer"),YD); }
+  alt("Teklif kaydedildiğinde Teklif Hazırlık arşivine girer.",'<button class="d" data-git="3">3. adıma dön</button>'); }
+/* yalnız boş açılan forma aktarılır; kişinin otomatik kaydı ya da kayıtlı teklifi varsa dokunulmaz */
+function aktar(f,yd){ let n=0; const Z=V.satirlar||[], U=V.sunum, t=setInterval(()=>{ if(!document.contains(f)||++n>120){ clearInterval(t); return; }
+  try{ const w=f.contentWindow, d=w.document; if(!d||!d.body) return; if(!d.getElementById("adimgiz")){ const s=d.createElement("style"); s.id="adimgiz"; s.textContent="#bantPrj,#arb-flink,.arb-flink{display:none!important}"; d.head.appendChild(s); }
+    if(!w.eval('typeof S!=="undefined"&&typeof claudeSayimSayi==="function"&&typeof ydId==="function"')) return; if(String(w.eval("ydId()")||"")!==String(yd)) return;
+    if(w.eval("!!((S.poz&&S.poz.length)||S.kaynak)")){ clearInterval(t); const e=$("akt"); if(e) e.textContent="Bu projede kayıtlı çalışma açıldı; aktarım yapılmadı."; return; }
+    if(!w.eval("claudeSayimSayi()")) return; clearInterval(t);
+    const H={}; U.filter(x=>x.tur==="urun").forEach(x=>(x.girdi.satirlar||[]).forEach(i=>{ const r=Z[i-1]; if(r) H[[r.poz,r.L,r.H,r.mcam||"",r.db||"",r.seri||""].join("|")]={seri:x.sunulan.seri,agac:x.sunulan.agac,cam:/opak/i.test(x.sunulan.cam||"")?"":x.sunulan.cam}; }));
+    const AY=U.filter(x=>x.tur==="aykiri").map(x=>Object.assign({},x.girdi.madde||{},{id:"a"+x.id,durum:x.durum,tr:(x.sunulan||{}).metin,fr:(x.sunulan||{}).fr,en:(x.sunulan||{}).en,de:(x.sunulan||{}).de,pozlar:x.girdi.pozlar||[]}));
+    w.__adimH=H; w.__adimA=AY; const k=w.eval('(function(){ var n=0; (S.sayim||[]).forEach(function(r){ var h=__adimH[[r.poz,r.L,r.H,r.mcam||"",r.db||"",r.seri||""].join("|")]; if(!h) return; if(h.seri) r.seri=h.seri; if(h.agac) r.agac=h.agac; if(h.cam){ r.cam=h.cam; delete r.camOto; } n++; }); if(__adimA.length&&!(S.ayk&&S.ayk.L&&S.ayk.L.length)) S.ayk={yd:String(ydId()),at:null,sig:"",L:JSON.parse(JSON.stringify(__adimA))}; claudeSayimYenile(); return n; })()');
+    const e=$("akt"); if(e) e.textContent=k+" Sayım satırına seri ve cam, "+AY.length+" uyarı aktarıldı."; }catch(e){ console.warn("aktar",e); } },1000); }
+
+/* ---- düzeltme penceresi ---- */
+const TUR=["Dosyayı yanlış okumuş","Kural yanlış","Dosyada yok, müşteri ayrıca bildirdi","Müşteri sonradan değiştirdi","Arbor tercihi"];
+function pencere(baslik,alan,sebep,tamam){ const d=$("dlg"); d.innerHTML='<h3>'+esc(baslik)+'</h3>'+alan+(sebep?'<label for="p_tur">Düzeltme sebebi</label><select id="p_tur"><option value="">Seçiniz</option>'+TUR.map(t=>'<option>'+t+'</option>').join("")+'</select><label for="p_ac">Açıklama (en az 20 karakter; Claude bundan öğrenir)</label><textarea id="p_ac" rows="3"></textarea>':"")+'<div class="hat" id="p_h"></div><div class="alt2"><button class="d" id="p_v">Vazgeç</button><button class="d ana" id="p_t">Kaydet</button></div>';
+  $("p_v").onclick=()=>d.close(); $("p_t").onclick=async()=>{ const b=$("p_t"); b.disabled=true; $("p_h").textContent=""; try{ await tamam(sebep?$("p_tur").value:null,sebep?$("p_ac").value.trim():null); d.close(); await is("Kaydediliyor…",yenile); }catch(e){ $("p_h").textContent=e.message||String(e); b.disabled=false; } }; if(!d.open) d.showModal(); }
+const SECENEK={pn_bina:["Yeni Bina","Renovasyon"],pn_montbiz:["Evet","Hayır"],pn_pose:["İç montaj","Dış montaj","Tünel","Montaj dahil değil"]};
+async function duzelt(id){ const v=V.deger.find(x=>x.id===id); let L=SECENEK[v.alan]; if(v.alan==="pn_seri"&&window.ARB_SERI) L=(await ARB_SERI.liste()).map(s=>s.kod);
+  pencere((v.etiket||v.alan)+" — düzelt",'<label for="p_d">Yeni değer</label><input id="p_d" list="p_l" value="'+esc(v.deger)+'">'+(L?'<datalist id="p_l">'+L.map(s=>'<option>'+esc(s)).join("")+'</datalist>':""),true,async(t,a)=>{ const y=$("p_d").value.trim(); if(!y) throw new Error("Yeni değeri yazınız."); await rpc("tk_deger_i",{p_id:id,p_kisi:KISI}); await rpc("tk_deger_duzelt",{p_id:id,p_yeni:y,p_tur:t,p_aciklama:a,p_kisi:KISI}); }); }
+async function sunumDuzelt(id){ const x=V.sunum.find(z=>z.id===id), s=x.sunulan||{};
+  if(x.tur!=="urun"){ pencere(x.girdi.baslik+" — düzelt",'<label for="p_d">Yeni metin</label><textarea id="p_d" rows="4">'+esc(s.metin)+'</textarea>',true,async(t,a)=>{ const y=$("p_d").value.trim(); if(!y) throw new Error("Metni yazınız."); let yeni={metin:y};
+      if(x.tur==="aykiri"){ const m=x.girdi.madde||{}, q=await ARB_ACTIVE.functions.invoke("teklif-degerlendir",{body:{islem:"aykirilik_cevir",madde:{tr:y,ozellik:{tr:(m.ozellik||{}).tr||""}}}}); if(q.error||!q.data||q.data.error) throw new Error("Çeviri yapılamadı; tekrar deneyiniz."); yeni={metin:y,fr:q.data.fr,en:q.data.en,de:q.data.de}; }
+      await rpc("tk_sunum_karar",{p_id:id,p_islem:"duzelt",p_yeni:yeni,p_tur:t,p_aciklama:a,p_kisi:KISI}); }); return; }
+  let L=[]; try{ L=window.ARB_SERI?(await ARB_SERI.liste()).map(z=>z.kod):[]; }catch(e){} if(!L.some(z=>/giriş/i.test(z))) L.push("Giriş kapısı"); if(s.seri&&!L.includes(s.seri)) L.unshift(s.seri);
+  const AG=[...new Set([s.agac,"Çam KKK","Çam DKD","Okaliptüs KKK","Okaliptüs DKD","Meşe KKK","Meşe DKD"].filter(Boolean))]; let O=[];
+  pencere((x.girdi.pozlar||[]).join(", ")+" — düzelt",'<label for="p_s">Seri</label><select id="p_s">'+L.map(z=>'<option'+(z===s.seri?" selected":"")+'>'+esc(z)+'</option>').join("")+'</select><label for="p_g">Ağaç</label><input id="p_g" list="p_gl" value="'+esc(s.agac)+'"><datalist id="p_gl">'+AG.map(z=>'<option>'+esc(z)).join("")+'</datalist><label for="p_c">Cam (şartları karşılayan stok camlar, ucuzdan pahalıya; listede yoksa yazınız)</label><select id="p_o"><option>Yükleniyor…</option></select><input id="p_c" style="margin-top:6px" value="'+esc(s.cam)+'">',true,async(t,a)=>{ const c=$("p_c").value.trim(), o=O.find(z=>z.cam===c)||(c===s.cam?s:{}); await rpc("tk_sunum_karar",{p_id:id,p_islem:"duzelt",p_yeni:{seri:$("p_s").value,agac:$("p_g").value.trim(),cam:c,stok:o.stok||null,ug:o.ug||null,db:o.db||null},p_tur:t,p_aciklama:a,p_kisi:KISI}); });
+  const yuk=async()=>{ const se=$("p_s").value; $("p_o").innerHTML='<option>Yükleniyor…</option>'; let r=[]; try{ r=await rpc("tk_sunum_secenek",{p_id:id,p_seri:se})||[]; }catch(e){} if(!$("p_s")||$("p_s").value!==se) return; O=r; $("p_o").innerHTML='<option value="">'+(r.length?"Seçiniz ("+r.length+" cam)":"Bu seride uygun stok cam yok")+'</option>'+r.map(z=>'<option value="'+esc(z.cam)+'">'+esc(z.cam+(z.db?" · "+z.db+" dB":""))+'</option>').join(""); }; $("p_s").onchange=yuk; $("p_o").onchange=()=>{ if($("p_o").value) $("p_c").value=$("p_o").value; }; yuk(); }
+
+/* ---- olaylar ---- */
+const gk=(id,d)=>rpc("tk_gereksinim_karar",{p_id:id,p_durum:d,p_yeni:null,p_tur:null,p_aciklama:null,p_kisi:KISI});
+const ISL={
+  onay:id=>is("Onaylanıyor…",async()=>{ await rpc("tk_deger_i",{p_id:id,p_kisi:KISI}); await rpc("tk_deger_onay",{p_id:id,p_kisi:KISI}); await yenile(); }), duz:duzelt,
+  toplu:(id,b)=>is("Onaylanıyor…",async()=>{ await rpc("tk_deger_toplu_onay",{p_yd:YD,p_ids:b.dataset.ids.split(",").map(Number),p_kisi:KISI}); await yenile(); }),
+  gonay:id=>is("Kaydediliyor…",async()=>{ await gk(id,"onaylandi"); await yenile(); }), gvar:id=>is("Kaydediliyor…",async()=>{ await gk(id,"varsayim"); await yenile(); }), ggeri:id=>is("Geri alınıyor…",async()=>{ await gk(id,"bekliyor"); await yenile(); }),
+  gduz:id=>{ const x=V.gereksinim.find(z=>z.id===id); pencere(x.konu+" — düzelt",'<label for="p_d">Yeni metin</label><textarea id="p_d" rows="3">'+esc(x.istek)+'</textarea>',true,(t,a)=>rpc("tk_gereksinim_karar",{p_id:id,p_durum:"duzeltildi",p_yeni:$("p_d").value.trim(),p_tur:t,p_aciklama:a,p_kisi:KISI})); },
+  gdis:id=>{ const x=V.gereksinim.find(z=>z.id===id); pencere(x.konu+" — teklifimizi ilgilendirmiyor",'<p>'+esc(x.istek)+'</p>',true,(t,a)=>rpc("tk_gereksinim_karar",{p_id:id,p_durum:"kapsam_disi",p_yeni:null,p_tur:t,p_aciklama:a,p_kisi:KISI})); },
+  cdog:id=>is("Kaydediliyor…",async()=>{ await rpc("tk_cift_karar",{p_id:id,p_karar:"mevcut_dogru",p_kisi:KISI}); await yenile(); }), cduz:id=>is("Kaydediliyor…",async()=>{ await rpc("tk_cift_karar",{p_id:id,p_karar:"duzelttim",p_kisi:KISI}); await yenile(); }),
+  kbak:(id,b)=>{ const k=V.cift.kontrol.find(z=>z.anahtar===b.dataset.k); pencere("Kontrol bulgusu",'<p>'+esc(k.sorun)+(k.poz?'<br><span class="kay0">'+esc(k.poz)+'</span>':"")+'</p><label for="p_d">Neden doğru? (kısa)</label><input id="p_d">',false,()=>rpc("tk_kontrol_karar_yaz",{p_yd:YD,p_anahtar:k.anahtar,p_neden:$("p_d").value.trim(),p_kisi:KISI})); },
+  syekle:()=>{ SY.push({poz:"",adet:"1"}); SYD.add("+"); SUZ={}; ciz(); }, sysil:(id,b)=>{ SY.splice(+b.dataset.i,1); SYD.add("-"); ciz(); }, syvaz:()=>{ SY=(V.satirlar||[]).map(r=>Object.assign({},r)); SYD=new Set(); ciz(); },
+  syuyg:()=>{ const I=suzulu(); pencere("Süzülen "+I.length+" satıra uygula",'<label for="p_k">Sütun</label><select id="p_k">'+SK.map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join("")+'</select><label for="p_d">Değer</label><input id="p_d">',false,async()=>{}); $("p_t").textContent="Uygula"; $("p_t").onclick=()=>{ const k=$("p_k").value, v=$("p_d").value.trim(); I.forEach(i=>{ SY[i][k]=v; }); SYD.add(k); $("dlg").close(); ciz(); }; },
+  sykay:()=>{ const T=SY.filter(r=>SK.some(([k])=>String(r[k]||"").trim())); if(T.some(r=>!String(r.poz||"").trim())){ durum("Poz adı boş satır var.",true); return; } pencere("Sayım düzeltmesi",'<p class="kay0">'+T.length+" satır · "+T.reduce((t,r)=>t+(+r.adet||0),0)+' adet kaydedilecek.</p>',true,async(t,a)=>{ const s=V.sayim; await rpc("tk_deger_i",{p_id:s.id,p_kisi:KISI}); await rpc("tk_deger_duzelt",{p_id:s.id,p_yeni:JSON.stringify(T),p_tur:t,p_aciklama:a,p_kisi:KISI,p_onceki:JSON.stringify(V.satirlar)}); SYD=new Set(); SY=null; }); },
+  bitir1:()=>is("1. adım tamamlanıyor, sunacaklarımız hesaplanıyor…",async()=>{ const s=V.sayim; if(s&&s.durum==="bekliyor"){ await rpc("tk_deger_i",{p_id:s.id,p_kisi:KISI}); await rpc("tk_deger_onay",{p_id:s.id,p_kisi:KISI}); } await rpc("tk_akis_bitir",{p_yd:YD,p_adim:1,p_not:null,p_kisi:KISI}); await oku(); ADIM=2; scrollTo(0,0); }),
+  bitir2:()=>is("2. adım tamamlanıyor…",async()=>{ await rpc("tk_akis_bitir",{p_yd:YD,p_adim:2,p_not:null,p_kisi:KISI}); await oku(); ADIM=3; scrollTo(0,0); }),
+  sonay:id=>is("Onaylanıyor…",async()=>{ await rpc("tk_sunum_karar",{p_id:id,p_islem:"onayla",p_yeni:null,p_tur:null,p_aciklama:null,p_kisi:KISI}); await yenile(); }), sgeri:id=>is("Geri alınıyor…",async()=>{ await rpc("tk_sunum_karar",{p_id:id,p_islem:"geri",p_yeni:null,p_tur:null,p_aciklama:null,p_kisi:KISI}); await yenile(); }),
+  stoplu:(id,b)=>is("Onaylanıyor…",async()=>{ await rpc("tk_sunum_toplu",{p_yd:YD,p_ids:b.dataset.ids.split(",").map(Number),p_kisi:KISI}); await yenile(); }), sduz:sunumDuzelt,
+  scik:id=>{ const x=V.sunum.find(z=>z.id===id); pencere("Uyarıyı çıkar",'<p>'+esc((x.sunulan||{}).metin)+'</p>',true,(t,a)=>rpc("tk_sunum_karar",{p_id:id,p_islem:"cikar",p_yeni:null,p_tur:t,p_aciklama:a,p_kisi:KISI})); }, ayk:()=>aykirilik(),
+  kop:()=>navigator.clipboard.writeText([PK.map(k=>k[1])].concat(pozListe().map(r=>PK.map(k=>r[k[0]]==null?"":r[k[0]]))).map(r=>r.join("\t")).join("\n")).then(()=>durum("Liste kopyalandı."),()=>durum("Kopyalanamadı.",true)),
+  csv:()=>{ const q=t=>{ t=String(t==null?"":t); if(/^[=+@]/.test(t)) t="'"+t; return '"'+t.replace(/"/g,'""')+'"'; }, a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+[PK.map(k=>k[1])].concat(pozListe().map(r=>PK.map(k=>r[k[0]]))).map(r=>r.map(q).join(";")).join("\r\n")],{type:"text/csv"})); a.download="Poz_listesi_"+(V.proje.no||YD)+".csv"; a.click(); },
+  pc:()=>{ const no=+String($("pcno").value).replace(/\D/g,""); if(!no){ durum("Pencad sipariş numarasını yazınız.",true); return; } is("Pencad okunuyor (10–60 saniye)…",async()=>{ const L=await pencad(no); if(!L.length) throw new Error("Siparişte çizilmiş poz yok."); FARK={no,F:farkBul(pozListe(),L)}; }); },
+  bitir3:()=>{ const F=FARK.F, yaz=n=>rpc("tk_akis_cizim",{p_yd:YD,p_siparis:FARK.no,p_fark:F,p_not:n,p_kisi:KISI}); if(!F.length){ is("Kaydediliyor…",async()=>{ await yaz(null); await oku(); ADIM=4; }); return; } pencere(F.length+" farkla devam",'<label for="p_d">Çizim neden 2. adımdan farklı? (en az 20 karakter)</label><textarea id="p_d" rows="3"></textarea>',false,async()=>{ await yaz($("p_d").value.trim()); }); }
+};
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-is],[data-git],[data-ad]"); if(!b||b.disabled||MESGUL) return; if(b.dataset.ad){ if(V) git(+b.dataset.ad); } else if(b.dataset.git) git(+b.dataset.git); else ISL[b.dataset.is](+b.dataset.id||0,b); });
+document.addEventListener("input",e=>{ const t=e.target; if(t.dataset.suz){ SUZ[t.dataset.suz]=t.value; $("syb").innerHTML=syGovde(); } });
+document.addEventListener("change",e=>{ const t=e.target; if(t.dataset.k&&t.closest("#sy")){ SY[+t.closest("tr").dataset.i][t.dataset.k]=t.value.trim(); SYD.add(t.dataset.k); const td=t.parentElement; td.classList.add("deg"); if(!document.querySelector('[data-is="sykay"]')){ /* düğmeler belirir; odak korunur */ const i=t.closest("tr").dataset.i,k=t.dataset.k; setTimeout(()=>{ const ak=document.activeElement, ai=ak&&ak.closest&&ak.closest("#sy tr"), hi=ai?ai.dataset.i:i, hk=ak&&ak.dataset&&ak.dataset.k||k; const kay=document.querySelector("#sy").parentElement, sl=kay.scrollLeft, st=kay.scrollTop; ciz(); const y=document.querySelector("#sy").parentElement; y.scrollLeft=sl; y.scrollTop=st; const h=document.querySelector('#sy tr[data-i="'+hi+'"] input[data-k="'+hk+'"]'); if(h) h.focus(); },0); } } });
+$("prj").onchange=e=>{ const id=+e.target.value; if(taslakVar()){ e.target.value=YD||""; return; } if(id) ac(id); };
+addEventListener("beforeunload",e=>{ if(SYD.size){ e.preventDefault(); e.returnValue=""; } });
+basla().catch(e=>{ durum(e.message||String(e),true); });
+</script>
+<!-- FORM-LINKLER --><script src="../form_linkler.js?v=261123g"></script><!-- FORM-MENU --><script src="../surum.js?v=261224a" data-mesaj="Formun yeni sürümü yayında; sayfayı yenileyiniz."></script>
+</body>
+</html>
