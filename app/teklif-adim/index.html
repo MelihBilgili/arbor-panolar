@@ -192,15 +192,13 @@ async function pencad(no){ const cag=async b=>{ const q=await ARB_ACTIVE.functio
 function ciz4(){ if(!$("cer")||$("cer").dataset.yd!==String(YD)){ $("ic").innerHTML='<section style="padding:8px 12px"><span class="kay0" style="max-width:none">Teklif, mevcut Teklif Hazırlık formuyla hazırlanır: Pencad siparişini okutunuz, kontrol edip kaydediniz. 1. ve 2. adımın değerleri, camları ve uyarıları forma işlenir.</span> <span id="akt" class="ok"></span></section><iframe id="cer" title="Teklif" data-yd="'+YD+'" src="../soum/index.html?ydsec='+YD+'"></iframe>'; aktar($("cer"),YD); }
   alt("Teklif kaydedildiğinde Teklif Hazırlık arşivine girer.",'<button class="d" data-git="3">3. adıma dön</button>'); }
 /* yalnız boş açılan forma aktarılır; kişinin otomatik kaydı ya da kayıtlı teklifi varsa dokunulmaz */
-function aktar(f,yd){ let n=0; const Z=V.satirlar||[], U=V.sunum, t=setInterval(()=>{ if(!document.contains(f)||++n>120){ clearInterval(t); return; }
+function aktar(f,yd){ let n=0; const Z=V.satirlar||[], U=V.sunum, t=setInterval(()=>{ if(!document.contains(f)){ clearInterval(t); return; } if(++n>120){ clearInterval(t); const e=$("akt"); if(e){ e.className="uy"; e.textContent="Aktarım yapılamadı; seri ve camı 2. adımdan kontrol ediniz."; } return; }
   try{ const w=f.contentWindow, d=w.document; if(!d||!d.body) return; if(!d.getElementById("adimgiz")){ const s=d.createElement("style"); s.id="adimgiz"; s.textContent="#bantPrj,#arb-flink,.arb-flink{display:none!important}"; d.head.appendChild(s); }
-    if(!w.eval('typeof S!=="undefined"&&typeof claudeSayimSayi==="function"&&typeof ydId==="function"')) return; if(String(w.eval("ydId()")||"")!==String(yd)) return;
-    if(w.eval("!!((S.poz&&S.poz.length)||S.kaynak)")){ clearInterval(t); const e=$("akt"); if(e) e.textContent="Bu projede kayıtlı çalışma açıldı; aktarım yapılmadı."; return; }
-    if(!w.eval("claudeSayimSayi()")) return; clearInterval(t);
+    if(typeof w.adimAktar!=="function") return;
     const H={}; U.filter(x=>x.tur==="urun").forEach(x=>(x.girdi.satirlar||[]).forEach(i=>{ const r=Z[i-1]; if(r) H[[r.poz,r.L,r.H,r.mcam||"",r.db||"",r.seri||""].join("|")]={seri:x.sunulan.seri,agac:x.sunulan.agac,cam:/opak/i.test(x.sunulan.cam||"")?"":x.sunulan.cam}; }));
     const AY=U.filter(x=>x.tur==="aykiri").map(x=>Object.assign({},x.girdi.madde||{},{id:"a"+x.id,durum:x.durum,tr:(x.sunulan||{}).metin,fr:(x.sunulan||{}).fr,en:(x.sunulan||{}).en,de:(x.sunulan||{}).de,pozlar:x.girdi.pozlar||[]}));
-    w.__adimH=H; w.__adimA=AY; const k=w.eval('(function(){ var n=0; (S.sayim||[]).forEach(function(r){ var h=__adimH[[r.poz,r.L,r.H,r.mcam||"",r.db||"",r.seri||""].join("|")]; if(!h) return; if(h.seri) r.seri=h.seri; if(h.agac) r.agac=h.agac; if(h.cam){ r.cam=h.cam; delete r.camOto; } n++; }); if(__adimA.length&&!(S.ayk&&S.ayk.L&&S.ayk.L.length)) S.ayk={yd:String(ydId()),at:null,sig:"",L:JSON.parse(JSON.stringify(__adimA))}; claudeSayimYenile(); return n; })()');
-    const e=$("akt"); if(e) e.textContent=k+" Sayım satırına seri ve cam, "+AY.length+" uyarı aktarıldı."; }catch(e){ console.warn("aktar",e); } },1000); }
+    const k=w.adimAktar(yd,H,AY), e=$("akt"); if(k.bekle) return; clearInterval(t); if(!e) return; if(k.dolu){ e.textContent="Bu projede kayıtlı çalışma açıldı; aktarım yapılmadı."; return; }
+    e.textContent=k.n+" / "+k.toplam+" Sayım satırına seri ve cam, "+AY.length+" uyarı aktarıldı."; if(k.n<k.toplam){ e.className="uy"; e.textContent+=" Kalan satırların seri ve camını elle kontrol ediniz."; } }catch(e){ console.warn("aktar",e); } },1000); }
 
 /* ---- düzeltme penceresi ---- */
 const TUR=["Dosyayı yanlış okumuş","Kural yanlış","Dosyada yok, müşteri ayrıca bildirdi","Müşteri sonradan değiştirdi","Arbor tercihi"];
